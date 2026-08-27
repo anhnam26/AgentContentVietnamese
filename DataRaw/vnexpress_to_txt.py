@@ -23,6 +23,7 @@ BASE_URL = "https://vnexpress.net/"
 MAIN_HOSTS = {"vnexpress.net", "www.vnexpress.net"}
 MAX_CATEGORY_PAGES = 20
 MAX_HTML_SIZE = 20 * 1024 * 1024
+DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parent
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -744,8 +745,11 @@ def parse_args() -> argparse.Namespace:
         "-o",
         "--output-root",
         type=Path,
-        default=Path("."),
-        help="Thư mục gốc để tạo cây chuyên mục (mặc định: thư mục hiện tại)",
+        default=DEFAULT_OUTPUT_ROOT,
+        help=(
+            "Thư mục gốc để tạo cây chuyên mục "
+            "(mặc định: thư mục DataRaw chứa file script)"
+        ),
     )
     parser.add_argument(
         "--pages",
