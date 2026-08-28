@@ -8,8 +8,8 @@ import sys
 import threading
 import time
 import unicodedata
-from collections.abc import Iterable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Callable, Iterable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit, urlunsplit
@@ -510,6 +510,8 @@ def collect_section_articles(
     max_pages: int,
     max_articles: int,
     limiter: RateLimiter,
+    on_articles: Callable[[list[tuple[str, str]], int, int], None] | None = None,
+    on_progress: Callable[[str], None] | None = None,
 ) -> tuple[list[tuple[str, str]], list[str]]:
     current_url = section.url
     seen_pages: set[str] = set()
@@ -518,6 +520,21 @@ def collect_section_articles(
     articles: list[tuple[str, str]] = []
     errors: list[str] = []
     expected_base_path: str | None = None
+    progress_width = 0
+    progress_active = False
+
+    def show_progress(message: str) -> None:
+        nonlocal progress_active, progress_width
+        progress_active = True
+        if on_progress is not None:
+            on_progress(message)
+            return
+        progress_width = max(progress_width, len(message))
+        print(f"\r    {message.ljust(progress_width)}", end="", flush=True)
+
+    def finish_progress() -> None:
+        if progress_active:
+            print(flush=True)
 
     page_number = 0
     while max_pages == 0 or page_number < max_pages:
@@ -525,10 +542,18 @@ def collect_section_articles(
         if current_url in seen_pages:
             break
         seen_pages.add(current_url)
+        show_progress(
+            f"{section.name}: đang tải trang {page_number} | "
+            f"đã tìm thấy {len(articles)} bài"
+        )
         try:
             html, final_url = fetch_html(session, current_url, limiter)
         except (CrawlError, requests.RequestException) as exc:
             errors.append(f"{current_url}\t{normalize_text(str(exc))}")
+            show_progress(
+                f"{section.name}: lỗi khi tải trang {page_number} | "
+                f"đã tìm thấy {len(articles)} bài"
+            )
             break
 
         final_path = urlsplit(final_url).path.rstrip("/")
@@ -544,23 +569,37 @@ def collect_section_articles(
             break
         fingerprints.add(fingerprint)
 
-        new_articles = 0
+        new_page_articles: list[tuple[str, str]] = []
+        limit_reached = False
         for url, article_id in page_articles:
             if article_id in seen_ids:
                 continue
             articles.append((url, article_id))
+            new_page_articles.append((url, article_id))
             seen_ids.add(article_id)
-            new_articles += 1
             if max_articles and len(articles) >= max_articles:
-                return articles, errors
+                limit_reached = True
+                break
 
-        if new_articles == 0:
+        if on_articles is not None and new_page_articles:
+            on_articles(new_page_articles, page_number, len(articles))
+
+        show_progress(
+            f"{section.name}: đã quét trang {page_number} | "
+            f"đã tìm thấy {len(articles)} bài"
+        )
+
+        if limit_reached:
+            finish_progress()
+            return articles, errors
+        if not new_page_articles:
             break
         next_url = next_listing_url(soup, final_url)
         if next_url is None:
             break
         current_url = next_url
 
+    finish_progress()
     return articles, errors
 
 
@@ -910,8 +949,9 @@ def download_article_job(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Tự đọc menu VietnamNet, tạo thư mục mục lớn/mục nhỏ và lưu mỗi câu "
-            "trên một dòng TXT, không kèm chú thích ảnh hoặc tên tác giả."
+            "Tự đọc các mục lớn VietnamNet, chỉ quét trang Tất cả của từng mục "
+            "và tải bài song song; mỗi câu nằm trên một dòng TXT, không kèm "
+            "chú thích ảnh hoặc tên tác giả."
         )
     )
     parser.add_argument(
@@ -925,13 +965,13 @@ def parse_args() -> argparse.Namespace:
         "--pages",
         type=int,
         default=0,
-        help="Số trang tối đa mỗi mục nhỏ; 0 = đi đến cuối phân trang (mặc định: 0)",
+        help="Số trang tối đa của mục Tất cả; 0 = đi đến cuối phân trang (mặc định: 0)",
     )
     parser.add_argument(
         "--max-articles",
         type=int,
         default=0,
-        help="Số bài tối đa mỗi mục nhỏ; 0 = không giới hạn trong số trang đã chọn",
+        help="Số bài tối đa mỗi mục lớn; 0 = không giới hạn trong số trang đã chọn",
     )
     parser.add_argument(
         "--workers",
@@ -953,7 +993,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--subcategory",
         action="append",
-        help="Chỉ tải mục nhỏ khớp tên này; có thể dùng nhiều lần, không cần gõ dấu",
+        help="Tùy chọn cũ, hiện được bỏ qua vì crawler chỉ quét mục Tất cả",
     )
     parser.add_argument(
         "--overwrite",
@@ -994,8 +1034,6 @@ def print_navigation(majors: list[MajorSection]) -> None:
     for major in majors:
         print(f"{major.name} ({major.url})")
         print(f"  - Tất cả ({major.url})")
-        for subcategory in major.subcategories:
-            print(f"  - {subcategory.name} ({subcategory.url})")
 
 
 def crawl(args: argparse.Namespace) -> int:
@@ -1008,6 +1046,8 @@ def crawl(args: argparse.Namespace) -> int:
     majors = selected_majors(homepage_html, args.major)
     if not majors:
         raise CrawlError("Không có mục lớn nào khớp bộ lọc --major.")
+    if args.subcategory:
+        print("Lưu ý: --subcategory được bỏ qua; crawler chỉ quét mục Tất cả.")
     if args.list_sections:
         print_navigation(majors)
         return 0
@@ -1015,76 +1055,128 @@ def crawl(args: argparse.Namespace) -> int:
     output_root = args.output_root.resolve()
     output_root.mkdir(parents=True, exist_ok=True)
     errors: list[str] = []
-    jobs: dict[str, ArticleJob] = {}
-    leaf_count = 0
-
-    for major in majors:
-        major_folder = output_root / safe_name(major.name, "Mục khác")
-        major_folder.mkdir(parents=True, exist_ok=True)
-        print(f"\n[{major.name}] Đang quét các mục nhỏ...")
-        subcategories = [Section(name="Tất cả", url=major.url), *major.subcategories]
-        subcategories = [
-            section
-            for section in subcategories
-            if matches_filters(section.name, args.subcategory)
-        ]
-        if not subcategories:
-            print("  Không có mục nhỏ nào khớp bộ lọc --subcategory.")
-            continue
-
-        for subcategory in subcategories:
-            leaf_count += 1
-            folder = major_folder / safe_name(subcategory.name, "Tất cả")
-            folder.mkdir(parents=True, exist_ok=True)
-            articles, listing_errors = collect_section_articles(
-                main_session,
-                subcategory,
-                max_pages=max_pages,
-                max_articles=args.max_articles,
-                limiter=limiter,
-            )
-            errors.extend(listing_errors)
-            print(f"  {subcategory.name}: tìm thấy {len(articles)} bài")
-
-            for url, article_id in articles:
-                job = jobs.get(article_id)
-                if job is None:
-                    job = ArticleJob(article_id=article_id, url=url)
-                    jobs[article_id] = job
-                job.targets.add(folder / article_filename(job.url, article_id))
-
-    if not jobs:
-        raise CrawlError("Không tìm thấy bài báo nào trong các mục đã chọn.")
-
-    target_count = sum(len(job.targets) for job in jobs.values())
-    print(
-        f"\nĐã quét {leaf_count} mục nhỏ: {len(jobs)} bài duy nhất, "
-        f"{target_count} tệp theo cây chuyên mục."
-    )
-    print("Bắt đầu tải nội dung bài báo...")
-
     saved_files = 0
     skipped_files = 0
     failed_articles = 0
-    with ThreadPoolExecutor(max_workers=args.workers) as executor:
-        future_to_job = {
-            executor.submit(download_article_job, job, args.overwrite, limiter): job
-            for job in jobs.values()
-        }
-        for completed, future in enumerate(as_completed(future_to_job), start=1):
+    completed_articles = 0
+    submitted_articles = 0
+    listing_error_count = 0
+    pending: dict[Future[ArticleResult], ArticleJob] = {}
+    scheduled_articles: set[tuple[str, Path]] = set()
+    max_pending = max(args.workers * 4, 4)
+    live_width = 0
+
+    def update_live_line(message: str) -> None:
+        nonlocal live_width
+        live_width = max(live_width, len(message))
+        print(f"\r    {message.ljust(live_width)}", end="", flush=True)
+
+    def download_status() -> str:
+        return (
+            f"xử lý {completed_articles}/{submitted_articles} | "
+            f"lưu {saved_files} | bỏ qua {skipped_files} | "
+            f"đang tải/chờ {len(pending)} | lỗi bài {failed_articles}"
+        )
+
+    def record_completed(future: Future[ArticleResult]) -> None:
+        nonlocal completed_articles, failed_articles, saved_files, skipped_files
+        job = pending.pop(future)
+        completed_articles += 1
+        try:
             result = future.result()
-            saved_files += result.saved_files
-            skipped_files += result.skipped_files
-            if result.error:
-                failed_articles += 1
-                errors.append(f"{result.url}\t{result.error}")
+        except Exception as exc:  # Bảo vệ vòng crawl trước lỗi worker ngoài dự kiến.
+            failed_articles += 1
+            message = normalize_text(str(exc)) or exc.__class__.__name__
+            errors.append(f"{job.url}\t{message}")
+            return
+
+        saved_files += result.saved_files
+        skipped_files += result.skipped_files
+        if result.error:
+            failed_articles += 1
+            errors.append(f"{result.url}\t{result.error}")
+
+    def harvest_completed(block: bool) -> None:
+        if not pending:
+            return
+        if block:
+            done, _ = wait(tuple(pending), return_when=FIRST_COMPLETED)
+        else:
+            done = {future for future in pending if future.done()}
+        for future in done:
+            record_completed(future)
+
+    def report_listing_progress(message: str) -> None:
+        harvest_completed(block=False)
+        update_live_line(f"{message} | {download_status()}")
+
+    with ThreadPoolExecutor(max_workers=args.workers) as executor:
+        for major in majors:
+            major_folder = output_root / safe_name(major.name, "Mục khác")
+            folder = major_folder / "Tất cả"
+            folder.mkdir(parents=True, exist_ok=True)
+            section = Section(name="Tất cả", url=major.url)
             print(
-                f"\r  {completed}/{len(jobs)} bài | lưu {saved_files} | "
-                f"bỏ qua {skipped_files} | lỗi {failed_articles}",
-                end="",
+                f"\n[{major.name}] Quét mục Tất cả và tải bài song song...",
                 flush=True,
             )
-    print()
+
+            def enqueue_articles(
+                page_articles: list[tuple[str, str]],
+                page_number: int,
+                total_found: int,
+                target_folder: Path = folder,
+            ) -> None:
+                nonlocal submitted_articles
+                for url, article_id in page_articles:
+                    target = target_folder / article_filename(url, article_id)
+                    target_key = (article_id, target_folder)
+                    if target_key in scheduled_articles:
+                        continue
+
+                    while len(pending) >= max_pending:
+                        harvest_completed(block=True)
+                        update_live_line(
+                            f"Tất cả: trang {page_number} | "
+                            f"đã tìm thấy {total_found} bài | {download_status()}"
+                        )
+
+                    job = ArticleJob(article_id=article_id, url=url)
+                    job.targets.add(target)
+                    future = executor.submit(
+                        download_article_job, job, args.overwrite, limiter
+                    )
+                    pending[future] = job
+                    scheduled_articles.add(target_key)
+                    submitted_articles += 1
+
+            articles, listing_errors = collect_section_articles(
+                main_session,
+                section,
+                max_pages=max_pages,
+                max_articles=args.max_articles,
+                limiter=limiter,
+                on_articles=enqueue_articles,
+                on_progress=report_listing_progress,
+            )
+            errors.extend(listing_errors)
+            listing_error_count += len(listing_errors)
+            harvest_completed(block=False)
+            print(
+                f"  Tất cả: quét xong {len(articles)} bài | {download_status()}",
+                flush=True,
+            )
+
+        if pending:
+            print("\nĐã quét xong. Đang hoàn tất các bài còn trong hàng tải...")
+        while pending:
+            harvest_completed(block=True)
+            update_live_line(f"Hoàn tất hàng tải | {download_status()}")
+        if submitted_articles:
+            print(flush=True)
+
+    if not submitted_articles:
+        raise CrawlError("Không tìm thấy bài báo nào trong các mục lớn đã chọn.")
 
     if errors:
         error_log = output_root / "_crawl_errors.txt"
@@ -1093,23 +1185,44 @@ def crawl(args: argparse.Namespace) -> int:
         )
         print(f"Chi tiết lỗi: {error_log}")
     print(
-        f"Hoàn tất. Đã lưu {saved_files} tệp, bỏ qua {skipped_files} tệp có sẵn, "
-        f"lỗi {failed_articles} bài."
+        f"Hoàn tất {submitted_articles} bài. Đã lưu {saved_files} tệp, "
+        f"bỏ qua {skipped_files} tệp có sẵn, lỗi {failed_articles} bài, "
+        f"lỗi quét {listing_error_count} trang."
     )
     return 0
 
 
+def cleanup_python_cache() -> None:
+    """Xóa bytecode trong DataRaw sau khi chương trình kết thúc."""
+    cache_dir = Path(__file__).resolve().parent / "__pycache__"
+    if not cache_dir.is_dir():
+        return
+    try:
+        for item in cache_dir.iterdir():
+            if item.is_file() or item.is_symlink():
+                item.unlink()
+        cache_dir.rmdir()
+    except OSError as exc:
+        print(
+            f"Cảnh báo: không thể xóa hết cache Python: {normalize_text(str(exc))}",
+            file=sys.stderr,
+        )
+
+
 def main() -> int:
     configure_console_encoding()
-    args = parse_args()
     try:
-        return crawl(args)
-    except KeyboardInterrupt:
-        print("\nĐã dừng theo yêu cầu của người dùng.", file=sys.stderr)
-        return 130
-    except (CrawlError, OSError, requests.RequestException) as exc:
-        print(f"Lỗi: {normalize_text(str(exc))}", file=sys.stderr)
-        return 1
+        args = parse_args()
+        try:
+            return crawl(args)
+        except KeyboardInterrupt:
+            print("\nĐã dừng theo yêu cầu của người dùng.", file=sys.stderr)
+            return 130
+        except (CrawlError, OSError, requests.RequestException) as exc:
+            print(f"Lỗi: {normalize_text(str(exc))}", file=sys.stderr)
+            return 1
+    finally:
+        cleanup_python_cache()
 
 
 if __name__ == "__main__":
