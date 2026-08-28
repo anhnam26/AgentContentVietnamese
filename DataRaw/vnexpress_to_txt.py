@@ -23,7 +23,7 @@ BASE_URL = "https://vnexpress.net/"
 MAIN_HOSTS = {"vnexpress.net", "www.vnexpress.net"}
 MAX_CATEGORY_PAGES = 20
 MAX_HTML_SIZE = 20 * 1024 * 1024
-DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parent
+DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parent / "vnexpress"
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -63,6 +63,9 @@ NOISE_SELECTORS = (
     ".btn_guicauhoi_detail",
     "ul.list-news",
     "[id^='google_ads']",
+    "[rel~='author']",
+    "[itemprop='author']",
+    "[class*='author']",
 )
 
 # Xóa toàn bộ node chứa ảnh/video trước khi lấy chữ. Vì vậy chương trình không
@@ -560,15 +563,18 @@ def extract_text_blocks(container: Tag) -> list[str]:
         if MEDIA_CREDIT_AT_START_RE.match(text):
             continue
 
-        # Credit thường nằm trong p căn phải và ngăn với tác giả bằng <br>.
-        # Chỉ áp regex trong cấu trúc này để không cắt câu báo có chữ "ảnh:".
+        # VnExpress đặt byline cuối bài trong p căn phải. Bỏ toàn bộ node này
+        # để không lưu tên tác giả vào TXT.
         style = str(node.get("style", "")).replace(" ", "").lower()
-        is_byline_node = (
+        is_right_aligned = (
             str(node.get("align", "")).lower() == "right"
             or "text-align:right" in style
-            or node.find("br") is not None
         )
-        if is_byline_node:
+        if is_right_aligned:
+            continue
+
+        # Credit media đôi khi ngăn bằng <br> trong một đoạn không căn phải.
+        if node.find("br") is not None:
             text = normalize_text(TRAILING_MEDIA_CREDIT_RE.sub("", text))
         if text and (not blocks or blocks[-1].casefold() != text.casefold()):
             blocks.append(text)
@@ -738,7 +744,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Tự đọc menu VnExpress, tạo thư mục mục lớn/mục nhỏ và lưu mỗi câu bài báo "
-            "trên một dòng TXT, không kèm chú thích ảnh."
+            "trên một dòng TXT, không kèm chú thích ảnh hoặc tên tác giả."
         )
     )
     parser.add_argument(
@@ -748,7 +754,7 @@ def parse_args() -> argparse.Namespace:
         default=DEFAULT_OUTPUT_ROOT,
         help=(
             "Thư mục gốc để tạo cây chuyên mục "
-            "(mặc định: thư mục DataRaw chứa file script)"
+            "(mặc định: DataRaw\\vnexpress)"
         ),
     )
     parser.add_argument(
