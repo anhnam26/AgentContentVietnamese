@@ -1,0 +1,1116 @@
+"""Thu thập bài báo VietnamNet theo cây mục lớn/mục nhỏ và lưu thành TXT."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import threading
+import time
+import unicodedata
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import unquote, urldefrag, urljoin, urlsplit, urlunsplit
+
+import requests
+from bs4 import BeautifulSoup, Tag
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+
+BASE_URL = "https://vietnamnet.vn/"
+MAIN_HOSTS = {"vietnamnet.vn", "www.vietnamnet.vn"}
+MAX_HTML_SIZE = 20 * 1024 * 1024
+DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parent / "Báo VietnamNet"
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0 Safari/537.36 VietnamNetTextCollector/1.0"
+)
+
+ARTICLE_CONTAINER_SELECTORS = (
+    ".maincontent",
+    "#maincontent",
+    "[itemprop='articleBody']",
+    ".content-detail-body",
+    ".article-content",
+    ".main-content",
+)
+
+NOISE_SELECTORS = (
+    "script",
+    "style",
+    "noscript",
+    "template",
+    "iframe",
+    "form",
+    "button",
+    ".article-detail-author",
+    "[rel~='author']",
+    "[itemprop='author']",
+    "[class*='author']",
+    ".ck-cms-insert-neww-group",
+    ".ck-cms-insert-news",
+    ".ck-cms-wiki-news-full",
+    ".vnn-template-noneditable",
+    ".inner-article",
+    ".articles-edit",
+    ".insert-wiki-content",
+    ".insert-wiki-title",
+    ".insert-wiki-description",
+    ".related-news",
+    ".related_news",
+    ".box-related-news",
+    ".box-tin-lien-quan",
+    ".box-tinlienquan",
+    ".social-share",
+    ".share-social",
+    ".vnn-recommend",
+    ".banner-ads",
+    ".advertisement",
+    ".adsbygoogle",
+    "[id^='google_ads']",
+    "[data-vnnembedtype='article']",
+)
+
+# Xóa cả node media, vì chú thích/credit ảnh thường nằm trong chính figure.
+# Không bao giờ đọc thuộc tính alt/title của img nên text ảnh cũng không lọt vào TXT.
+MEDIA_SELECTORS = (
+    "figure",
+    "figcaption",
+    "picture",
+    "img",
+    "video",
+    "audio",
+    "source",
+    ".vnn-content-image",
+    ".image",
+    ".photo",
+    ".caption",
+    ".image-caption",
+    ".image-desc",
+    ".image_desc",
+    ".video-embed",
+    ".gallery",
+    ".slideshow",
+    "[data-vnnembedtype='image']",
+    "[data-vnnembedtype='video']",
+    "[data-vnnembedtype='audio']",
+    "[data-vnnembedtype='gallery']",
+    "table.FmsArticleBoxStyle.ImageBox",
+)
+
+TEXT_NODE_SELECTOR = "h2, h3, h4, p, li, blockquote, th, td, .vnn-question"
+ARTICLE_ID_RE = re.compile(r"-(\d{5,})\.html$", re.IGNORECASE)
+INVALID_WINDOWS_CHARS_RE = re.compile(r"[<>:\"/\\|?*\x00-\x1f]")
+WINDOWS_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10)
+}
+
+ABBREVIATIONS = (
+    "PGS.TS.",
+    "GS.TS.",
+    "TS.BS.",
+    "BS.CKI.",
+    "BS.CKII.",
+    "TP. HCM",
+    "TP.HCM",
+    "T.Ư.",
+    "Th.S.",
+    "ThS.",
+    "ĐH.",
+    "ĐHQG.",
+    "PGS.",
+    "GS.",
+    "TS.",
+    "BS.",
+    "KS.",
+    "KTS.",
+    "TP.",
+    "H.",
+    "Q.",
+    "P.",
+    "v.v.",
+    "v.d.",
+    "Mr.",
+    "Mrs.",
+    "Ms.",
+    "Dr.",
+    "Prof.",
+    "Inc.",
+    "Ltd.",
+)
+PROTECTED_DOT = "\ue000"
+ABBREVIATION_RE = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(map(re.escape, sorted(ABBREVIATIONS, key=len, reverse=True)))
+    + r")(?!\w)",
+    re.IGNORECASE,
+)
+DOTTED_INITIALS_RE = re.compile(r"(?<!\w)(?:[^\W\d_]\.){2,}", re.UNICODE)
+VIETNAMESE_UPPERCASE = (
+    "A-ZÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬĐÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢ"
+    "ÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴ"
+)
+NAME_INITIAL_RE = re.compile(
+    rf"(?<!\w)(?:[{VIETNAMESE_UPPERCASE}][^\W\d_'-]*\s+){{1,4}}"
+    rf"[{VIETNAMESE_UPPERCASE}]\.(?=\s+[^\W\d_])",
+    re.UNICODE,
+)
+SENTENCE_END_RE = re.compile(r"[.!?…]+[\"'”’»\)\]\}]*(?=\s+|$)")
+REPORTING_CLAUSE_RE = re.compile(
+    r"(?:ông|bà|anh|chị|cô|chú|họ|người này|"
+    r"thủ tướng|tổng bí thư|bộ trưởng|đại diện|"
+    rf"[{VIETNAMESE_UPPERCASE}][^\W\d_'-]*)\s+"
+    r"(?:nói|hỏi|đáp|cho biết|kể|khẳng định|nhận định|"
+    r"giải thích|thừa nhận|viết|tiếp lời)\b",
+    re.IGNORECASE | re.UNICODE,
+)
+QUOTE_CONTINUATION_RE = re.compile(
+    r"(?:rồi|và|nhưng|còn|mà|thì|sau đó|ông|bà|anh|chị|cô|họ|người này)\b",
+    re.IGNORECASE | re.UNICODE,
+)
+MEDIA_CREDIT_AT_START_RE = re.compile(
+    r"^(?:xem\s+)?(?:ảnh|photo|video|clip|nguồn)\s*:", re.IGNORECASE
+)
+MEDIA_CREDIT_ANYWHERE_RE = re.compile(
+    r"(?:ảnh|photo|video|clip|nguồn)\s*:", re.IGNORECASE
+)
+TRAILING_SOURCE_PREFIX_RE = re.compile(
+    r"^Theo\s+([^,;:!?]{1,80}?)\.?$", re.IGNORECASE
+)
+TRAILING_CREDIT_RE = re.compile(
+    r"^(?:Bài(?:\s+và\s+ảnh)?|Tác giả|Ảnh|Nguồn)\s*:\s*\S.{0,100}$",
+    re.IGNORECASE,
+)
+NAME_TOKEN_RE = re.compile(
+    r"^[^\W\d_]+(?:[.'’][^\W\d_]+)*\.?$", re.UNICODE
+)
+KNOWN_SOURCE_NAMES = {
+    "afp",
+    "ap",
+    "bbc",
+    "cnn",
+    "reuters",
+    "tân hoa xã",
+    "thông tấn xã việt nam",
+    "vietnamnet",
+    "vnexpress",
+    "xinhua",
+    "zvezda",
+}
+
+
+class CrawlError(RuntimeError):
+    """Lỗi có thể hiển thị trực tiếp mà không cần traceback."""
+
+
+@dataclass(frozen=True)
+class Section:
+    name: str
+    url: str
+
+
+@dataclass(frozen=True)
+class MajorSection:
+    name: str
+    url: str
+    subcategories: tuple[Section, ...] = ()
+
+
+@dataclass
+class ArticleJob:
+    article_id: str
+    url: str
+    targets: set[Path] = field(default_factory=set)
+
+
+@dataclass(frozen=True)
+class ArticleResult:
+    url: str
+    saved_files: int = 0
+    skipped_files: int = 0
+    error: str = ""
+
+
+class RateLimiter:
+    """Giãn thời điểm bắt đầu request giữa tất cả worker."""
+
+    def __init__(self, delay: float) -> None:
+        self.delay = max(0.0, delay)
+        self._lock = threading.Lock()
+        self._next_request = 0.0
+
+    def wait(self) -> None:
+        if self.delay <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            wait_seconds = self._next_request - now
+            if wait_seconds > 0:
+                time.sleep(wait_seconds)
+            self._next_request = time.monotonic() + self.delay
+
+
+_thread_local = threading.local()
+
+
+def configure_console_encoding() -> None:
+    """Tránh lỗi khi console Windows không dùng bảng mã tiếng Việt."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, OSError, TypeError, ValueError):
+            pass
+
+
+def build_session() -> requests.Session:
+    retry = Retry(
+        total=3,
+        connect=3,
+        read=3,
+        status=3,
+        backoff_factor=1.0,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset({"GET"}),
+        respect_retry_after_header=True,
+    )
+    adapter = HTTPAdapter(max_retries=retry, pool_connections=8, pool_maxsize=8)
+    session = requests.Session()
+    session.headers.update(
+        {
+            "User-Agent": USER_AGENT,
+            "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.7",
+        }
+    )
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    return session
+
+
+def worker_session() -> requests.Session:
+    session = getattr(_thread_local, "session", None)
+    if session is None:
+        session = build_session()
+        _thread_local.session = session
+    return session
+
+
+def normalize_text(value: str) -> str:
+    value = re.sub(r"\s+", " ", value.replace("\xa0", " ")).strip()
+    value = re.sub(r"\s+([,.;:!?%…\)\]\}”’])", r"\1", value)
+    value = re.sub(r"([\(\[\{“‘])\s+", r"\1", value)
+    return value
+
+
+def normalize_vietnamnet_url(raw_url: str, base_url: str = BASE_URL) -> str:
+    url = urldefrag(urljoin(base_url, raw_url.strip())).url
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+
+    if parsed.scheme not in {"http", "https"}:
+        raise CrawlError(f"URL không dùng HTTP(S): {url}")
+    if parsed.username is not None or parsed.password is not None:
+        raise CrawlError(f"URL chứa thông tin đăng nhập: {url}")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise CrawlError(f"Cổng URL không hợp lệ: {url}") from exc
+    if port not in {None, 80, 443}:
+        raise CrawlError(f"URL dùng cổng không được phép: {url}")
+    if host not in MAIN_HOSTS:
+        raise CrawlError(f"URL chuyển ra ngoài vietnamnet.vn: {url}")
+
+    return urlunsplit(
+        (parsed.scheme, parsed.netloc.lower(), parsed.path or "/", parsed.query, "")
+    )
+
+
+def fetch_html(
+    session: requests.Session, url: str, limiter: RateLimiter
+) -> tuple[bytes, str]:
+    limiter.wait()
+    response = session.get(url, timeout=(10, 40), allow_redirects=True)
+    response.raise_for_status()
+
+    final_url = normalize_vietnamnet_url(response.url)
+    content_type = response.headers.get("Content-Type", "").lower()
+    if content_type and "html" not in content_type:
+        raise CrawlError(f"Phản hồi không phải HTML ({content_type}): {url}")
+    if len(response.content) > MAX_HTML_SIZE:
+        raise CrawlError(
+            f"Trang HTML lớn hơn {MAX_HTML_SIZE // 1024 // 1024} MB: {url}"
+        )
+    return response.content, final_url
+
+
+def safe_name(value: str, fallback: str, max_length: int = 120) -> str:
+    name = unicodedata.normalize("NFC", normalize_text(unquote(value)))
+    name = INVALID_WINDOWS_CHARS_RE.sub("_", name).strip(" .")
+    if not name or name.upper() in WINDOWS_RESERVED_NAMES:
+        name = fallback
+    return name[:max_length].rstrip(" .") or fallback
+
+
+def article_id_from_url(url: str) -> str | None:
+    match = ARTICLE_ID_RE.search(urlsplit(url).path)
+    return match.group(1) if match else None
+
+
+def canonical_article_url(raw_url: str, base_url: str) -> tuple[str, str] | None:
+    try:
+        url = normalize_vietnamnet_url(raw_url, base_url)
+    except CrawlError:
+        return None
+    parsed = urlsplit(url)
+    clean_url = urlunsplit(("https", "vietnamnet.vn", parsed.path, "", ""))
+    article_id = article_id_from_url(clean_url)
+    if article_id is None:
+        return None
+    return clean_url, article_id
+
+
+def article_filename(url: str, article_id: str) -> str:
+    stem = Path(unquote(urlsplit(url).path)).stem
+    stem = safe_name(stem, f"bai-bao-{article_id}", max_length=170)
+    if article_id not in stem:
+        stem = safe_name(
+            f"{stem}-{article_id}", f"bai-bao-{article_id}", max_length=170
+        )
+    return stem + ".txt"
+
+
+def fold_for_match(value: str) -> str:
+    normalized = unicodedata.normalize("NFD", value.casefold()).replace("đ", "d")
+    return "".join(
+        character
+        for character in normalized
+        if unicodedata.category(character) != "Mn"
+    )
+
+
+def matches_filters(name: str, filters: list[str] | None) -> bool:
+    if not filters:
+        return True
+    folded_name = fold_for_match(name)
+    return any(fold_for_match(item) in folded_name for item in filters)
+
+
+def _section_from_anchor(anchor: Tag, base_url: str) -> Section | None:
+    href = str(anchor.get("href", "")).strip()
+    if not href or href.lower().startswith(("javascript:", "mailto:", "tel:")):
+        return None
+    try:
+        url = normalize_vietnamnet_url(href, base_url)
+    except CrawlError:
+        return None
+    name = normalize_text(str(anchor.get("title") or anchor.get_text(" ", strip=True)))
+    if not name:
+        return None
+    return Section(name=name, url=url)
+
+
+def discover_navigation(soup: BeautifulSoup) -> list[MajorSection]:
+    nav = soup.select_one("nav.mainNav") or soup.select_one("nav.main-nav")
+    if nav is None:
+        raise CrawlError("Không tìm thấy thanh điều hướng chính của VietnamNet.")
+    menu = nav.select_one("ul.mainNav__list")
+    if menu is None:
+        raise CrawlError("Không tìm thấy danh sách mục lớn của VietnamNet.")
+
+    majors: list[MajorSection] = []
+    seen_major_urls: set[str] = set()
+    for item in menu.find_all("li", recursive=False):
+        classes = set(item.get("class") or [])
+        if "no-action" in classes:
+            continue
+        anchor = item.find("a", href=True, recursive=False)
+        if anchor is None:
+            continue
+        major = _section_from_anchor(anchor, BASE_URL)
+        if major is None or major.url in seen_major_urls:
+            continue
+
+        subcategories: list[Section] = []
+        seen_sub_urls: set[str] = set()
+        submenu = item.find("ul", class_="sub__menu", recursive=False)
+        if submenu is not None:
+            for subitem in submenu.find_all("li", recursive=False):
+                subanchor = subitem.find("a", href=True)
+                if subanchor is None:
+                    continue
+                subcategory = _section_from_anchor(subanchor, major.url)
+                if (
+                    subcategory is not None
+                    and subcategory.url != major.url
+                    and subcategory.url not in seen_sub_urls
+                ):
+                    subcategories.append(subcategory)
+                    seen_sub_urls.add(subcategory.url)
+
+        majors.append(
+            MajorSection(
+                name=major.name,
+                url=major.url,
+                subcategories=tuple(subcategories),
+            )
+        )
+        seen_major_urls.add(major.url)
+
+    if not majors:
+        raise CrawlError("Thanh điều hướng không có mục báo hợp lệ.")
+    return majors
+
+
+def extract_article_links(soup: BeautifulSoup, page_url: str) -> list[tuple[str, str]]:
+    scope = soup.select_one("main") or soup.select_one(".main") or soup
+    result: list[tuple[str, str]] = []
+    seen_ids: set[str] = set()
+    anchors = scope.select(
+        ".verticalPost__main-title a[href], "
+        ".horizontalPost__main-title a[href], "
+        ".vnn-title a[href]"
+    )
+    for anchor in anchors:
+        parsed = canonical_article_url(str(anchor.get("href", "")), page_url)
+        if parsed is None:
+            continue
+        url, article_id = parsed
+        if article_id not in seen_ids:
+            result.append((url, article_id))
+            seen_ids.add(article_id)
+    return result
+
+
+def next_listing_url(soup: BeautifulSoup, page_url: str) -> str | None:
+    anchor = soup.select_one(".pagination .pagination-next a[href]")
+    if anchor is None:
+        active = soup.select_one(".pagination__list-item.active")
+        sibling = active.find_next_sibling("li") if active is not None else None
+        anchor = sibling.find("a", href=True) if sibling is not None else None
+    if anchor is None:
+        return None
+    try:
+        return normalize_vietnamnet_url(str(anchor["href"]), page_url)
+    except CrawlError:
+        return None
+
+
+def listing_base_path(path: str) -> str:
+    """Chuẩn hóa cả /muc-page1 và /muc-page1.html về cùng đường dẫn gốc."""
+    return re.sub(r"-page\d+(?=\.html$|$)", "", path.rstrip("/"))
+
+
+def collect_section_articles(
+    session: requests.Session,
+    section: Section,
+    max_pages: int,
+    max_articles: int,
+    limiter: RateLimiter,
+) -> tuple[list[tuple[str, str]], list[str]]:
+    current_url = section.url
+    seen_pages: set[str] = set()
+    seen_ids: set[str] = set()
+    fingerprints: set[tuple[str, ...]] = set()
+    articles: list[tuple[str, str]] = []
+    errors: list[str] = []
+    expected_base_path: str | None = None
+
+    page_number = 0
+    while max_pages == 0 or page_number < max_pages:
+        page_number += 1
+        if current_url in seen_pages:
+            break
+        seen_pages.add(current_url)
+        try:
+            html, final_url = fetch_html(session, current_url, limiter)
+        except (CrawlError, requests.RequestException) as exc:
+            errors.append(f"{current_url}\t{normalize_text(str(exc))}")
+            break
+
+        final_path = urlsplit(final_url).path.rstrip("/")
+        if page_number == 1:
+            expected_base_path = listing_base_path(final_path)
+        elif expected_base_path and listing_base_path(final_path) != expected_base_path:
+            break
+
+        soup = BeautifulSoup(html, "html.parser")
+        page_articles = extract_article_links(soup, final_url)
+        fingerprint = tuple(article_id for _, article_id in page_articles)
+        if not fingerprint or fingerprint in fingerprints:
+            break
+        fingerprints.add(fingerprint)
+
+        new_articles = 0
+        for url, article_id in page_articles:
+            if article_id in seen_ids:
+                continue
+            articles.append((url, article_id))
+            seen_ids.add(article_id)
+            new_articles += 1
+            if max_articles and len(articles) >= max_articles:
+                return articles, errors
+
+        if new_articles == 0:
+            break
+        next_url = next_listing_url(soup, final_url)
+        if next_url is None:
+            break
+        current_url = next_url
+
+    return articles, errors
+
+
+def first_text(soup: BeautifulSoup, selectors: Iterable[str]) -> str:
+    for selector in selectors:
+        node = soup.select_one(selector)
+        if node is None:
+            continue
+        value = (
+            node.get("content")
+            if node.name == "meta"
+            else node.get_text(" ", strip=True)
+        )
+        if value and (text := normalize_text(str(value))):
+            return text
+    return ""
+
+
+def remove_nodes(container: Tag, selectors: Iterable[str]) -> None:
+    for selector in selectors:
+        for node in container.select(selector):
+            node.decompose()
+
+
+def remove_adjacent_media_captions(container: Tag) -> None:
+    """Bỏ đoạn chú thích đặt ngay sau figure/video thay vì nằm trong figcaption."""
+    selectors = (
+        "figure",
+        ".vnn-content-image",
+        ".video-embed",
+        "table.FmsArticleBoxStyle.ImageBox",
+        "[data-vnnembedtype='image']",
+        "[data-vnnembedtype='video']",
+        "[data-vnnembedtype='gallery']",
+    )
+    for selector in selectors:
+        for media in list(container.select(selector)):
+            if media.parent is None:
+                continue
+            sibling = media.find_next_sibling()
+            if not isinstance(sibling, Tag) or sibling.name not in {"p", "div"}:
+                continue
+            style = str(sibling.get("style", "")).replace(" ", "").lower()
+            text = normalize_text(sibling.get_text(" ", strip=True))
+            is_centered = (
+                str(sibling.get("align", "")).lower() == "center"
+                or "text-align:center" in style
+            )
+            if text and (
+                MEDIA_CREDIT_ANYWHERE_RE.search(text)
+                or (is_centered and sibling.find(("em", "i")) is not None)
+            ):
+                sibling.decompose()
+
+
+def extract_author_names(soup: BeautifulSoup) -> set[str]:
+    names: set[str] = set()
+    selectors = (
+        ".article-detail-author .name",
+        ".article-detail-author__info .name",
+        "[itemprop='author'] [itemprop='name']",
+        "meta[name='author']",
+    )
+    for selector in selectors:
+        for node in soup.select(selector):
+            value = (
+                node.get("content")
+                if node.name == "meta"
+                else node.get_text(" ", strip=True)
+            )
+            if value and (name := normalize_text(str(value))):
+                names.add(name.casefold())
+    return names
+
+
+def looks_like_old_byline(value: str) -> bool:
+    """Nhận diện bảo thủ dòng chỉ gồm một hoặc nhiều tên người ở cuối bài cũ."""
+    text = normalize_text(value)
+    if not text or len(text) > 100 or re.search(r"[\d:!?]", text):
+        return False
+    if text.endswith((".", "…", ",", ";")):
+        return False
+
+    authors = re.split(r"\s+(?:-|–|—|&|và)\s+", text, flags=re.IGNORECASE)
+    if not 1 <= len(authors) <= 5:
+        return False
+    for author in authors:
+        tokens = author.split()
+        if not 2 <= len(tokens) <= 6:
+            return False
+        for token in tokens:
+            if not NAME_TOKEN_RE.fullmatch(token):
+                return False
+            letters = [character for character in token if character.isalpha()]
+            if not letters or not letters[0].isupper():
+                return False
+    return True
+
+
+def looks_like_trailing_source(value: str) -> bool:
+    """Chỉ nhận dòng ``Theo <nguồn riêng>`` thay vì xóa mọi câu mở đầu bằng Theo."""
+    match = TRAILING_SOURCE_PREFIX_RE.fullmatch(normalize_text(value))
+    if match is None:
+        return False
+    source = match.group(1).strip().rstrip(".")
+    if source.casefold() in KNOWN_SOURCE_NAMES:
+        return True
+    tokens = source.split()
+    if not 1 <= len(tokens) <= 8:
+        return False
+    for token in tokens:
+        if token.casefold() in {"và", "&"}:
+            continue
+        letters = [character for character in token if character.isalpha()]
+        if not letters or not letters[0].isupper():
+            return False
+    return True
+
+
+def trim_trailing_credits(
+    blocks: list[str], author_names: set[str], allow_old_byline: bool
+) -> list[str]:
+    """Bỏ credit/byline ở đuôi mà không xóa vô điều kiện đoạn cuối bài."""
+    cleaned = list(blocks)
+    while cleaned:
+        tail = normalize_text(cleaned[-1])
+        folded = tail.casefold()
+        is_known_author = folded in author_names or (
+            folded.startswith("tác giả:")
+            and normalize_text(tail.partition(":")[2]).casefold() in author_names
+        )
+        if (
+            is_known_author
+            or looks_like_trailing_source(tail)
+            or TRAILING_CREDIT_RE.fullmatch(tail)
+            or (allow_old_byline and looks_like_old_byline(tail))
+        ):
+            cleaned.pop()
+            continue
+        break
+    return cleaned
+
+
+def extract_text_blocks(container: Tag, author_names: set[str]) -> list[str]:
+    remove_adjacent_media_captions(container)
+    remove_nodes(container, MEDIA_SELECTORS)
+    remove_nodes(container, NOISE_SELECTORS)
+    blocks: list[str] = []
+
+    for node in container.select(TEXT_NODE_SELECTOR):
+        # Chỉ lấy node lá để li/blockquote/td không lặp nội dung p bên trong.
+        if node.select_one(TEXT_NODE_SELECTOR):
+            continue
+        style = str(node.get("style", "")).replace(" ", "").lower()
+        if (
+            str(node.get("align", "")).lower() == "right"
+            or "text-align:right" in style
+        ):
+            continue
+
+        text = normalize_text(node.get_text(" ", strip=True))
+        if not text or MEDIA_CREDIT_AT_START_RE.match(text):
+            continue
+        folded = text.casefold()
+        if folded in author_names or (
+            folded.startswith("tác giả:")
+            and normalize_text(text.partition(":")[2]).casefold() in author_names
+        ):
+            continue
+        if not blocks or blocks[-1].casefold() != folded:
+            blocks.append(text)
+    return blocks
+
+
+def _hide_dots(match: re.Match[str]) -> str:
+    return match.group(0).replace(".", PROTECTED_DOT)
+
+
+def split_vietnamese_sentences(value: str) -> list[str]:
+    text = normalize_text(value)
+    if not text:
+        return []
+
+    # Bảo vệ dấu chấm trong số, viết tắt và tên viết tắt.
+    protected = re.sub(r"(?<=\d)\.(?=\d)", PROTECTED_DOT, text)
+    protected = ABBREVIATION_RE.sub(_hide_dots, protected)
+    protected = DOTTED_INITIALS_RE.sub(_hide_dots, protected)
+    protected = NAME_INITIAL_RE.sub(_hide_dots, protected)
+
+    sentences: list[str] = []
+    start = 0
+    for match in SENTENCE_END_RE.finditer(protected):
+        next_position = match.end()
+        while next_position < len(protected) and protected[next_position].isspace():
+            next_position += 1
+
+        # Giữ câu dẫn kiểu “Ai?” ông hỏi. hoặc “Đồng ý!” Lan nói.
+        ending = match.group(0)
+        following = protected[next_position:]
+        closes_quote = any(character in ending for character in '"”’»')
+        if closes_quote and (
+            REPORTING_CLAUSE_RE.match(following)
+            or QUOTE_CONTINUATION_RE.match(following)
+        ):
+            continue
+
+        sentence = protected[start : match.end()].replace(PROTECTED_DOT, ".").strip()
+        if sentence:
+            sentences.append(sentence)
+        start = next_position
+
+    tail = protected[start:].replace(PROTECTED_DOT, ".").strip()
+    if tail:
+        sentences.append(tail)
+    return sentences
+
+
+def extract_article_lines(html: bytes) -> list[str]:
+    soup = BeautifulSoup(html, "html.parser")
+    title = first_text(
+        soup,
+        (
+            "h1.content-detail-title",
+            "article h1",
+            "meta[property='og:title']",
+            "title",
+        ),
+    )
+    description = first_text(
+        soup,
+        (
+            ".content-detail-sapo",
+            "meta[property='og:description']",
+            "meta[name='description']",
+        ),
+    )
+    author_names = extract_author_names(soup)
+
+    container = None
+    for selector in ARTICLE_CONTAINER_SELECTORS:
+        candidates = soup.select(selector)
+        if candidates:
+            container = max(
+                candidates, key=lambda node: len(node.get_text(" ", strip=True))
+            )
+            break
+    blocks = extract_text_blocks(container, author_names) if container is not None else []
+    blocks = trim_trailing_credits(
+        blocks,
+        author_names,
+        allow_old_byline=soup.select_one(
+            ".article-detail-author, .article-detail-author__info"
+        )
+        is None,
+    )
+
+    ordered_blocks = list(blocks)
+    if description and not any(
+        description.casefold() == item.casefold() for item in ordered_blocks
+    ):
+        ordered_blocks.insert(0, description)
+    if title and not any(title.casefold() == item.casefold() for item in ordered_blocks):
+        ordered_blocks.insert(0, title)
+    if not ordered_blocks:
+        raise CrawlError("Trang không có vùng nội dung bài VietnamNet hợp lệ.")
+
+    lines: list[str] = []
+    for block in ordered_blocks:
+        for sentence in split_vietnamese_sentences(block):
+            if sentence and (not lines or lines[-1].casefold() != sentence.casefold()):
+                lines.append(sentence)
+    if not lines:
+        raise CrawlError(
+            "Không tìm thấy văn bản bài báo sau khi bỏ nội dung ảnh/video."
+        )
+    return lines
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_name(f".{path.name}.{threading.get_ident()}.tmp")
+    try:
+        with temp_path.open("w", encoding="utf-8", newline="\n") as output_file:
+            output_file.write(text)
+        temp_path.replace(path)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
+
+
+def existing_text_is_conforming(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return False
+    return bool(lines) and all(line and line == line.strip() for line in lines)
+
+
+def download_article_job(
+    job: ArticleJob,
+    overwrite: bool,
+    limiter: RateLimiter,
+) -> ArticleResult:
+    targets = sorted(job.targets, key=str)
+    targets_to_write = (
+        targets
+        if overwrite
+        else [path for path in targets if not existing_text_is_conforming(path)]
+    )
+    skipped_files = len(targets) - len(targets_to_write)
+    if not targets_to_write:
+        return ArticleResult(url=job.url, skipped_files=skipped_files)
+
+    try:
+        html, final_url = fetch_html(worker_session(), job.url, limiter)
+        if article_id_from_url(final_url) != job.article_id:
+            raise CrawlError(f"Bài đã chuyển sang URL không hợp lệ: {final_url}")
+        lines = extract_article_lines(html)
+        content = "\n".join(line for line in lines if line.strip()) + "\n"
+        if "\n\n" in content:
+            raise CrawlError("Bộ tách câu tạo ra dòng trắng ngoài ý muốn.")
+
+        saved_files = 0
+        write_errors: list[str] = []
+        for path in targets_to_write:
+            try:
+                write_text_atomic(path, content)
+                saved_files += 1
+            except OSError as exc:
+                write_errors.append(f"{path}: {normalize_text(str(exc))}")
+        return ArticleResult(
+            url=job.url,
+            saved_files=saved_files,
+            skipped_files=skipped_files,
+            error=" | ".join(write_errors),
+        )
+    except (CrawlError, OSError, requests.RequestException) as exc:
+        return ArticleResult(
+            url=job.url,
+            skipped_files=skipped_files,
+            error=normalize_text(str(exc)),
+        )
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Tự đọc menu VietnamNet, tạo thư mục mục lớn/mục nhỏ và lưu mỗi câu "
+            "trên một dòng TXT, không kèm chú thích ảnh hoặc tên tác giả."
+        )
+    )
+    parser.add_argument(
+        "-o",
+        "--output-root",
+        type=Path,
+        default=DEFAULT_OUTPUT_ROOT,
+        help="Thư mục dữ liệu gốc (mặc định: DataRaw\\Báo VietnamNet)",
+    )
+    parser.add_argument(
+        "--pages",
+        type=int,
+        default=0,
+        help="Số trang tối đa mỗi mục nhỏ; 0 = đi đến cuối phân trang (mặc định: 0)",
+    )
+    parser.add_argument(
+        "--max-articles",
+        type=int,
+        default=0,
+        help="Số bài tối đa mỗi mục nhỏ; 0 = không giới hạn trong số trang đã chọn",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=2,
+        help="Số bài tải song song, từ 1 đến 4 (mặc định: 2)",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=1.0,
+        help="Khoảng cách tối thiểu giữa hai request, tính bằng giây (mặc định: 1.0)",
+    )
+    parser.add_argument(
+        "--major",
+        action="append",
+        help="Chỉ tải mục lớn khớp tên này; có thể dùng nhiều lần, không cần gõ dấu",
+    )
+    parser.add_argument(
+        "--subcategory",
+        action="append",
+        help="Chỉ tải mục nhỏ khớp tên này; có thể dùng nhiều lần, không cần gõ dấu",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Ghi đè tệp TXT; mặc định bỏ qua tệp đã đúng định dạng",
+    )
+    parser.add_argument(
+        "--list-sections",
+        action="store_true",
+        help="Chỉ in cây chuyên mục VietnamNet rồi thoát, không tải bài",
+    )
+    return parser.parse_args()
+
+
+def validate_args(args: argparse.Namespace) -> int:
+    if args.pages < 0:
+        raise CrawlError("--pages không được âm; dùng 0 để đi đến cuối phân trang.")
+    if args.max_articles < 0:
+        raise CrawlError("--max-articles không được âm.")
+    if not 1 <= args.workers <= 4:
+        raise CrawlError("--workers phải từ 1 đến 4.")
+    if args.delay < 0:
+        raise CrawlError("--delay không được âm.")
+    return args.pages
+
+
+def selected_majors(
+    homepage_html: bytes, major_filters: list[str] | None
+) -> list[MajorSection]:
+    return [
+        major
+        for major in discover_navigation(BeautifulSoup(homepage_html, "html.parser"))
+        if matches_filters(major.name, major_filters)
+    ]
+
+
+def print_navigation(majors: list[MajorSection]) -> None:
+    for major in majors:
+        print(f"{major.name} ({major.url})")
+        print(f"  - Tất cả ({major.url})")
+        for subcategory in major.subcategories:
+            print(f"  - {subcategory.name} ({subcategory.url})")
+
+
+def crawl(args: argparse.Namespace) -> int:
+    max_pages = validate_args(args)
+    limiter = RateLimiter(args.delay)
+    main_session = build_session()
+
+    print("Đang đọc thanh điều hướng VietnamNet...")
+    homepage_html, _ = fetch_html(main_session, BASE_URL, limiter)
+    majors = selected_majors(homepage_html, args.major)
+    if not majors:
+        raise CrawlError("Không có mục lớn nào khớp bộ lọc --major.")
+    if args.list_sections:
+        print_navigation(majors)
+        return 0
+
+    output_root = args.output_root.resolve()
+    output_root.mkdir(parents=True, exist_ok=True)
+    errors: list[str] = []
+    jobs: dict[str, ArticleJob] = {}
+    leaf_count = 0
+
+    for major in majors:
+        major_folder = output_root / safe_name(major.name, "Mục khác")
+        major_folder.mkdir(parents=True, exist_ok=True)
+        print(f"\n[{major.name}] Đang quét các mục nhỏ...")
+        subcategories = [Section(name="Tất cả", url=major.url), *major.subcategories]
+        subcategories = [
+            section
+            for section in subcategories
+            if matches_filters(section.name, args.subcategory)
+        ]
+        if not subcategories:
+            print("  Không có mục nhỏ nào khớp bộ lọc --subcategory.")
+            continue
+
+        for subcategory in subcategories:
+            leaf_count += 1
+            folder = major_folder / safe_name(subcategory.name, "Tất cả")
+            folder.mkdir(parents=True, exist_ok=True)
+            articles, listing_errors = collect_section_articles(
+                main_session,
+                subcategory,
+                max_pages=max_pages,
+                max_articles=args.max_articles,
+                limiter=limiter,
+            )
+            errors.extend(listing_errors)
+            print(f"  {subcategory.name}: tìm thấy {len(articles)} bài")
+
+            for url, article_id in articles:
+                job = jobs.get(article_id)
+                if job is None:
+                    job = ArticleJob(article_id=article_id, url=url)
+                    jobs[article_id] = job
+                job.targets.add(folder / article_filename(job.url, article_id))
+
+    if not jobs:
+        raise CrawlError("Không tìm thấy bài báo nào trong các mục đã chọn.")
+
+    target_count = sum(len(job.targets) for job in jobs.values())
+    print(
+        f"\nĐã quét {leaf_count} mục nhỏ: {len(jobs)} bài duy nhất, "
+        f"{target_count} tệp theo cây chuyên mục."
+    )
+    print("Bắt đầu tải nội dung bài báo...")
+
+    saved_files = 0
+    skipped_files = 0
+    failed_articles = 0
+    with ThreadPoolExecutor(max_workers=args.workers) as executor:
+        future_to_job = {
+            executor.submit(download_article_job, job, args.overwrite, limiter): job
+            for job in jobs.values()
+        }
+        for completed, future in enumerate(as_completed(future_to_job), start=1):
+            result = future.result()
+            saved_files += result.saved_files
+            skipped_files += result.skipped_files
+            if result.error:
+                failed_articles += 1
+                errors.append(f"{result.url}\t{result.error}")
+            print(
+                f"\r  {completed}/{len(jobs)} bài | lưu {saved_files} | "
+                f"bỏ qua {skipped_files} | lỗi {failed_articles}",
+                end="",
+                flush=True,
+            )
+    print()
+
+    if errors:
+        error_log = output_root / "_crawl_errors.txt"
+        write_text_atomic(
+            error_log, "\n".join(normalize_text(item) for item in errors) + "\n"
+        )
+        print(f"Chi tiết lỗi: {error_log}")
+    print(
+        f"Hoàn tất. Đã lưu {saved_files} tệp, bỏ qua {skipped_files} tệp có sẵn, "
+        f"lỗi {failed_articles} bài."
+    )
+    return 0
+
+
+def main() -> int:
+    configure_console_encoding()
+    args = parse_args()
+    try:
+        return crawl(args)
+    except KeyboardInterrupt:
+        print("\nĐã dừng theo yêu cầu của người dùng.", file=sys.stderr)
+        return 130
+    except (CrawlError, OSError, requests.RequestException) as exc:
+        print(f"Lỗi: {normalize_text(str(exc))}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
