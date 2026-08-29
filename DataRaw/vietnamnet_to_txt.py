@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import random
 import re
 import sys
 import threading
@@ -17,12 +19,25 @@ from urllib.parse import unquote, urldefrag, urljoin, urlsplit, urlunsplit
 import requests
 from bs4 import BeautifulSoup, Tag
 from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+
+try:
+    import msvcrt
+except ImportError:  # pragma: no cover - chỉ dùng trên Windows.
+    msvcrt = None
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - chỉ dùng trên Unix.
+    fcntl = None
 
 
 BASE_URL = "https://vietnamnet.vn/"
 MAIN_HOSTS = {"vietnamnet.vn", "www.vietnamnet.vn"}
 MAX_HTML_SIZE = 20 * 1024 * 1024
+MAX_FETCH_ATTEMPTS = 4
+RETRY_STATUS_CODES = {429, 500, 502, 503, 504}
+RECOVERY_REQUEST_SPACING = 0.05
+STATUS_UPDATE_INTERVAL = 0.25
 DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parent / "Báo VietnamNet"
 
 USER_AGENT = (
@@ -180,7 +195,7 @@ MEDIA_CREDIT_ANYWHERE_RE = re.compile(
     r"(?:ảnh|photo|video|clip|nguồn)\s*:", re.IGNORECASE
 )
 TRAILING_SOURCE_PREFIX_RE = re.compile(
-    r"^Theo\s+([^,;:!?]{1,80}?)\.?$", re.IGNORECASE
+    r"^Theo\s+([^;:!?]{1,80}?)\.?$", re.IGNORECASE
 )
 TRAILING_CREDIT_RE = re.compile(
     r"^(?:Bài(?:\s+và\s+ảnh)?|Tác giả|Ảnh|Nguồn)\s*:\s*\S.{0,100}$",
@@ -239,20 +254,123 @@ class ArticleResult:
 class RateLimiter:
     """Giãn thời điểm bắt đầu request giữa tất cả worker."""
 
-    def __init__(self, delay: float) -> None:
+    def __init__(self, delay: float, shared_file: Path | None = None) -> None:
         self.delay = max(0.0, delay)
+        self.shared_file = shared_file.resolve() if shared_file is not None else None
         self._lock = threading.Lock()
         self._next_request = 0.0
 
     def wait(self) -> None:
-        if self.delay <= 0:
-            return
         with self._lock:
+            if self.shared_file is not None:
+                self._wait_shared()
+                return
             now = time.monotonic()
             wait_seconds = self._next_request - now
             if wait_seconds > 0:
                 time.sleep(wait_seconds)
             self._next_request = time.monotonic() + self.delay
+
+    def penalize(self, seconds: float) -> None:
+        """Tạm dừng mọi worker sau phản hồi 429 mà không giảm tốc bình thường."""
+        seconds = max(0.0, seconds)
+        if seconds == 0:
+            return
+        with self._lock:
+            if self.shared_file is not None:
+                self._penalize_shared(seconds)
+            else:
+                self._next_request = max(
+                    self._next_request, time.monotonic() + seconds
+                )
+
+    def _wait_shared(self) -> None:
+        assert self.shared_file is not None
+        self.shared_file.parent.mkdir(parents=True, exist_ok=True)
+        wait_seconds = 0.0
+        with self.shared_file.open("a+b") as handle:
+            handle.seek(0, 2)
+            if handle.tell() == 0:
+                handle.write(b"0")
+                handle.flush()
+
+            self._acquire_file_lock(handle)
+            try:
+                handle.seek(1)
+                raw_value = handle.read(80).decode("ascii", errors="ignore").strip()
+                try:
+                    next_request = float(raw_value) if raw_value else 0.0
+                except ValueError:
+                    next_request = 0.0
+
+                now = time.monotonic()
+                # Bỏ timestamp vô lý còn lại sau khi máy khởi động lại.
+                if next_request - now > max(3600.0, self.delay * 4):
+                    next_request = 0.0
+                reserved_at = max(now, next_request)
+                wait_seconds = reserved_at - now
+                reservation_spacing = self.delay
+                if reservation_spacing == 0 and wait_seconds > 0:
+                    # Sau cooldown 429, cho các worker thức dậy lần lượt thay
+                    # vì cùng bắn lại request ở đúng một thời điểm.
+                    reservation_spacing = RECOVERY_REQUEST_SPACING
+
+                handle.seek(1)
+                handle.truncate()
+                handle.write(
+                    f"{reserved_at + reservation_spacing:.9f}".encode("ascii")
+                )
+                handle.flush()
+            finally:
+                self._release_file_lock(handle)
+        if wait_seconds > 0:
+            time.sleep(wait_seconds)
+
+    def _penalize_shared(self, seconds: float) -> None:
+        assert self.shared_file is not None
+        self.shared_file.parent.mkdir(parents=True, exist_ok=True)
+        with self.shared_file.open("a+b") as handle:
+            handle.seek(0, 2)
+            if handle.tell() == 0:
+                handle.write(b"0")
+                handle.flush()
+
+            self._acquire_file_lock(handle)
+            try:
+                handle.seek(1)
+                raw_value = handle.read(80).decode("ascii", errors="ignore").strip()
+                try:
+                    next_request = float(raw_value) if raw_value else 0.0
+                except ValueError:
+                    next_request = 0.0
+                blocked_until = max(next_request, time.monotonic() + seconds)
+                handle.seek(1)
+                handle.truncate()
+                handle.write(f"{blocked_until:.9f}".encode("ascii"))
+                handle.flush()
+            finally:
+                self._release_file_lock(handle)
+
+    @staticmethod
+    def _acquire_file_lock(handle: object) -> None:
+        if msvcrt is not None:
+            while True:
+                try:
+                    handle.seek(0)  # type: ignore[attr-defined]
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
+                    return
+                except OSError:
+                    time.sleep(0.005)
+        elif fcntl is not None:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)  # type: ignore[attr-defined]
+
+    @staticmethod
+    def _release_file_lock(handle: object) -> None:
+        if msvcrt is not None:
+            handle.seek(0)  # type: ignore[attr-defined]
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined]
+        elif fcntl is not None:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)  # type: ignore[attr-defined]
 
 
 _thread_local = threading.local()
@@ -268,17 +386,9 @@ def configure_console_encoding() -> None:
 
 
 def build_session() -> requests.Session:
-    retry = Retry(
-        total=3,
-        connect=3,
-        read=3,
-        status=3,
-        backoff_factor=1.0,
-        status_forcelist=(429, 500, 502, 503, 504),
-        allowed_methods=frozenset({"GET"}),
-        respect_retry_after_header=True,
-    )
-    adapter = HTTPAdapter(max_retries=retry, pool_connections=8, pool_maxsize=8)
+    # Retry được thực hiện trong fetch_html để mỗi lần thử lại vẫn đi qua
+    # bộ giới hạn tốc độ dùng chung giữa các tiến trình.
+    adapter = HTTPAdapter(max_retries=0, pool_connections=16, pool_maxsize=16)
     session = requests.Session()
     session.headers.update(
         {
@@ -332,9 +442,41 @@ def normalize_vietnamnet_url(raw_url: str, base_url: str = BASE_URL) -> str:
 def fetch_html(
     session: requests.Session, url: str, limiter: RateLimiter
 ) -> tuple[bytes, str]:
-    limiter.wait()
-    response = session.get(url, timeout=(10, 40), allow_redirects=True)
-    response.raise_for_status()
+    response: requests.Response | None = None
+    for attempt in range(MAX_FETCH_ATTEMPTS):
+        limiter.wait()
+        try:
+            response = session.get(url, timeout=(10, 40), allow_redirects=True)
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt + 1 >= MAX_FETCH_ATTEMPTS:
+                raise
+            time.sleep(min(2**attempt, 8) + random.uniform(0.0, 0.25))
+            continue
+
+        if (
+            response.status_code in RETRY_STATUS_CODES
+            and attempt + 1 < MAX_FETCH_ATTEMPTS
+        ):
+            status_code = response.status_code
+            retry_after_text = response.headers.get("Retry-After", "").strip()
+            try:
+                retry_after = min(300.0, max(0.0, float(retry_after_text)))
+            except ValueError:
+                retry_after = float(min(2**attempt, 8))
+            response.close()
+            if status_code == 429:
+                # Chia sẻ thời điểm được thử lại cho toàn bộ worker để tránh
+                # một loạt tiến trình cùng tiếp tục dồn request khi bị chặn.
+                limiter.penalize(max(1.0, retry_after))
+            else:
+                time.sleep(retry_after + random.uniform(0.0, 0.25))
+            continue
+
+        response.raise_for_status()
+        break
+
+    if response is None:
+        raise CrawlError(f"Không nhận được phản hồi HTML: {url}")
 
     final_url = normalize_vietnamnet_url(response.url)
     content_type = response.headers.get("Content-Type", "").lower()
@@ -701,7 +843,10 @@ def looks_like_old_byline(value: str) -> bool:
 
 def looks_like_trailing_source(value: str) -> bool:
     """Chỉ nhận dòng ``Theo <nguồn riêng>`` thay vì xóa mọi câu mở đầu bằng Theo."""
-    match = TRAILING_SOURCE_PREFIX_RE.fullmatch(normalize_text(value))
+    text = normalize_text(value)
+    if text.startswith("(") and text.endswith(")"):
+        text = normalize_text(text[1:-1])
+    match = TRAILING_SOURCE_PREFIX_RE.fullmatch(text)
     if match is None:
         return False
     source = match.group(1).strip().rstrip(".")
@@ -880,7 +1025,9 @@ def extract_article_lines(html: bytes) -> list[str]:
 
 def write_text_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = path.with_name(f".{path.name}.{threading.get_ident()}.tmp")
+    temp_path = path.with_name(
+        f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+    )
     try:
         with temp_path.open("w", encoding="utf-8", newline="\n") as output_file:
             output_file.write(text)
@@ -949,9 +1096,9 @@ def download_article_job(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Tự đọc các mục lớn VietnamNet, chỉ quét trang Tất cả của từng mục "
-            "và tải bài song song; mỗi câu nằm trên một dòng TXT, không kèm "
-            "chú thích ảnh hoặc tên tác giả."
+            "Tự đọc các mục lớn VietnamNet, tải mục Tất cả và toàn bộ mục con "
+            "song song; mỗi câu nằm trên một dòng TXT, không kèm chú thích ảnh "
+            "hoặc tên tác giả."
         )
     )
     parser.add_argument(
@@ -965,19 +1112,19 @@ def parse_args() -> argparse.Namespace:
         "--pages",
         type=int,
         default=0,
-        help="Số trang tối đa của mục Tất cả; 0 = đi đến cuối phân trang (mặc định: 0)",
+        help="Số trang tối đa mỗi mục cần tải; 0 = đi đến cuối phân trang (mặc định: 0)",
     )
     parser.add_argument(
         "--max-articles",
         type=int,
         default=0,
-        help="Số bài tối đa mỗi mục lớn; 0 = không giới hạn trong số trang đã chọn",
+        help="Số bài tối đa mỗi mục cần tải; 0 = không giới hạn trong số trang đã chọn",
     )
     parser.add_argument(
         "--workers",
         type=int,
         default=2,
-        help="Số bài tải song song, từ 1 đến 4 (mặc định: 2)",
+        help="Số bài tải song song, từ 1 đến 16 (mặc định: 2)",
     )
     parser.add_argument(
         "--delay",
@@ -986,19 +1133,57 @@ def parse_args() -> argparse.Namespace:
         help="Khoảng cách tối thiểu giữa hai request, tính bằng giây (mặc định: 1.0)",
     )
     parser.add_argument(
+        "--shared-rate-file",
+        type=Path,
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
         "--major",
         action="append",
         help="Chỉ tải mục lớn khớp tên này; có thể dùng nhiều lần, không cần gõ dấu",
     )
     parser.add_argument(
+        "--major-exact",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--assigned-major-name",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--assigned-major-url",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--assigned-subcategory-name",
+        action="append",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--assigned-subcategory-url",
+        action="append",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
         "--subcategory",
         action="append",
-        help="Tùy chọn cũ, hiện được bỏ qua vì crawler chỉ quét mục Tất cả",
+        help="Chỉ tải mục con khớp tên này; có thể dùng nhiều lần, không cần gõ dấu",
     )
     parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Ghi đè tệp TXT; mặc định bỏ qua tệp đã đúng định dạng",
+    )
+    parser.add_argument(
+        "--error-log",
+        type=Path,
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--status-file",
+        type=Path,
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--list-sections",
@@ -1013,43 +1198,159 @@ def validate_args(args: argparse.Namespace) -> int:
         raise CrawlError("--pages không được âm; dùng 0 để đi đến cuối phân trang.")
     if args.max_articles < 0:
         raise CrawlError("--max-articles không được âm.")
-    if not 1 <= args.workers <= 4:
-        raise CrawlError("--workers phải từ 1 đến 4.")
+    if not 1 <= args.workers <= 16:
+        raise CrawlError("--workers phải từ 1 đến 16.")
     if args.delay < 0:
         raise CrawlError("--delay không được âm.")
+    has_assigned_name = bool(args.assigned_major_name)
+    has_assigned_url = bool(args.assigned_major_url)
+    if has_assigned_name != has_assigned_url:
+        raise CrawlError(
+            "--assigned-major-name và --assigned-major-url phải được dùng cùng nhau."
+        )
+    if has_assigned_name and args.major:
+        raise CrawlError("Không dùng --major cùng với mục đã được gán cho worker.")
+    assigned_subcategory_names = args.assigned_subcategory_name or []
+    assigned_subcategory_urls = args.assigned_subcategory_url or []
+    if len(assigned_subcategory_names) != len(assigned_subcategory_urls):
+        raise CrawlError(
+            "Số --assigned-subcategory-name và --assigned-subcategory-url "
+            "phải bằng nhau."
+        )
+    if assigned_subcategory_names and not has_assigned_name:
+        raise CrawlError("Mục con được gán chỉ dùng cùng mục lớn được gán cho worker.")
     return args.pages
 
 
 def selected_majors(
-    homepage_html: bytes, major_filters: list[str] | None
+    homepage_html: bytes,
+    major_filters: list[str] | None,
+    exact: bool = False,
 ) -> list[MajorSection]:
+    exact_names = (
+        {fold_for_match(name) for name in major_filters}
+        if exact and major_filters
+        else set()
+    )
     return [
         major
         for major in discover_navigation(BeautifulSoup(homepage_html, "html.parser"))
-        if matches_filters(major.name, major_filters)
+        if (
+            fold_for_match(major.name) in exact_names
+            if exact_names
+            else matches_filters(major.name, major_filters)
+        )
     ]
 
 
-def print_navigation(majors: list[MajorSection]) -> None:
+def sections_for_major(
+    major: MajorSection, subcategory_filters: list[str] | None
+) -> list[Section]:
+    # Mỗi mục lớn luôn tải trang tổng hợp "Tất cả" trước, sau đó mới tải
+    # từng mục con. Một bài có thể xuất hiện ở cả hai nơi và được lưu đúng
+    # vào cả hai thư mục theo yêu cầu.
+    candidates = [
+        Section(name="Tất cả", url=major.url),
+        *major.subcategories,
+    ]
+    return [
+        section
+        for section in candidates
+        if matches_filters(section.name, subcategory_filters)
+    ]
+
+
+def print_navigation(
+    majors: list[MajorSection], subcategory_filters: list[str] | None = None
+) -> None:
     for major in majors:
         print(f"{major.name} ({major.url})")
-        print(f"  - Tất cả ({major.url})")
+        for section in sections_for_major(major, subcategory_filters):
+            print(f"  - {section.name} ({section.url})")
 
 
 def crawl(args: argparse.Namespace) -> int:
     max_pages = validate_args(args)
-    limiter = RateLimiter(args.delay)
+    if args.error_log is not None:
+        try:
+            args.error_log.resolve().unlink(missing_ok=True)
+        except OSError as exc:
+            print(
+                f"Cảnh báo: không thể xóa log lỗi cũ: {normalize_text(str(exc))}",
+                file=sys.stderr,
+            )
+
+    status_file = args.status_file.resolve() if args.status_file is not None else None
+    status_warning_emitted = False
+    last_status_write = 0.0
+    if status_file is not None:
+        try:
+            status_file.unlink(missing_ok=True)
+        except OSError as exc:
+            print(
+                f"Cảnh báo: không thể xóa trạng thái cũ: {normalize_text(str(exc))}",
+                file=sys.stderr,
+            )
+
+    def publish_status(message: str, *, force: bool = False) -> None:
+        nonlocal last_status_write, status_warning_emitted
+        if status_file is None:
+            return
+        now = time.monotonic()
+        if not force and now - last_status_write < STATUS_UPDATE_INTERVAL:
+            return
+        try:
+            write_text_atomic(status_file, normalize_text(message) + "\n")
+            last_status_write = now
+        except OSError as exc:
+            if not status_warning_emitted:
+                print(
+                    "Cảnh báo: không thể cập nhật tiến trình worker: "
+                    f"{normalize_text(str(exc))}",
+                    file=sys.stderr,
+                )
+                status_warning_emitted = True
+
+    publish_status("Đang khởi động", force=True)
+
+    limiter = RateLimiter(args.delay, shared_file=args.shared_rate_file)
     main_session = build_session()
 
-    print("Đang đọc thanh điều hướng VietnamNet...")
-    homepage_html, _ = fetch_html(main_session, BASE_URL, limiter)
-    majors = selected_majors(homepage_html, args.major)
+    if args.assigned_major_name and args.assigned_major_url:
+        assigned_names = args.assigned_subcategory_name or []
+        assigned_urls = args.assigned_subcategory_url or []
+        assigned_subcategories = tuple(
+            Section(
+                name=normalize_text(name),
+                url=normalize_vietnamnet_url(url),
+            )
+            for name, url in zip(assigned_names, assigned_urls, strict=True)
+        )
+        majors = [
+            MajorSection(
+                name=normalize_text(args.assigned_major_name),
+                url=normalize_vietnamnet_url(args.assigned_major_url),
+                subcategories=assigned_subcategories,
+            )
+        ]
+        print(
+            f"Đang xử lý mục được giao: {majors[0].name} "
+            f"({len(sections_for_major(majors[0], args.subcategory))} mục cần tải)"
+        )
+    else:
+        print("Đang đọc thanh điều hướng VietnamNet...")
+        homepage_html, _ = fetch_html(main_session, BASE_URL, limiter)
+        majors = selected_majors(homepage_html, args.major, exact=args.major_exact)
     if not majors:
         raise CrawlError("Không có mục lớn nào khớp bộ lọc --major.")
-    if args.subcategory:
-        print("Lưu ý: --subcategory được bỏ qua; crawler chỉ quét mục Tất cả.")
+    matching_section_count = sum(
+        len(sections_for_major(major, args.subcategory)) for major in majors
+    )
+    if matching_section_count == 0:
+        raise CrawlError("Không có mục nào khớp bộ lọc --subcategory.")
+    publish_status(f"Đã tìm thấy {matching_section_count} mục cần tải", force=True)
     if args.list_sections:
-        print_navigation(majors)
+        print_navigation(majors, args.subcategory)
         return 0
 
     output_root = args.output_root.resolve()
@@ -1068,6 +1369,7 @@ def crawl(args: argparse.Namespace) -> int:
 
     def update_live_line(message: str) -> None:
         nonlocal live_width
+        publish_status(message)
         live_width = max(live_width, len(message))
         print(f"\r    {message.ljust(live_width)}", end="", flush=True)
 
@@ -1113,59 +1415,72 @@ def crawl(args: argparse.Namespace) -> int:
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
         for major in majors:
             major_folder = output_root / safe_name(major.name, "Mục khác")
-            folder = major_folder / "Tất cả"
-            folder.mkdir(parents=True, exist_ok=True)
-            section = Section(name="Tất cả", url=major.url)
+            sections = sections_for_major(major, args.subcategory)
             print(
-                f"\n[{major.name}] Quét mục Tất cả và tải bài song song...",
+                f"\n[{major.name}] Có {len(sections)} mục cần quét.",
                 flush=True,
             )
+            for section_index, section in enumerate(sections, start=1):
+                folder = major_folder / safe_name(section.name, "Mục khác")
+                folder.mkdir(parents=True, exist_ok=True)
+                publish_status(
+                    f"{section.name}: bắt đầu mục {section_index}/{len(sections)} | "
+                    f"{download_status()}",
+                    force=True,
+                )
+                print(
+                    f"\n[{major.name} > {section.name}] Quét và tải bài song song...",
+                    flush=True,
+                )
 
-            def enqueue_articles(
-                page_articles: list[tuple[str, str]],
-                page_number: int,
-                total_found: int,
-                target_folder: Path = folder,
-            ) -> None:
-                nonlocal submitted_articles
-                for url, article_id in page_articles:
-                    target = target_folder / article_filename(url, article_id)
-                    target_key = (article_id, target_folder)
-                    if target_key in scheduled_articles:
-                        continue
+                def enqueue_articles(
+                    page_articles: list[tuple[str, str]],
+                    page_number: int,
+                    total_found: int,
+                    target_folder: Path = folder,
+                    section_name: str = section.name,
+                ) -> None:
+                    nonlocal submitted_articles
+                    for url, article_id in page_articles:
+                        target = target_folder / article_filename(url, article_id)
+                        target_key = (article_id, target_folder)
+                        if target_key in scheduled_articles:
+                            continue
 
-                    while len(pending) >= max_pending:
-                        harvest_completed(block=True)
-                        update_live_line(
-                            f"Tất cả: trang {page_number} | "
-                            f"đã tìm thấy {total_found} bài | {download_status()}"
+                        while len(pending) >= max_pending:
+                            harvest_completed(block=True)
+                            update_live_line(
+                                f"{section_name}: trang {page_number} | "
+                                f"đã tìm thấy {total_found} bài | {download_status()}"
+                            )
+
+                        job = ArticleJob(article_id=article_id, url=url)
+                        job.targets.add(target)
+                        future = executor.submit(
+                            download_article_job, job, args.overwrite, limiter
                         )
+                        pending[future] = job
+                        scheduled_articles.add(target_key)
+                        submitted_articles += 1
 
-                    job = ArticleJob(article_id=article_id, url=url)
-                    job.targets.add(target)
-                    future = executor.submit(
-                        download_article_job, job, args.overwrite, limiter
-                    )
-                    pending[future] = job
-                    scheduled_articles.add(target_key)
-                    submitted_articles += 1
-
-            articles, listing_errors = collect_section_articles(
-                main_session,
-                section,
-                max_pages=max_pages,
-                max_articles=args.max_articles,
-                limiter=limiter,
-                on_articles=enqueue_articles,
-                on_progress=report_listing_progress,
-            )
-            errors.extend(listing_errors)
-            listing_error_count += len(listing_errors)
-            harvest_completed(block=False)
-            print(
-                f"  Tất cả: quét xong {len(articles)} bài | {download_status()}",
-                flush=True,
-            )
+                articles, listing_errors = collect_section_articles(
+                    main_session,
+                    section,
+                    max_pages=max_pages,
+                    max_articles=args.max_articles,
+                    limiter=limiter,
+                    on_articles=enqueue_articles,
+                    on_progress=report_listing_progress,
+                )
+                errors.extend(listing_errors)
+                listing_error_count += len(listing_errors)
+                harvest_completed(block=False)
+                section_summary = (
+                    f"{section.name}: quét xong {len(articles)} bài "
+                    f"({section_index}/{len(sections)}) | {download_status()}"
+                )
+                publish_status(section_summary, force=True)
+                print(f"  {section_summary}", flush=True)
 
         if pending:
             print("\nĐã quét xong. Đang hoàn tất các bài còn trong hàng tải...")
@@ -1179,21 +1494,37 @@ def crawl(args: argparse.Namespace) -> int:
         raise CrawlError("Không tìm thấy bài báo nào trong các mục lớn đã chọn.")
 
     if errors:
-        error_log = output_root / "_crawl_errors.txt"
+        error_log = (
+            args.error_log.resolve()
+            if args.error_log is not None
+            else output_root / "_crawl_errors.txt"
+        )
         write_text_atomic(
             error_log, "\n".join(normalize_text(item) for item in errors) + "\n"
         )
         print(f"Chi tiết lỗi: {error_log}")
-    print(
+    elif args.error_log is not None:
+        try:
+            args.error_log.resolve().unlink(missing_ok=True)
+        except OSError as exc:
+            print(
+                f"Cảnh báo: không thể xóa log lỗi cũ: {normalize_text(str(exc))}",
+                file=sys.stderr,
+            )
+    final_summary = (
         f"Hoàn tất {submitted_articles} bài. Đã lưu {saved_files} tệp, "
         f"bỏ qua {skipped_files} tệp có sẵn, lỗi {failed_articles} bài, "
         f"lỗi quét {listing_error_count} trang."
     )
+    publish_status(final_summary, force=True)
+    print(final_summary)
     return 0
 
 
 def cleanup_python_cache() -> None:
     """Xóa bytecode trong DataRaw sau khi chương trình kết thúc."""
+    if os.environ.get("VIETNAMNET_SKIP_CACHE_CLEANUP") == "1":
+        return
     cache_dir = Path(__file__).resolve().parent / "__pycache__"
     if not cache_dir.is_dir():
         return
