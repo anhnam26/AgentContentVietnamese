@@ -251,7 +251,9 @@ def terminate_workers(workers: list[RunningWorker]) -> None:
                 worker.process.wait(timeout=5)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-        return
+        active = [worker for worker in workers if worker.process.poll() is None]
+        if not active:
+            return
 
     for worker in active:
         try:

@@ -1,0 +1,14 @@
+{
+    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "python.analysis.exclude": [
+        "DataRaw/Báo*/**",
+        "DataRaw/*_workers/logs/**",
+        "DataRaw/*_workers/status/**"
+    ],
+    "files.watcherExclude": {
+        "**/DataRaw/Báo*/**": true
+    },
+    "search.exclude": {
+        "**/DataRaw/Báo*/**": true
+    }
+}
