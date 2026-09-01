@@ -503,16 +503,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--global-rps",
         type=float,
-        default=0.05,
-        help=(
-            "Tổng request/giây của toàn bộ worker; mặc định 0,05 tương đương "
-            "1 request/20 giây theo robots.txt VOV; 0 = không chờ"
-        ),
+        default=0.0,
+        help="Tổng request/giây; 0 = không chờ nhân tạo, tốc độ tối đa",
     )
     parser.add_argument(
         "--article-workers",
         type=int,
-        default=2,
+        default=8,
         help="Số luồng tải bài trong mỗi worker, từ 1 đến 16",
     )
     parser.add_argument(

@@ -1059,16 +1059,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--workers",
         type=int,
-        default=2,
+        default=4,
         help="Số bài tải đồng thời trong worker, từ 1 đến 32",
     )
     parser.add_argument(
         "--delay",
         type=float,
-        default=20.0,
-        help=(
-            "Khoảng cách tối thiểu giữa request, mặc định 20 giây theo robots.txt VOV"
-        ),
+        default=1.0,
+        help="Khoảng cách tối thiểu giữa các request, tính bằng giây",
     )
     parser.add_argument("--shared-rate-file", type=Path, help=argparse.SUPPRESS)
     parser.add_argument(
