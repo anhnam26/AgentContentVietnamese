@@ -1,3 +1,6 @@
 # Dữ liệu do trình thu thập VnExpress tạo ra.
 /DataRaw/*/
 /DataRaw/_crawl_errors.txt
+/DataProcessed*/
+/.crawler_trash/
+/scripts/__pycache__/
