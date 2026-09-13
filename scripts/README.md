@@ -1,5 +1,8 @@
 # Bước 1: kiểm kê dữ liệu báo thô
 
+Sau khi bước 1 hoàn tất, xem [hướng dẫn bước 2](NORMALIZE.md) để chạy
+`normalize_news.py`, chuẩn hóa văn bản có checkpoint và audit.
+
 Chạy từ thư mục project chứa `DataRaw`:
 
 ```powershell
