@@ -1,5 +1,7 @@
 # Bước 2: chuẩn hóa văn bản báo chí
 
+Để tiếp tục đến dữ liệu token sẵn sàng pre-train, xem [PRETRAIN.md](PRETRAIN.md).
+
 Chạy sau khi bước 1 đã hoàn tất. Không cần thư viện mới ngoài
 `scripts/requirements.txt` của bước 1.
 
