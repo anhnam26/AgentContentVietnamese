@@ -21,6 +21,14 @@ SHA-256 và phạm vi kiểm tra. Tải lại bằng `pretrain_assets.py --outpu
 DataProcessed/pretrain_ready <URL JSON/JSONL/ZIP> ...`. Benchmark chỉ dùng
 để phát hiện trùng, không được nhập vào tập train hoặc mẫu học tokenizer.
 
+Nguồn tham khảo: [fastText Language ID](https://fasttext.cc/docs/en/language-identification.html),
+[VMLU chính thức](https://github.com/ZaloAI-Jaist/VMLU),
+[bản VMLU công khai được dùng](https://huggingface.co/datasets/ura-hcmut/vmlu_vi/tree/c13b946c3b8a1c41368346bcbd9a811ccebac8cc),
+[XQuAD](https://github.com/google-deepmind/xquad),
+[SentencePiece normalization](https://github.com/google/sentencepiece/blob/master/doc/normalization.md).
+Bản VMLU được dùng là bản mirror công khai đã cố định revision; không mặc
+định coi nó là toàn bộ bộ VMLU mới nhất trên website yêu cầu đăng nhập.
+
 Có thể chạy riêng `--stage filter|exact|sketch|near|finish`. Chạy thử bằng
 `--stage filter --max-shards 2`; đây chỉ là giới hạn số shard mới trong lượt
 chạy. Chạy lại cùng lệnh để tiếp tục checkpoint đã commit. Không sửa bộ quy
