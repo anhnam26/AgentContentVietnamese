@@ -75,17 +75,20 @@ def sample_sentences(path):
             # Bound sentencepiece training memory; documents remain intact in the corpus.
             for start in range(0,len(text),3000): yield text[start:start+3000]
 
-def train_tokenizers(output):
+def train_tokenizers(output,vocab_sizes=(32000,48000,64000)):
     from prepare_pretrain import log
     marker=output/'checkpoints/tokenizer.json'
-    if marker.exists(): return json.loads(marker.read_text())
+    if marker.exists():
+        saved=json.loads(marker.read_text())
+        if [r['requested_vocab'] for r in saved['results']]!=list(vocab_sizes): raise RuntimeError('Tokenizer vocabulary candidates changed')
+        return saved
     evaluation=[json.loads(line)['text'] for line in (output/'tokenizer/eval_sample.jsonl').read_text(encoding='utf-8').splitlines()]
     results=[]
     probes={'names':['Nguyễn Ái Quốc','Thành phố Hồ Chí Minh','Đắk Lắk','OpenAI'],
             'numbers':['1.234.567 đồng','29/09/2026','3,14159','2026'],
             'vietnamese':['học sinh','công nghệ thông tin','đất nước','chuẩn hóa dữ liệu'],
             'english':['machine learning','artificial intelligence','New York']}
-    for size in (32000,48000,64000):
+    for size in vocab_sizes:
         prefix=output/'tokenizer'/f'bpe-{size}'
         trained=output/'tokenizer'/f'bpe-{size}.complete.json'
         if not trained.exists():
@@ -181,9 +184,19 @@ def verify(output,manifest,clean):
     from prepare_pretrain import database,log
     errors=[]
     with database(output) as db:
-        overlaps=db.execute('SELECT count(*) FROM (SELECT duplicate_cluster FROM read_parquet(?) GROUP BY duplicate_cluster HAVING count(DISTINCT split)>1)',[[str(output/f['path']) for f in clean['files']]]).fetchone()[0]
+        paths=[str(output/f['path']) for f in clean['files']]
+        overlaps=db.execute('SELECT count(*) FROM (SELECT duplicate_cluster FROM read_parquet(?) GROUP BY duplicate_cluster HAVING count(DISTINCT split)>1)',[paths]).fetchone()[0]
         if overlaps: errors.append('Detected duplicate clusters cross splits')
         if db.execute('SELECT count(*) FROM selected').fetchone()[0]!=manifest['total_documents']: errors.append('Selected/binary document counts differ')
+        by_source=db.execute('SELECT source,split,count(*) AS documents,sum(clean_char_count) AS characters FROM read_parquet(?) GROUP BY source,split ORDER BY source,split',[paths]).fetchall()
+        with pq.ParquetFile(output/clean['files'][0]['path']) as p: columns=set(p.schema_arrow.names)
+        features=[name for name in ['clean_char_count','whitespace_token_count','paragraph_count','alphabetic_ratio','digit_ratio','special_char_ratio','url_ratio','duplicate_line_ratio','unique_token_ratio'] if name in columns]
+        distributions={}
+        for feature in features:
+            values=db.execute(f'SELECT approx_quantile({feature},[0.01,0.05,0.5,0.95,0.99]) FROM read_parquet(?)',[paths]).fetchone()[0]
+            distributions[feature]=dict(zip(['p1','p5','p50','p95','p99'],values))
+        atomic_json(output/'reports/corpus_summary.json',dict(by_source=[dict(source=s,split=split,documents=count,characters=chars) for s,split,count,chars in by_source],
+            approximate_percentiles=distributions))
     for spec in manifest['shards']:
         data=np.memmap(output/spec['file'],mode='r',dtype=spec['dtype'])
         if len(data)!=spec['stored_tokens'] or len(data)!=spec['sequences']*manifest['context_length']+1: errors.append('Packing length mismatch')

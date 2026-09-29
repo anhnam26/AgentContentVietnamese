@@ -59,5 +59,5 @@ def prepare(output, urls):
 
 if __name__=='__main__':
     import argparse
-    p=argparse.ArgumentParser(); p.add_argument('--output',type=Path,default=Path('DataProcessed/pretrain')); p.add_argument('urls',nargs='+')
+    p=argparse.ArgumentParser(); p.add_argument('--output',type=Path,default=Path('DataProcessed/pretrain_ready')); p.add_argument('urls',nargs='+')
     a=p.parse_args(); prepare(a.output,a.urls)

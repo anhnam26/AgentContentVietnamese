@@ -56,6 +56,8 @@ class PipelineTests(unittest.TestCase):
             pq.write_table(pa.Table.from_pylist(rows),root/'filtered/part-000000.parquet')
             exact_dedup(root)
             sketch_all(root,[dict(name='part-000000.parquet',rows=6)],1)
+            self.assertTrue((root/'checkpoints/sketch_all.json').exists())
+            sketch_all(root,[dict(name='part-000000.parquet',rows=6)],1)
             near_dedup(root)
             with database(root) as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM representatives').fetchone()[0],5)
@@ -63,6 +65,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(db.execute('SELECT count(*) FROM winners WHERE cluster_contaminated').fetchone()[0],1)
             decisions=pq.read_table(root/'decisions.parquet').to_pylist()
             self.assertEqual(sum(r['decision']=='benchmark_overlap_cluster' for r in decisions),2)
+            self.assertTrue(all(r['retained_id'] is None for r in decisions if r['decision']=='benchmark_overlap_cluster'))
             from pretrain_finish import export_clean
             (root/'clean').mkdir()
             clean=export_clean(root)
@@ -71,6 +74,30 @@ class PipelineTests(unittest.TestCase):
             for spec in clean['files']:
                 with pq.ParquetFile(root/spec['path']) as p: ids.extend(p.read(columns=['id']).column('id').to_pylist())
             self.assertEqual(len(set(ids)),2)
+            from pretrain_finish import train_tokenizers,serialize,verify
+            (root/'tokenizer').mkdir(); (root/'binary').mkdir()
+            with (root/'tokenizer/train_sample.jsonl').open('w',encoding='utf-8') as f:
+                for i,text in enumerate(texts): f.write(json.dumps(dict(id=str(i),text=text),ensure_ascii=False)+'\n')
+            (root/'tokenizer/eval_sample.jsonl').write_text(json.dumps(dict(id='eval',text='Tiếng Việt có dấu.\nCâu cuối có 1.234 đồng.'),ensure_ascii=False)+'\n',encoding='utf-8')
+            tokenizer=train_tokenizers(root,(320,384,448))
+            manifest=serialize(root,clean,16,tokenizer)
+            verify(root,manifest,clean)
+            self.assertTrue(json.loads((root/'binary/manifest.json').read_text())['complete'])
+            self.assertEqual(manifest['total_documents'],2)
+
+    def test_tokenizer_sample_never_uses_validation(self):
+        from pretrain_finish import make_tokenizer_samples
+        with tempfile.TemporaryDirectory(prefix='sample-test-') as tmp:
+            root=Path(tmp); (root/'tokenizer').mkdir(); (root/'checkpoints').mkdir()
+            files=[]
+            for split in ('train','validation'):
+                path=root/(split+'.parquet')
+                pq.write_table(pa.Table.from_pylist([dict(id='00000000'+split,text=split+' text')]),path)
+                files.append(dict(path=path.name,split=split))
+            with self.assertRaisesRegex(RuntimeError,'Insufficient tokenizer sample'):
+                make_tokenizer_samples(root,dict(files=files))
+            sample=(root/'tokenizer/train_sample.jsonl').read_text()
+            self.assertIn('train text',sample); self.assertNotIn('validation text',sample)
 
     def test_restore_captions_and_news_agency_source(self):
         from prepare_pretrain import restore_meaningful_content

@@ -241,9 +241,9 @@ def sketch_all(output,specs,workers):
     np.save(output/'sketch/gid_index.npy',mapping); del mapping,reps
     jobs=[]
     for spec in specs:
-        name=spec['name']; marker=output/'checkpoints/sketch'/(name+'.json')
-        if marker.exists():
-            data=json.loads(marker.read_text())
+        name=spec['name']; shard_marker=output/'checkpoints/sketch'/(name+'.json')
+        if shard_marker.exists():
+            data=json.loads(shard_marker.read_text())
             if file_sha(output/'sketch'/(name+'.bin'))!=data['sha256'] or file_sha(output/'sketch'/(name+'.npz'))!=data['meta_sha256']: raise RuntimeError('Sketch checkpoint mismatch')
         else: jobs.append((output,name))
     done=len(specs)-len(jobs)
@@ -309,7 +309,7 @@ def near_dedup(output):
             CASE WHEN w.cluster_contaminated THEN 'benchmark_overlap_cluster'
                  WHEN d.gid!=e.representative THEN 'exact_duplicate'
                  WHEN d.gid!=w.gid THEN 'near_duplicate' ELSE 'keep' END AS decision,
-            w.id AS retained_id FROM documents d JOIN exact_map e USING(gid)
+            CASE WHEN w.cluster_contaminated THEN NULL ELSE w.id END AS retained_id FROM documents d JOIN exact_map e USING(gid)
             JOIN representatives r ON r.gid=e.representative JOIN clusters c USING(idx)
             JOIN winners w ON w.cluster=c.cluster) TO ? (FORMAT PARQUET,COMPRESSION ZSTD)''',[str(output/'decisions.parquet')])
         counts=dict(db.execute('SELECT split,count(*) FROM selected GROUP BY split').fetchall())
