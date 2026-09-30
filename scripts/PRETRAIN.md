@@ -84,6 +84,9 @@ phải phục dựng ranh giới paragraph gốc trước crawler.
 - `rejected/`: ID, đường dẫn và lý do loại do ngôn ngữ/chất lượng.
 - `decisions.parquet`: quyết định exact/near/benchmark, nhóm và ID đại diện.
 - `tokenizer/tokenizer.model`: tokenizer được chọn.
+- `tokenizer/tokenizer.vocab.jsonl`: danh sách token có escape newline để đọc
+  và phân tích. File `.vocab` do SentencePiece tạo có thể chứa token xuống dòng,
+  vì vậy không dùng nó như TSV; luôn nạp tokenizer bằng `.model`.
 - `reports/tokenizer_comparison.json`: kết quả 32K/48K/64K.
 - `binary/*.bin`: token stream little-endian; không có header trong file.
 - `binary/*.documents.parquet`: ID và khoảng `[start,end)` của từng bài,
