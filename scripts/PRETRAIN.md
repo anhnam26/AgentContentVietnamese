@@ -128,3 +128,25 @@ framework hỗ trợ. Khi training phân tán, dùng DistributedSampler.
 ```powershell
 python -B scripts/test_pretrain.py
 ```
+
+## Kiểm tra độc lập sau khi chạy tiếp
+
+Không sửa các script đã khóa hash trong checkpoint chỉ để chạy kiểm tra.
+Script riêng dưới đây đối chiếu checksum của corpus sạch, tokenizer, binary
+và offsets; decode mẫu ở đầu/giữa/cuối các shard để so với text gốc sạch;
+kiểm tra DataLoader trên cả train và validation, bao gồm shift và padding.
+
+```powershell
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\test_verify_pretrain_ready.py"
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\verify_pretrain_ready.py"
+```
+
+Chế độ mặc định yêu cầu manifest có `complete: true` và verification của
+pipeline đã đạt. Báo cáo được lưu tại
+`D:\AgentContentVietnamese\DataProcessed\pretrain_ready\reports\independent_verification.json`.
+Kiểm tra decode và DataLoader là lấy mẫu, không phải decode toàn bộ corpus.
+
+Có thể thêm `--committed-only` khi pipeline còn chạy. Chế độ này chỉ kiểm tra
+shard đã commit, không chạy DataLoader và không xác nhận dataset sẵn sàng;
+báo cáo riêng là `reports/committed_audit.json`. Không dùng báo cáo này thay
+cho `binary/manifest.json` và `reports/verification.json`.

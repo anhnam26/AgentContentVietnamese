@@ -1,4 +1,17 @@
-# Pipeline tạm dừng
+# Tiến trình chuẩn bị pretrain
+
+## Lượt chạy tiếp ngày 01/10/2026
+
+Đã khởi chạy lại `finish` từ checkpoint cũ. Chưa coi dữ liệu sẵn sàng cho
+đến khi manifest binary có `complete: true` và các kiểm tra cuối đạt.
+
+- Giữ nguyên các script pipeline bị khóa hash, tokenizer 32K và context 4096.
+- Đã kiểm tra checksum toàn bộ 128 Parquet sạch: không có sai lệch.
+- Bộ test toàn dự án: 30/30 đạt.
+- Công cụ kiểm tra bổ sung: `D:\AgentContentVietnamese\scripts\verify_pretrain_ready.py`.
+- Ghi chú tạm dừng bên dưới là lịch sử ngày 29/09, không phải trạng thái live.
+
+## Lịch sử tạm dừng ngày 29/09/2026
 
 Đã dừng theo yêu cầu người dùng.
 
@@ -11,8 +24,8 @@
 
 Chạy tiếp từ thư mục dự án:
 
-`powershell
-rtk proxy python -B -X utf8 scripts/prepare_pretrain.py --stage finish
-`
+```powershell
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\prepare_pretrain.py" --stage finish
+```
 
 Không sửa các script pipeline trước khi chạy tiếp vì checkpoint khóa hash code. Các file .tmp chưa commit sẽ được tạo lại; không cần xóa checkpoint.
