@@ -254,13 +254,14 @@ def train_session(args, config, device, logger):
                 save(best=best, final=True)
         if last_saved_step != progress['global_step'] or stop.requested:
             save()
-        if stop.requested:
+        stop_requested = stop.requested
+        if stop_requested:
             logger.emit('stop', message='Stop requested; current optimizer update and checkpoint saved.')
             stop.stop_file.unlink(missing_ok=True)
         logger.emit('session_end', global_step=progress['global_step'], tokens_seen=progress['tokens_seen'],
                   complete=progress['final_saved'], safely_saved=True,
                   training_seconds=progress['training_seconds'],
-                  reason='completed' if progress['final_saved'] else ('stop_requested' if stop.requested else 'session_limit'),
+                  reason='completed' if progress['final_saved'] else ('stop_requested' if stop_requested else 'session_limit'),
                   session_seconds=time.monotonic() - started)
     for dataset in (train, validation):
         for mapping in dataset._maps.values():
