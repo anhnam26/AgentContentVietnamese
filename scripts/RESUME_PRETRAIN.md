@@ -9,6 +9,8 @@
 - Đã kiểm tra checksum toàn bộ 128 Parquet sạch: không có sai lệch.
 - Bộ test toàn dự án: 30/30 đạt.
 - Công cụ kiểm tra bổ sung: `D:\AgentContentVietnamese\scripts\verify_pretrain_ready.py`.
+- Snapshot lượt chạy tiếp: `D:\AgentContentVietnamese\DataProcessed\pretrain_ready\reports\resume_state.json` (có đường dẫn log, không phải trạng thái live).
+- Sau khi pipeline hoàn tất, chạy công cụ kiểm tra trên để tạo `D:\AgentContentVietnamese\DataProcessed\pretrain_ready\reports\independent_verification.json`.
 - Ghi chú tạm dừng bên dưới là lịch sử ngày 29/09, không phải trạng thái live.
 
 ## Lịch sử tạm dừng ngày 29/09/2026
