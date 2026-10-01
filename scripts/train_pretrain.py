@@ -113,3 +113,167 @@ def write_log(run, event, **values):
     with (run / 'metrics.jsonl').open('a', encoding='utf-8') as stream:
         stream.write(line + '\n')
     print(line, flush=True)
+
+
+def train_session(args, config, device):
+    run, root = args.run_dir.resolve(), args.data.resolve()
+    training = config['training']
+    identity = data_identity(root, config)
+    train = CausalTokenDataset(root, 'train')
+    validation = CausalTokenDataset(root, 'validation')
+    if not len(train) or not len(validation):
+        raise RuntimeError('Both train and validation must be nonempty')
+    updates_per_epoch = math.ceil(math.ceil(len(train) / training['micro_batch_size']) /
+                                  training['gradient_accumulation_steps'])
+    total_steps = updates_per_epoch * training['epochs']
+    contract = make_contract(config, identity, total_steps, device)
+    manager = CheckpointManager(run / 'checkpoints', config['checkpoint']['keep_last'],
+                                config['checkpoint']['min_free_gib'])
+    state = manager.load_latest(contract)
+    marker = run / 'run.json'
+    if marker.exists():
+        if json.loads(marker.read_text(encoding='utf-8')) != contract:
+            raise RuntimeError('Run directory belongs to a different config/data/code/runtime')
+        if state is None:
+            raise RuntimeError('Existing run has no valid checkpoint; use a new run directory')
+    seed_all(training['seed'])
+    model = CausalLM(config['model']).to(device)
+    optimizer = make_optimizer(model, training, device)
+    scheduler = TokenSchedule(optimizer, training, total_steps)
+    progress = dict(epoch=0, cursor=0, global_step=0, tokens_seen=0, best_validation_loss=None,
+                    last_full_eval_step=-1, training_seconds=0.0, final_saved=False)
+    if state is not None:
+        model.load_state_dict(state['model'], strict=True)
+        optimizer.load_state_dict(state['optimizer'])
+        scheduler.load_state_dict(state['scheduler'])
+        progress = state['progress']
+        if scheduler.completed_steps != progress['global_step']:
+            raise RuntimeError('Scheduler/progress step mismatch')
+        if not (0 <= progress['epoch'] <= training['epochs'] and 0 <= progress['cursor'] < len(train)):
+            raise RuntimeError('Invalid saved data cursor')
+        effective_samples = training['micro_batch_size'] * training['gradient_accumulation_steps']
+        expected_step = progress['epoch'] * updates_per_epoch + math.ceil(progress['cursor'] / effective_samples)
+        if expected_step != progress['global_step']:
+            raise RuntimeError('Data cursor/global step mismatch')
+        restore_rng(state['rng'])
+        del state
+    else:
+        # Initial checkpoint makes interruption before the first update recoverable.
+        manager.save(checkpoint_state(model, optimizer, scheduler, progress, contract))
+        atomic_json(marker, contract)
+    write_log(run, 'session_start', global_step=progress['global_step'], epoch=progress['epoch'],
+              cursor=progress['cursor'], parameters=sum(p.numel() for p in model.parameters()),
+              total_steps=total_steps, device=str(device))
+    if device.type == 'cuda':
+        torch.cuda.reset_peak_memory_stats(device)
+    started = last_save = time.monotonic()
+    session_steps = 0
+    last_saved_step = progress['global_step']
+
+    def save(best=False, final=False):
+        nonlocal last_save, last_saved_step
+        manager.save(checkpoint_state(model, optimizer, scheduler, progress, contract),
+                     is_best=best, final=final)
+        last_save, last_saved_step = time.monotonic(), progress['global_step']
+
+    def session_limit():
+        return ((args.session_steps is not None and session_steps >= args.session_steps) or
+                (args.session_minutes is not None and time.monotonic() - started >= args.session_minutes * 60))
+
+    with StopRequest(run / 'STOP') as stop:
+        while progress['epoch'] < training['epochs'] and not stop.requested and not session_limit():
+            loader = make_loader(train, training, progress['epoch'], progress['cursor'], args.workers, device)
+            iterator = iter(loader)
+            while progress['cursor'] < len(train) and not stop.requested and not session_limit():
+                before = time.monotonic()
+                result = train_update(model, optimizer, scheduler, iterator, training, device)
+                if result is None:
+                    raise RuntimeError('Data loader ended before the committed cursor')
+                elapsed = time.monotonic() - before
+                progress['cursor'] += result['samples']
+                progress['tokens_seen'] += result['tokens']
+                progress['global_step'] += 1
+                progress['training_seconds'] += elapsed
+                session_steps += 1
+                epoch_done = progress['cursor'] == len(train)
+                if epoch_done:
+                    progress['epoch'] += 1
+                    progress['cursor'] = 0
+                step = progress['global_step']
+                if step % config['logging']['every_steps'] == 0 or session_steps == 1 or epoch_done:
+                    write_log(run, 'train', global_step=step, epoch=progress['epoch'], cursor=progress['cursor'],
+                              tokens_seen=progress['tokens_seen'], seconds=elapsed,
+                              tokens_per_second=result['tokens'] / elapsed,
+                              peak_vram_gib=torch.cuda.max_memory_allocated(device) / 1024**3 if device.type == 'cuda' else 0,
+                              **result)
+                due = (step % config['checkpoint']['every_steps'] == 0 or
+                       time.monotonic() - last_save >= config['checkpoint']['every_minutes'] * 60)
+                if due or epoch_done or stop.requested or session_limit():
+                    save()
+                if not stop.requested and not session_limit():
+                    full = epoch_done or step % config['evaluation']['full_every_steps'] == 0
+                    if full or step % config['evaluation']['quick_every_steps'] == 0:
+                        outcome = evaluate(model, validation, training, device,
+                                           None if full else config['evaluation']['quick_sequences'], stop)
+                        if outcome is not None:
+                            write_log(run, 'validation_full' if full else 'validation_quick', global_step=step, **outcome)
+                            if full:
+                                progress['last_full_eval_step'] = step
+                                best = progress['best_validation_loss'] is None or outcome['loss'] < progress['best_validation_loss']
+                                if best:
+                                    progress['best_validation_loss'] = outcome['loss']
+                                save(best=best)
+                if epoch_done:
+                    break
+            del iterator, loader
+        completed = progress['epoch'] == training['epochs']
+        if completed and not progress['final_saved'] and not stop.requested and not session_limit():
+            best = False
+            if progress['last_full_eval_step'] != progress['global_step']:
+                outcome = evaluate(model, validation, training, device, stop=stop)
+                if outcome is not None:
+                    write_log(run, 'validation_full', global_step=progress['global_step'], **outcome)
+                    progress['last_full_eval_step'] = progress['global_step']
+                    best = progress['best_validation_loss'] is None or outcome['loss'] < progress['best_validation_loss']
+                    if best:
+                        progress['best_validation_loss'] = outcome['loss']
+            if not stop.requested:
+                progress['final_saved'] = True
+                save(best=best, final=True)
+        if last_saved_step != progress['global_step'] or stop.requested:
+            save()
+        if stop.requested:
+            stop.stop_file.unlink(missing_ok=True)
+        write_log(run, 'session_end', global_step=progress['global_step'], tokens_seen=progress['tokens_seen'],
+                  complete=progress['final_saved'], safely_saved=True,
+                  session_seconds=time.monotonic() - started)
+    for dataset in (train, validation):
+        for mapping in dataset._maps.values():
+            mapping._mmap.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config', type=Path, default=ROOT / 'configs/pretrain_110m.json')
+    parser.add_argument('--data', type=Path, default=ROOT / 'DataProcessed/pretrain_ready')
+    parser.add_argument('--run-dir', type=Path, default=ROOT / 'runs/pretrain_110m')
+    parser.add_argument('--device', choices=('cuda', 'cpu'), default='cuda')
+    parser.add_argument('--workers', type=int, default=0)
+    parser.add_argument('--session-steps', type=int, help='Stop safely after this many additional updates')
+    parser.add_argument('--session-minutes', type=float, help='Stop safely after this session duration')
+    args = parser.parse_args()
+    if args.workers < 0 or any(value is not None and value <= 0 for value in (args.session_steps, args.session_minutes)):
+        parser.error('Workers must be nonnegative; session limits must be positive')
+    config = json.loads(args.config.read_text(encoding='utf-8'))
+    validate_config(config)
+    device = torch.device(args.device)
+    if device.type == 'cuda' and not torch.cuda.is_available():
+        parser.error('CUDA is unavailable')
+    if config['training']['precision'] == 'bf16' and (device.type != 'cuda' or not torch.cuda.is_bf16_supported()):
+        parser.error('BF16 configuration requires a supported CUDA GPU; use an explicit fp32 test config for CPU')
+    with run_lock(args.run_dir):
+        train_session(args, config, device)
+
+
+if __name__ == '__main__':
+    main()
