@@ -12,6 +12,8 @@ import torch
 from pretrain_checkpoint import (CheckpointManager, atomic_json, capture_rng, file_sha,
                                  restore_rng, run_lock)
 from pretrain_dataset import CausalTokenDataset
+from pretrain_compat import select_contract
+from pretrain_logging import RunLogger
 from pretrain_model import CausalLM
 from pretrain_training import (TokenSchedule, evaluate, make_loader, make_optimizer,
                                seed_all, train_update)
@@ -107,15 +109,7 @@ def checkpoint_state(model, optimizer, scheduler, progress, contract):
                 progress=dict(progress), rng=capture_rng())
 
 
-def write_log(run, event, **values):
-    row = dict(time=time.time(), event=event, **values)
-    line = json.dumps(row, ensure_ascii=False, allow_nan=False)
-    with (run / 'metrics.jsonl').open('a', encoding='utf-8') as stream:
-        stream.write(line + '\n')
-    print(line, flush=True)
-
-
-def train_session(args, config, device):
+def train_session(args, config, device, logger):
     run, root = args.run_dir.resolve(), args.data.resolve()
     training = config['training']
     identity = data_identity(root, config)
@@ -127,10 +121,16 @@ def train_session(args, config, device):
                                   training['gradient_accumulation_steps'])
     total_steps = updates_per_epoch * training['epochs']
     contract = make_contract(config, identity, total_steps, device)
-    manager = CheckpointManager(run / 'checkpoints', config['checkpoint']['keep_last'],
-                                config['checkpoint']['min_free_gib'])
-    state = manager.load_latest(contract)
+    actual_sources = dict(contract['source_sha256'])
+    for name in ('pretrain_logging.py', 'pretrain_report.py', 'pretrain_compat.py', 'pretrain_logging_upgrade.json'):
+        actual_sources[name] = file_sha(Path(__file__).with_name(name))
     marker = run / 'run.json'
+    if marker.exists():
+        contract = select_contract(contract, json.loads(marker.read_text(encoding='utf-8')))
+    manager = CheckpointManager(run / 'checkpoints', config['checkpoint']['keep_last'],
+                                config['checkpoint']['min_free_gib'], event_callback=logger.emit)
+    state = manager.load_latest(contract)
+    resumed = state is not None
     if marker.exists():
         if json.loads(marker.read_text(encoding='utf-8')) != contract:
             raise RuntimeError('Run directory belongs to a different config/data/code/runtime')
@@ -161,13 +161,20 @@ def train_session(args, config, device):
         # Initial checkpoint makes interruption before the first update recoverable.
         manager.save(checkpoint_state(model, optimizer, scheduler, progress, contract))
         atomic_json(marker, contract)
-    write_log(run, 'session_start', global_step=progress['global_step'], epoch=progress['epoch'],
+    logger.emit('session_start', global_step=progress['global_step'], epoch=progress['epoch'],
               cursor=progress['cursor'], parameters=sum(p.numel() for p in model.parameters()),
-              total_steps=total_steps, device=str(device))
+              total_steps=total_steps, device=str(device), resumed=resumed,
+              tokens_seen=progress['tokens_seen'], training_seconds=progress['training_seconds'],
+              actual_source_sha256=actual_sources, micro_batch_size=training['micro_batch_size'],
+              gradient_accumulation_steps=training['gradient_accumulation_steps'],
+              precision=training['precision'], epochs=training['epochs'],
+              device_name=torch.cuda.get_device_name(device) if device.type == 'cuda' else platform.processor(),
+              session_steps_limit=args.session_steps, session_minutes_limit=args.session_minutes)
     if device.type == 'cuda':
         torch.cuda.reset_peak_memory_stats(device)
     started = last_save = time.monotonic()
     session_steps = 0
+    session_train_seconds = 0.0
     last_saved_step = progress['global_step']
 
     def save(best=False, final=False):
@@ -195,14 +202,19 @@ def train_session(args, config, device):
                 progress['global_step'] += 1
                 progress['training_seconds'] += elapsed
                 session_steps += 1
+                session_train_seconds += elapsed
                 epoch_done = progress['cursor'] == len(train)
                 if epoch_done:
                     progress['epoch'] += 1
                     progress['cursor'] = 0
                 step = progress['global_step']
-                if step % config['logging']['every_steps'] == 0 or session_steps == 1 or epoch_done:
-                    write_log(run, 'train', global_step=step, epoch=progress['epoch'], cursor=progress['cursor'],
+                logger.emit('train',
+                              console=step % config['logging']['every_steps'] == 0 or session_steps == 1 or epoch_done,
+                              global_step=step, epoch=progress['epoch'], cursor=progress['cursor'],
                               tokens_seen=progress['tokens_seen'], seconds=elapsed,
+                              total_steps=total_steps, session_seconds=time.monotonic() - started,
+                              training_seconds=progress['training_seconds'],
+                              eta_train_seconds=(total_steps - step) * session_train_seconds / session_steps,
                               tokens_per_second=result['tokens'] / elapsed,
                               peak_vram_gib=torch.cuda.max_memory_allocated(device) / 1024**3 if device.type == 'cuda' else 0,
                               **result)
@@ -216,7 +228,7 @@ def train_session(args, config, device):
                         outcome = evaluate(model, validation, training, device,
                                            None if full else config['evaluation']['quick_sequences'], stop)
                         if outcome is not None:
-                            write_log(run, 'validation_full' if full else 'validation_quick', global_step=step, **outcome)
+                            logger.emit('validation_full' if full else 'validation_quick', global_step=step, **outcome)
                             if full:
                                 progress['last_full_eval_step'] = step
                                 best = progress['best_validation_loss'] is None or outcome['loss'] < progress['best_validation_loss']
@@ -232,7 +244,7 @@ def train_session(args, config, device):
             if progress['last_full_eval_step'] != progress['global_step']:
                 outcome = evaluate(model, validation, training, device, stop=stop)
                 if outcome is not None:
-                    write_log(run, 'validation_full', global_step=progress['global_step'], **outcome)
+                    logger.emit('validation_full', global_step=progress['global_step'], **outcome)
                     progress['last_full_eval_step'] = progress['global_step']
                     best = progress['best_validation_loss'] is None or outcome['loss'] < progress['best_validation_loss']
                     if best:
@@ -243,9 +255,12 @@ def train_session(args, config, device):
         if last_saved_step != progress['global_step'] or stop.requested:
             save()
         if stop.requested:
+            logger.emit('stop', message='Stop requested; current optimizer update and checkpoint saved.')
             stop.stop_file.unlink(missing_ok=True)
-        write_log(run, 'session_end', global_step=progress['global_step'], tokens_seen=progress['tokens_seen'],
+        logger.emit('session_end', global_step=progress['global_step'], tokens_seen=progress['tokens_seen'],
                   complete=progress['final_saved'], safely_saved=True,
+                  training_seconds=progress['training_seconds'],
+                  reason='completed' if progress['final_saved'] else ('stop_requested' if stop.requested else 'session_limit'),
                   session_seconds=time.monotonic() - started)
     for dataset in (train, validation):
         for mapping in dataset._maps.values():
@@ -272,7 +287,8 @@ def main():
     if config['training']['precision'] == 'bf16' and (device.type != 'cuda' or not torch.cuda.is_bf16_supported()):
         parser.error('BF16 configuration requires a supported CUDA GPU; use an explicit fp32 test config for CPU')
     with run_lock(args.run_dir):
-        train_session(args, config, device)
+        with RunLogger(args.run_dir) as logger:
+            train_session(args, config, device, logger)
 
 
 if __name__ == '__main__':

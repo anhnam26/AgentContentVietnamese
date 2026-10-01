@@ -99,13 +99,20 @@ def tensor_bytes(value):
 
 
 class CheckpointManager:
-    def __init__(self, directory, keep_last=3, min_free_gib=2):
+    def __init__(self, directory, keep_last=3, min_free_gib=2, event_callback=None):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         if keep_last < 1 or min_free_gib < 0:
             raise ValueError('Invalid checkpoint retention or disk reserve')
         self.keep_last = keep_last
         self.reserve = int(min_free_gib * 1024 ** 3)
+        self.event_callback = event_callback
+
+    def notify(self, event, message, **values):
+        if self.event_callback is None:
+            print(message, flush=True)
+        else:
+            self.event_callback(event, message=message, **values)
 
     def candidates(self):
         return sorted(self.directory.glob('step-*.json'), reverse=True)
@@ -126,11 +133,12 @@ class CheckpointManager:
                     raise RuntimeError('Checkpoint step mismatch')
             except Exception as exc:
                 failures.append(f'{metadata_path.name}: {exc}')
-                print(f'WARNING: skipping invalid checkpoint: {failures[-1]}', flush=True)
+                self.notify('warning', f'Skipping invalid checkpoint: {failures[-1]}')
                 continue
             if state['contract'] != contract:
                 raise IncompatibleCheckpoint('Checkpoint config/data/code/runtime differs; use the original settings or a new run directory')
-            print(f'Resuming checkpoint: {path.resolve()}', flush=True)
+            self.notify('resume', f'Resuming checkpoint: {path.resolve()}',
+                        path=str(path.resolve()), global_step=metadata['step'])
             return state
         if failures or list(self.directory.glob('*.pt')):
             raise RuntimeError('No valid committed checkpoint; refusing to restart from scratch')
@@ -163,7 +171,11 @@ class CheckpointManager:
         if final:
             atomic_json(self.directory / 'final.json', metadata)
         self.prune()
-        print(f'Checkpoint saved: {path.resolve()}', flush=True)
+        self.notify('checkpoint', f'Checkpoint saved: {path.resolve()}',
+                    path=str(path.resolve()), global_step=step, sha256=checksum,
+                    is_best=is_best, final=final,
+                    tokens_seen=state['progress'].get('tokens_seen'),
+                    training_seconds=state['progress'].get('training_seconds'))
         return path
 
     def prune(self):
