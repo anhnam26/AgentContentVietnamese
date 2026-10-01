@@ -71,6 +71,38 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             model(torch.zeros(1, 9, dtype=torch.long))
 
+    def test_full_model_count_and_tied_head(self):
+        config = json.loads((Path(__file__).resolve().parents[1] / 'configs/pretrain_110m.json').read_text())
+        with torch.device('meta'):
+            full = CausalLM(config['model'])
+        self.assertEqual(sum(p.numel() for p in full.parameters()), 109529856)
+        model, _, _ = self.components()
+        x = TinyDataset()[0]['input_ids'][None]
+        torch.testing.assert_close(model(x), F.linear(model.hidden(x), model.embedding.weight))
+        self.assertEqual(len([name for name, _ in model.named_parameters() if 'embedding' in name]), 1)
+
+    def test_all_ignored_targets_have_zero_loss_and_gradient(self):
+        model, _, _ = self.components()
+        x = TinyDataset()[0]['input_ids'][None]
+        loss = model.loss_sum(x, torch.full_like(x, -100), 3)
+        self.assertEqual(loss.item(), 0)
+        loss.backward()
+        self.assertTrue(all(p.grad is None or not torch.count_nonzero(p.grad) for p in model.parameters()))
+
+    def test_workers_prefetch_resumes_exact_next_batch(self):
+        training = self.config['training']
+        dataset = TinyDataset()
+        iterator = iter(make_loader(dataset, training, 0, 0, 2, self.device))
+        next(iterator)
+        next(iterator)
+        expected = next(iterator)
+        del iterator
+        resumed = iter(make_loader(dataset, training, 0, 2, 2, self.device))
+        actual = next(resumed)
+        for key in actual:
+            torch.testing.assert_close(actual[key], expected[key], rtol=0, atol=0)
+        del resumed
+
     def test_chunked_loss_and_gradients_match_full_head(self):
         model, _, _ = self.components()
         other = copy.deepcopy(model)
@@ -120,3 +152,187 @@ class TrainingTests(unittest.TestCase):
             self.assertTrue(stop.requested)
             self.assertEqual(result['samples'], 2)
             self.assertEqual(scheduler.completed_steps, 1)
+
+    def test_resume_matches_uninterrupted_model_optimizer_lr_and_rng(self):
+        model, optimizer, scheduler = self.components()
+        training = self.config['training']
+        data = TinyDataset()
+        iterator = iter(make_loader(data, training, 0, 0, 0, self.device))
+        progress = dict(global_step=0, cursor=0)
+        for _ in range(2):
+            result = train_update(model, optimizer, scheduler, iterator, training, self.device)
+            progress['global_step'] += 1
+            progress['cursor'] += result['samples']
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = CheckpointManager(tmp, min_free_gib=0)
+            manager.save(checkpoint_state(model, optimizer, scheduler, progress, {'test': 1}))
+            random_values = (random.random(), np.random.random(), torch.rand(3))
+            expected = []
+            for _ in range(2):
+                expected.append(train_update(model, optimizer, scheduler, iterator, training, self.device))
+            resumed, opt, sched = self.components()
+            state = manager.load_latest({'test': 1})
+            resumed.load_state_dict(state['model'])
+            opt.load_state_dict(state['optimizer'])
+            sched.load_state_dict(state['scheduler'])
+            restore_rng(state['rng'])
+            self.assertEqual(random.random(), random_values[0])
+            self.assertEqual(np.random.random(), random_values[1])
+            torch.testing.assert_close(torch.rand(3), random_values[2], rtol=0, atol=0)
+            iterator = iter(make_loader(data, training, 0, state['progress']['cursor'], 0, self.device))
+            for reference in expected:
+                actual = train_update(resumed, opt, sched, iterator, training, self.device)
+                self.assertEqual(actual, reference)
+            for pa, pb in zip(model.parameters(), resumed.parameters()):
+                torch.testing.assert_close(pa, pb, rtol=0, atol=0)
+            self.assertEqual(scheduler.state_dict(), sched.state_dict())
+            for a, b in zip(optimizer.state.values(), opt.state.values()):
+                for key in a:
+                    torch.testing.assert_close(a[key], b[key], rtol=0, atol=0)
+
+    def test_validation_does_not_change_weights_gradients_or_rng(self):
+        model, _, _ = self.components()
+        before = copy.deepcopy(model.state_dict())
+        rng = torch.get_rng_state()
+        outcome = evaluate(model, TinyDataset(), self.config['training'], self.device, 3)
+        self.assertEqual(outcome['sequences'], 3)
+        self.assertTrue(model.training)
+        torch.testing.assert_close(torch.get_rng_state(), rng, rtol=0, atol=0)
+        for key, tensor in model.state_dict().items():
+            torch.testing.assert_close(tensor, before[key], rtol=0, atol=0)
+        self.assertTrue(all(p.grad is None for p in model.parameters()))
+
+    def test_tiny_batch_overfits(self):
+        model, _, _ = self.components()
+        training = dict(self.config['training'], learning_rate=.01, min_learning_rate=.005,
+                        warmup_steps=0, gradient_accumulation_steps=1)
+        optimizer = make_optimizer(model, training, self.device)
+        scheduler = TokenSchedule(optimizer, training, 60)
+        data = TinyDataset(1)
+        first = None
+        for _ in range(60):
+            batch = iter(make_loader(data, training, 0, 0, 0, self.device))
+            loss = train_update(model, optimizer, scheduler, batch, training, self.device)['loss']
+            first = loss if first is None else first
+        self.assertLess(loss, first * .3)
+
+
+class SessionTests(unittest.TestCase):
+    def test_cli_sessions_resume_and_finish_without_replaying_data(self):
+        import subprocess
+        import sys
+        from pretrain_checkpoint import atomic_json, file_sha
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / 'data'
+            (data / 'binary').mkdir(parents=True)
+            (data / 'tokenizer').mkdir()
+            tokenizer = data / 'tokenizer/test.model'
+            tokenizer.write_bytes(b'test tokenizer identity')
+            shards = []
+            for split, count in [('train', 5), ('validation', 2)]:
+                tokens = (np.arange(count * 8 + 1) % 28 + 4).astype('<u2')
+                path = data / f'binary/{split}.bin'
+                tokens.tofile(path)
+                shards.append(dict(file=f'binary/{split}.bin', split=split, sequences=count, dtype='<u2'))
+            atomic_json(data / 'binary/manifest.json', dict(complete=True, context_length=8,
+                tokenizer=dict(actual_vocab=32, pad_id=3, model='tokenizer/test.model', sha256=file_sha(tokenizer)),
+                shards=shards))
+            config = tiny_config()
+            config['training']['epochs'] = 2
+            config['checkpoint'].update(min_free_gib=0, every_steps=1)
+            config['evaluation'].update(quick_every_steps=1, full_every_steps=2, quick_sequences=1)
+            config_path = root / 'config.json'
+            atomic_json(config_path, config)
+            run = root / 'run'
+            command = [sys.executable, '-B', str(Path(__file__).with_name('train_pretrain.py')),
+                       '--config', str(config_path), '--data', str(data), '--run-dir', str(run), '--device', 'cpu']
+            for extra in (['--session-steps', '1'], ['--session-steps', '1'], []):
+                completed = subprocess.run(command + extra, capture_output=True, text=True, timeout=120)
+                self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            events = [json.loads(line) for line in (run / 'metrics.jsonl').read_text().splitlines()]
+            starts = [row for row in events if row['event'] == 'session_start']
+            self.assertEqual([row['global_step'] for row in starts], [0, 1, 2])
+            self.assertEqual([row['cursor'] for row in starts], [0, 2, 4])
+            manager = CheckpointManager(run / 'checkpoints', min_free_gib=0)
+            contract = json.loads((run / 'run.json').read_text())
+            state = manager.load_latest(contract)
+            self.assertEqual(state['progress']['global_step'], 6)
+            self.assertEqual(state['progress']['epoch'], 2)
+            self.assertEqual(state['progress']['cursor'], 0)
+            self.assertEqual(state['progress']['tokens_seen'], 80)
+            self.assertTrue(state['progress']['final_saved'])
+            completed = subprocess.run(command, capture_output=True, text=True, timeout=120)
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            again = manager.load_latest(contract)
+            self.assertEqual(again['progress'], state['progress'])
+            # Changing config must fail, not start a new model in the same run.
+            config['training']['learning_rate'] *= 2
+            atomic_json(config_path, config)
+            failed = subprocess.run(command, capture_output=True, text=True, timeout=120)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn('differs', failed.stderr)
+
+
+class CheckpointTests(unittest.TestCase):
+    def state(self, step):
+        return dict(format_version=1, contract={'config': 1}, model={'w': torch.ones(2)},
+                    optimizer={}, scheduler={}, progress={'global_step': step}, rng=capture_rng())
+
+    def test_corruption_fallback_and_incompatible_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = CheckpointManager(tmp, min_free_gib=0)
+            manager.save(self.state(1))
+            last = manager.save(self.state(2))
+            last.write_bytes(b'broken')
+            (Path(tmp) / 'interrupted.pt.tmp').write_bytes(b'incomplete')
+            self.assertEqual(manager.load_latest({'config': 1})['progress']['global_step'], 1)
+            with self.assertRaises(IncompatibleCheckpoint):
+                manager.load_latest({'config': 2})
+
+    def test_all_corrupt_refuses_fresh_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = CheckpointManager(tmp, min_free_gib=0)
+            manager.save(self.state(1)).write_bytes(b'broken')
+            with self.assertRaisesRegex(RuntimeError, 'refusing to restart'):
+                manager.load_latest({'config': 1})
+
+    def test_failed_save_and_disk_full_preserve_previous(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = CheckpointManager(tmp, min_free_gib=0)
+            first = manager.save(self.state(1))
+            with patch('pretrain_checkpoint.torch.save', side_effect=OSError('disk full')):
+                with self.assertRaises(OSError):
+                    manager.save(self.state(2))
+            self.assertTrue(first.exists())
+            self.assertFalse(list(Path(tmp).glob('*.tmp')))
+            with patch('pretrain_checkpoint.shutil.disk_usage') as disk:
+                disk.return_value.free = 0
+                with self.assertRaisesRegex(OSError, 'Insufficient disk'):
+                    manager.save(self.state(3))
+            self.assertEqual(manager.load_latest({'config': 1})['progress']['global_step'], 1)
+
+    def test_retention_protects_best_and_final(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = CheckpointManager(tmp, keep_last=2, min_free_gib=0)
+            best = manager.save(self.state(1), is_best=True)
+            manager.save(self.state(2))
+            final = manager.save(self.state(3), final=True)
+            manager.save(self.state(4))
+            manager.save(self.state(5))
+            self.assertTrue(best.exists())
+            self.assertTrue(final.exists())
+            self.assertEqual(len(list(Path(tmp).glob('step-*.pt'))), 4)
+
+    def test_exclusive_run_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with run_lock(tmp):
+                with self.assertRaises(RuntimeError):
+                    with run_lock(tmp):
+                        self.fail('Second trainer must not acquire the lock')
+            with run_lock(tmp):
+                pass
+
+
+if __name__ == '__main__':
+    unittest.main()

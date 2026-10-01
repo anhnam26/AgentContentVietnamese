@@ -113,7 +113,9 @@ def train_update(model, optimizer, scheduler, iterator, training, device, after_
                 loss = model.loss_sum(x, y, training['loss_chunk_size'])
             if not bool(torch.isfinite(loss)):
                 raise FloatingPointError('Non-finite loss; resume the previous committed checkpoint')
-            loss.backward()
+            # Recomputed attention must use the same allowed backends as forward.
+            with attention_context(device):
+                loss.backward()
             loss_total += loss.detach()
             tokens += valid
         if after_microbatch is not None:
