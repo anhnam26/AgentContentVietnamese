@@ -136,6 +136,10 @@ def export_report(run, output=None):
     atomic_text(output / 'metrics.csv', stream.getvalue(), encoding='utf-8-sig')
     atomic_text(output / 'summary.json', json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + '\n')
     def shown(value):
+        if isinstance(value, float):
+            return f'{value:,.4f}'
+        if isinstance(value, int):
+            return f'{value:,}'
         return 'N/A' if value is None else str(value)
     lines = ['# Training report', '', f'Run: `{run.resolve()}`', '', '| Metric | Value |', '|---|---|']
     for key in ('committed_step', 'total_steps', 'committed_tokens_seen', 'committed_training_seconds',

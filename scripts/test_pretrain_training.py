@@ -247,9 +247,21 @@ class SessionTests(unittest.TestCase):
             run = root / 'run'
             command = [sys.executable, '-B', str(Path(__file__).with_name('train_pretrain.py')),
                        '--config', str(config_path), '--data', str(data), '--run-dir', str(run), '--device', 'cpu']
-            for extra in (['--session-steps', '1'], ['--session-steps', '1'], []):
+            for index, extra in enumerate((['--session-steps', '1'], ['--session-steps', '1'], [])):
                 completed = subprocess.run(command + extra, capture_output=True, text=True, timeout=120)
                 self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+                if index == 0:
+                    # Exercise the audited upgrade with a real serialized checkpoint,
+                    # without changing model/optimizer/RNG/cursor or touching user runs.
+                    contract = json.loads((run / 'run.json').read_text())
+                    manager = CheckpointManager(run / 'checkpoints', min_free_gib=0)
+                    state = manager.load_latest(contract)
+                    upgrades = json.loads(Path(__file__).with_name('pretrain_logging_upgrade.json').read_text())
+                    for name, hashes in upgrades.items():
+                        contract['source_sha256'][name] = hashes['before']
+                    state['contract'] = contract
+                    manager.save(state)
+                    atomic_json(run / 'run.json', contract)
             events = [json.loads(line) for line in (run / 'metrics.jsonl').read_text().splitlines()]
             starts = [row for row in events if row['event'] == 'session_start']
             self.assertEqual([row['global_step'] for row in starts], [0, 1, 2])

@@ -153,8 +153,11 @@ những dòng metrics sau checkpoint cũ có thể bị lặp step và không đ
 
 ## Validation và vận hành
 
-- Log mỗi 10 updates và update đầu mỗi phiên: loss, valid tokens, LR,
-  gradient norm, token/s và peak allocated VRAM.
+- Console hiển thị mỗi 10 updates, update đầu phiên và cuối epoch: loss của
+  update đó, valid tokens, LR, gradient norm, token/s, peak allocated VRAM,
+  phần trăm tiến độ, thời gian phiên và ETA **train-only** (không gồm validation/
+  checkpoint, dùng thời gian update trung bình của phiên, không phải cam kết).
+- JSONL và log văn bản ghi **mọi optimizer update**, độc lập chu kỳ console.
 - Quick validation: 192 sequences cố định (~0,79M token positions), mỗi 250 steps.
 - Full validation: mỗi 2000 steps và cuối epoch. Best chỉ so với full-validation,
   không so lẫn loss của quick subset và toàn bộ validation.
@@ -172,3 +175,72 @@ Các module mới:
 `D:\AgentContentVietnamese\scripts\pretrain_checkpoint.py`,
 `D:\AgentContentVietnamese\scripts\train_pretrain.py`.
 Pipeline dữ liệu đã khóa hash không bị sửa.
+
+## Log và lịch sử phục vụ báo cáo
+
+Không cần thêm thư viện/dịch vụ. Lệnh train/resume giữ nguyên. Trong thư mục
+`D:\AgentContentVietnamese\runs\pretrain_110m`:
+
+- `D:\AgentContentVietnamese\runs\pretrain_110m\train.log`: văn bản dễ đọc,
+  thời gian UTC, loss/LR/tốc độ làm tròn để xem; append qua các phiên.
+- `D:\AgentContentVietnamese\runs\pretrain_110m\metrics.jsonl`: nguồn lịch sử
+  append-only, số liệu đầy đủ không làm tròn, fsync mỗi sự kiện. Ghi session ID,
+  cấu hình batch, thiết bị, source hashes thực chạy, resume/checkpoint/warning,
+  train/validation và kết thúc/lỗi (kèm traceback). Lỗi khởi tạo trước khi vào
+  logger, output thư viện ngoài và thông báo tức thời từ signal handler không
+  phải toàn bộ đều được thu vào file này. STOP được ghi sau khi lưu an toàn.
+- `D:\AgentContentVietnamese\runs\pretrain_110m\metrics.csv`: UTF-8 BOM cho
+  Excel, có `session_id`, `history_line`, `event`, `status` và toàn bộ trường metrics.
+- `D:\AgentContentVietnamese\runs\pretrain_110m\summary.json`: tổng kết máy đọc
+  được, contract cấu hình/dữ liệu/runtime, các phiên chạy và checkpoint hints.
+- `D:\AgentContentVietnamese\runs\pretrain_110m\report.md`: báo cáo bảng dễ đọc.
+
+CSV/summary/report được tạo lại khi phiên thoát bình thường hoặc gặp exception
+có thể xử lý. Khi kill/mất điện, chúng có thể cũ; JSONL vẫn giữ các dòng đã ghi.
+Log không thay thế checkpoint hay backup. Báo cáo không nạp weights, không hash
+lại checkpoint; thông tin checkpoint trong báo cáo là metadata, file cũ có thể
+đã bị retention xóa. Nếu hết đĩa, việc ghi log/báo cáo có thể thất bại; lỗi train
+gốc không bị lỗi xuất báo cáo che khuất.
+
+Xuất lại bất kỳ lúc nào, kể cả run dùng log cũ (nên làm khi trainer đã dừng):
+
+```powershell
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\pretrain_report.py" --run-dir "D:\AgentContentVietnamese\runs\pretrain_110m"
+```
+
+Có thể thêm `--output-dir "D:\AgentContentVietnamese\runs\reports\pretrain_110m"`
+để xuất ra nơi riêng. Không sửa JSONL hay checkpoint. Dòng JSONL bị cắt do kill
+được giữ trong nguồn và cảnh báo trong báo cáo; trường log cũ không có là `null`/
+`N/A`, không đoán lại. Log cũ thưa không thể khôi phục loss của các step chưa ghi.
+
+### Cách đọc số liệu
+
+- `committed`: step nằm trong tiến độ đã có checkpoint/resume hoặc kết thúc an
+  toàn; **không** chứng minh một validation observation đã được lưu vào best
+  checkpoint. Best checkpoint phải xem metadata `best.json`.
+- `rolled_back`: metrics của nhánh bị bỏ khi resume checkpoint có step thấp
+  hơn; vẫn giữ để truy vết nhưng không đưa vào thống kê tiến độ/loss.
+- `uncommitted`: metrics chưa được sự kiện lưu/resume/kết thúc an toàn xác nhận.
+- Loss trung bình cân theo valid tokens và **chỉ các updates thực sự được ghi**;
+  với log cũ thưa, không gọi đó là loss trung bình toàn bộ quá trình train.
+- Validation quick/full tách riêng; perplexity = exp(loss), overflow ghi `null`.
+- Thời gian train đã commit không gồm validation/checkpoint IO. Tổng thời gian
+  phiên đã ghi gồm overhead và cả phần train lại; phiên kill cứng có thể thiếu
+  thời gian kết thúc. Không cộng `tokens_seen` giữa các phiên.
+- Peak allocated VRAM là của PyTorch, không phải toàn bộ VRAM hệ thống.
+
+### Tương thích bản log cũ
+
+`D:\AgentContentVietnamese\scripts\pretrain_logging_upgrade.json` khóa chính xác
+cặp SHA-256 trước/sau của hai file thay đổi cho logging. Chỉ cặp được kiểm tra
+mới được phép resume contract cũ; model/training primitives/dataset, config và
+runtime vẫn phải khớp. Contract gốc trong `run.json` và checkpoint được giữ;
+source hashes thực chạy ghi trong từng `session_start`. Thay đổi mã nguồn khác
+không tự được chấp nhận. Không chỉnh hash để bỏ qua lỗi không tương thích.
+
+Kiểm thử riêng logging/report và toàn bộ training:
+
+```powershell
+python -B -X utf8 -m unittest discover -s "D:\AgentContentVietnamese\scripts" -p "test_pretrain_logging.py" -v
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\test_pretrain_training.py" -v
+```
