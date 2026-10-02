@@ -5,3 +5,13 @@
 /.crawler_trash/
 /scripts/__pycache__/
 /runs/
+
+# Secrets and local environments must never be handed over.
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.cache/
