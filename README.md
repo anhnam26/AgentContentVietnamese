@@ -292,7 +292,72 @@ thế checkpoint. Xem chi tiết tại [scripts/TRAINING.md](scripts/TRAINING.md
 Các đường dẫn ổ D trong tài liệu cũ là ví dụ máy gốc; README này dùng root
 project để chạy trên máy nhận.
 
-## 9. Lỗi thường gặp
+## 9. Test model sau train: nhập prompt và sinh tiếp văn bản
+
+Chạy từ gốc project với Python đã cài ở bước 5. Đây là **lệnh riêng sau train**,
+không tự khởi chạy sau mỗi phiên tạm dừng và không sửa checkpoint/optimizer.
+
+```powershell
+& $Python -B -X utf8 scripts/generate_pretrain.py --run-dir runs/pretrain_110m --checkpoint final --prompt "Trong những năm gần đây, trí tuệ nhân tạo tại Việt Nam" --max-new-tokens 200 --temperature 0.8 --top-k 50 --top-p 0.9 --seed 123 --output runs/generation/final-sample-01.json
+```
+
+Trên Linux thay `& $Python` bằng `python`. `--output` tùy chọn, phải là file
+JSON mới; công cụ không ghi đè kết quả cũ hoặc ghi vào thư mục checkpoints.
+Terminal hiển thị checkpoint/step, prompt, phần sinh thêm và toàn bộ văn bản.
+JSON lưu cả token IDs, tham số sinh, thời gian, checksum và lý do dừng để đối chiếu.
+
+**Thử khi chưa train xong** (nên dừng trainer trước để tránh tranh GPU/retention):
+
+```powershell
+& $Python -B -X utf8 scripts/generate_pretrain.py --run-dir runs/pretrain_110m --checkpoint latest --prompt "Sáng nay, tại Hà Nội," --max-new-tokens 100
+```
+
+Lựa chọn checkpoint:
+- `final` (mặc định): checkpoint kết thúc train, phải có marker hoàn tất.
+  Nếu chưa có, báo lỗi **không tự chuyển sang latest**.
+- `best`: checkpoint có validation loss tốt nhất qua full validation, có thể
+  không phải checkpoint cuối. Nếu chưa tạo best, báo lỗi.
+- `latest`: commit checkpoint mới nhất; nếu hỏng, báo lỗi thay vì âm thầm đổi model.
+
+Prompt dài/nhiều dòng: tạo file UTF-8 chứa đoạn mở đầu, rồi dùng
+`--prompt-file "duong-dan/prompt.txt"` thay `--prompt`. Hai lựa chọn không dùng
+cùng nhau. Nếu data nằm ngoài project, truyền `--tokenizer` trỏ đúng file
+`tokenizer/tokenizer.model` của run. Inference chỉ cần checkpoint và tokenizer,
+không cần đọc toàn bộ corpus binary. Config lấy trực tiếp từ checkpoint;
+checksum weights/tokenizer và hash model source được kiểm tra trước khi dùng.
+Chỉ nạp checkpoint của nguồn tin cậy; checksum xác nhận tính toàn vẹn, không
+chứng minh tác giả của một file do bên ngoài cung cấp.
+
+Tham số quan trọng:
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `--max-new-tokens 200` | Số **token**, không phải số từ, tối đa được sinh thêm; EOS có thể kết thúc sớm. |
+| `--temperature 0` | Greedy, chọn token có xác suất cao nhất; có thể dễ lặp. |
+| `--temperature 0.8` | Sampling; tăng nhiệt độ tăng độ ngẫu nhiên, không bảo đảm nội dung tốt hơn. |
+| `--top-k 50` / `--top-k 0` | Lọc top-k / tắt lọc top-k. |
+| `--top-p 0.9` / `--top-p 1` | Nucleus sampling / tắt lọc nucleus. |
+| `--seed 123` | Lặp lại sampling trong cùng môi trường; không bảo đảm kết quả giống từng bit giữa máy khác. |
+| `--device auto` | CUDA nếu có, ngược lại CPU; có thể chỉ định `cuda` hoặc `cpu`. |
+| `--precision auto` | BF16 khi CUDA hỗ trợ, ngược lại FP32; có thể chỉ định `bf16` hoặc `fp32`. |
+
+Không tự thêm BOS (phù hợp tokenization của corpus); prompt được chuẩn hóa NFC,
+không thêm chat template. Dừng ở EOS, giới hạn token mới hoặc giới hạn context
+4.096 token của model. Prompt quá dài bị từ chối, không âm thầm cắt đi. Bản này
+**chưa có KV cache**, tính lại ngữ cảnh mỗi bước, nên prompt dài sinh chậm hơn.
+
+Đây là **base model viết tiếp đoạn mở đầu**, không phải chatbot instruction-tuned.
+Kết quả có thể sai, lặp hoặc bịa thông tin. Kiểm thử luồng sinh trên checkpoint
+smoke vài steps chỉ xác nhận code hoạt động, không chứng minh chất lượng sau
+train đủ. Đánh giá chất lượng cần nhiều prompt và kiểm tra thủ công cùng validation.
+
+Chạy unit tests cho chức năng sinh:
+
+```powershell
+& $Python -B -X utf8 -m unittest discover -s scripts -p "test_generate_pretrain.py" -v
+```
+
+## 10. Lỗi thường gặp
 
 | Lỗi | Cách xử lý |
 |---|---|
@@ -308,7 +373,7 @@ project để chạy trên máy nhận.
 | Resume contract mismatch | Dùng đúng source/config/data/runtime của run; hoặc tạo run mới. Không chỉnh source hashes/manifest. |
 | Train dừng ngay | Kiểm tra STOP còn sót và session limits; xóa STOP chỉ khi muốn tiếp tục. |
 
-## 10. Dành cho người duy trì / upload lại
+## 11. Dành cho người duy trì / upload lại
 
 Không sửa các script pipeline/training đã bị khóa hash chỉ để upload. Công cụ
 `scripts/hf_handoff.py` độc lập; thêm release mới bằng cách đổi `revision` trong
