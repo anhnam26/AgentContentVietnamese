@@ -14,6 +14,11 @@ import re
 import shutil
 import zipfile
 
+# The Windows Xet backend can fail with os error 183 and retry indefinitely.
+# Set before importing huggingface_hub; an explicit caller setting wins.
+if os.name == 'nt':
+    os.environ.setdefault('HF_HUB_DISABLE_XET', '1')
+
 ROOT = Path(__file__).resolve().parents[1]
 READY = 'DataProcessed/pretrain_ready/'
 TRAIN_PATTERNS = [READY + name + '/*' for name in

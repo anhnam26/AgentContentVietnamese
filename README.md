@@ -303,6 +303,7 @@ project để chạy trên máy nhận.
 | CUDA OOM | Dừng workload GPU khác; restart process. Không tùy tiện đổi config của run cũ. |
 | UnicodeDecodeError | Giữ `-X utf8` trong mọi lệnh scripts. |
 | Hash sai/thiếu file | Chạy lại download; nếu cache giữ file lỗi, chuyển file lỗi ra ngoài dataset rồi download lại. Không sửa checksum. |
+| Xet I/O `os error 183` hoặc mạng CAS lỗi | Công cụ bàn giao mặc định tắt Xet trên Windows và dùng HTTP/LFS. Nếu gọi Hub trực tiếp: PowerShell đặt `$env:HF_HUB_DISABLE_XET="1"` trước khi chạy Python; Linux dùng `HF_HUB_DISABLE_XET=1 python ...`. |
 | Hết đĩa | Dọn file không liên quan; giữ đủ dự phòng checkpoint. Không xóa checkpoint cuối duy nhất. |
 | Resume contract mismatch | Dùng đúng source/config/data/runtime của run; hoặc tạo run mới. Không chỉnh source hashes/manifest. |
 | Train dừng ngay | Kiểm tra STOP còn sót và session limits; xóa STOP chỉ khi muốn tiếp tục. |
