@@ -357,6 +357,39 @@ Chạy unit tests cho chức năng sinh:
 & $Python -B -X utf8 -m unittest discover -s scripts -p "test_generate_pretrain.py" -v
 ```
 
+### Đánh giá bản model safetensors đã tải từ Hugging Face
+
+`scripts/evaluate_hf_model.py` dành cho custom export có `export-manifest.json`,
+`training_summary.json`, weights và tokenizer. Công cụ dùng source local,
+không tự download hoặc chạy mã Python từ remote; từ chối nếu bốn module inference
+trong export khác source local. Cần `safetensors` bên cạnh PyTorch/SentencePiece;
+đã kiểm tra với safetensors 0.7.0 trên môi trường Python hệ thống hiện có.
+
+Ví dụ trên máy dự án, sau khi đã download đúng commit vào thư mục dưới đây:
+
+```powershell
+python -B -X utf8 D:\AgentContentVietnamese\scripts\evaluate_hf_model.py --model-dir D:\AgentContentVietnamese\runs\hf_model_eval\AgentContentVietnamese-110m --revision 982c9f808f69605df11dd425c990fd77c055975e --output D:\AgentContentVietnamese\runs\hf_model_eval\evaluation-new.json
+```
+
+`--revision` ghi commit đã download cho provenance, không tự xác minh remote
+revision. Download phải pin commit đó trước khi chạy. Đường dẫn ổ D là ví dụ máy
+dự án; có thể thay `--model-dir`, `--output` và `--data` bằng đường dẫn máy khác.
+
+Công cụ kiểm checksum export và các shard validation theo manifest train, nạp
+strict weights, kiểm logits CPU/device, tokenizer, seed và forward context 4096.
+Mặc định sinh 40 mẫu (20 prompt, greedy/sampling), lưu JSON và `.samples.md`, rồi
+đo loss/perplexity trên 192 validation sequences. Dùng
+`--validation-sequences 0 --skip-generation` để đo toàn bộ validation không sinh
+lại bộ prompt. `--output` phải là file JSON mới để không ghi đè báo cáo cũ.
+
+Validation này là split báo chí gốc, không phải benchmark factual accuracy hay
+instruction following. Chỉ báo lặp 4-gram và loss không thay thế việc đọc đầu ra.
+Kiểm tra kỹ thuật đạt cũng không có nghĩa model sẵn sàng xuất bản nội dung.
+
+```powershell
+python -B -X utf8 -m unittest discover -s D:\AgentContentVietnamese\scripts -p "test_evaluate_hf_model.py" -v
+```
+
 ## 10. Lỗi thường gặp
 
 | Lỗi | Cách xử lý |
