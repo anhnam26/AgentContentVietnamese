@@ -6,6 +6,12 @@ import unittest
 from unittest.mock import patch
 
 from trend_article_extract import date_candidate, extract_article
+from extract_trend_article import extract_sources, main, read_raw
+from trend_article_store import article_report, migrate_articles
+from trend_source_store import import_sources, open_source_store, save_source_fetch
+from trend_source_http import Response
+import sqlite3
+import hashlib
 
 
 def html(body=None, head='', title='Tin thử nghiệm'):
@@ -23,6 +29,7 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(result, extract_article(html()))
         self.assertEqual(result['metadata']['language_candidates'][0]['value'], 'vi')
         self.assertEqual(len(result['text_sha256']), 64)
+        self.assertEqual(result['text_sha256'], hashlib.sha256(result['text'].encode()).hexdigest())
 
     def test_main_body_preferred_over_outer_article(self):
         body = html().decode().split('<article>')[1].split('</article>')[0]
@@ -122,6 +129,172 @@ class ExtractTests(unittest.TestCase):
         result = extract_article(raw)
         self.assertEqual(len(result['paragraphs']), 3)
         self.assertNotIn('Tin liên quan', result['text'])
+
+    def test_related_widgets_and_location_boundary(self):
+        result = extract_article(html('<article><p><span class="location-stamp">TP HCM</span>Nội dung</p>'
+            '<div data-type="boxnewsrelated"><li>RELATED</li></div>'
+            '<div class="content-bv-lq"><p>OTHER EVENT</p></div></article>'))
+        self.assertEqual(result['text'], 'TP HCM Nội dung')
+
+    def test_table_rows_preserve_cell_relations_without_duplicates(self):
+        result = extract_article(html('<article><table><tr><th>Sản phẩm</th><th>Giá</th></tr>'
+            '<tr><td><p>A</p></td><td><p>100</p></td></tr></table></article>'))
+        self.assertEqual(result['text'], 'Sản phẩm | Giá\n\nA | 100')
+        self.assertEqual(len(result['paragraphs']), 2)
+        self.assertIn('table_rows_preserved_requires_header_context', result['warnings'])
+
+    def test_article_cards_and_ambiguous_bodies_not_usable(self):
+        card = '<article><h2>Card</h2><p>' + 'teaser ' * 100 + '</p></article>'
+        self.assertEqual(extract_article(html(card * 5))['paragraphs'], [])
+        raw = html(html().decode().split('<body>')[1].split('</body>')[0].replace('<article>', '<div class="entry-body">').replace('</article>', '</div>') * 2)
+        self.assertEqual(extract_article(raw)['status'], 'poor_extraction')
+
+
+class ArticleStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='trend-articles-test-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.path = self.root / 'sources.sqlite'
+        self.fetch()
+
+    def fetch(self, raw=None, url='https://example.com/news'):
+        with closing(open_source_store(self.path)) as db:
+            ids = import_sources(db, [{'url': url, 'input_sha256': 'fixture', 'context': {'query': 'Tin'}}])
+            return save_source_fetch(db, self.root, ids[0], Response(url, 200,
+                {'content-type': 'text/html'}, html() if raw is None else raw))
+
+    def test_backup_migration_integrity_history_and_compatibility(self):
+        with closing(open_source_store(self.path)) as db:
+            before = [tuple(r) for r in db.execute('SELECT * FROM source_fetches')]
+            backup = migrate_articles(db, self.path)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(before, [tuple(r) for r in db.execute('SELECT * FROM source_fetches')])
+            self.assertIsNone(migrate_articles(db, self.path))
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+        with closing(sqlite3.connect(backup)) as db:
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 1)
+            self.assertEqual(before, db.execute('SELECT * FROM source_fetches').fetchall())
+        self.fetch(raw=html(title='Changed'))
+        with closing(open_source_store(self.path)) as db:
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(db.execute('SELECT count(*) FROM source_fetches').fetchone()[0], 2)
+
+    def test_backup_failure_leaves_v1(self):
+        with closing(open_source_store(self.path)) as db:
+            with patch('trend_article_store.sqlite3.connect', side_effect=OSError('disk full')):
+                with self.assertRaises(OSError):
+                    migrate_articles(db, self.path)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 1)
+
+    def test_migration_rollback_on_schema_failure(self):
+        with closing(open_source_store(self.path)) as db:
+            db.execute('CREATE TABLE article_paragraphs (x TEXT)')
+            with self.assertRaises(sqlite3.Error):
+                migrate_articles(db, self.path)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 1)
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='article_versions'").fetchone())
+
+    def test_resume_limit_and_same_payload_multiple_fetches(self):
+        self.fetch()
+        self.assertEqual(extract_sources(self.root, 1)['eligible_remaining'], 1)
+        self.assertEqual(extract_sources(self.root, 1)['processed_this_run'], 1)
+        self.assertEqual(extract_sources(self.root)['processed_this_run'], 0)
+        with closing(open_source_store(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM article_versions').fetchone()[0], 1)
+            self.assertEqual(db.execute('SELECT count(*) FROM article_extractions').fetchone()[0], 2)
+            report = article_report(db)
+            version = report['versions'][0]
+            self.assertEqual(len(version['fetches']), 2)
+            self.assertEqual(len(version['result']['paragraphs']), 3)
+            for part in version['result']['paragraphs']:
+                row = db.execute('SELECT text FROM article_paragraphs WHERE id=?', (part['id'],)).fetchone()
+                self.assertEqual(row['text'], part['text'])
+
+    def test_changed_payload_and_same_payload_other_source_distinct(self):
+        self.fetch(html(title='New'))
+        self.fetch(url='https://other.example/news')
+        extract_sources(self.root)
+        with closing(open_source_store(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM article_versions').fetchone()[0], 3)
+
+    def test_corrupt_missing_raw_explicit_retry_history(self):
+        raw_path = next((self.root / 'raw_sources').glob('*.html'))
+        original = raw_path.read_bytes()
+        raw_path.write_bytes(b'corrupt')
+        result = extract_sources(self.root)
+        self.assertEqual(result['status_counts'], {'extraction_error': 1})
+        self.assertEqual(extract_sources(self.root)['processed_this_run'], 0)
+        raw_path.unlink()
+        self.assertEqual(extract_sources(self.root, retry_errors=True)['status_counts'], {'extraction_error': 1})
+        raw_path.write_bytes(original)
+        self.assertEqual(extract_sources(self.root, retry_errors=True)['status_counts'], {'article_candidate': 1})
+        with closing(open_source_store(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM article_extractions').fetchone()[0], 3)
+
+    def test_storage_failure_abort_and_resume(self):
+        with patch('extract_trend_article.save_extraction', side_effect=sqlite3.OperationalError('disk full')):
+            with self.assertRaises(sqlite3.Error):
+                extract_sources(self.root)
+        self.assertEqual(extract_sources(self.root)['processed_this_run'], 1)
+
+    def test_no_implicit_rewrite_with_same_extractor_version(self):
+        extract_sources(self.root)
+        self.fetch()
+        result = extract_article(html())
+        result['text'] = 'changed without version'
+        with patch('extract_trend_article.extract_article', return_value=result):
+            with self.assertRaises(RuntimeError):
+                extract_sources(self.root)
+        self.assertEqual(extract_sources(self.root)['processed_this_run'], 1)
+
+    def test_cli_status_v1_readonly_and_report(self):
+        self.assertEqual(main(['status', '--output', str(self.root)]), 2)
+        with closing(open_source_store(self.path)) as db:
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 1)
+        self.assertEqual(main(['extract', '--output', str(self.root)]), 0)
+        self.assertEqual(main(['status', '--output', str(self.root)]), 0)
+        self.assertTrue((self.root / 'article_reports/latest.md').exists())
+        self.assertEqual(main(['extract', '--max-fetches', '0', '--output', str(self.root)]), 2)
+        with self.assertRaises(SystemExit):
+            main(['status', '--retry-errors'])
+
+    def test_digest_path_validation(self):
+        for digest in ('../secret', 'A' * 64, None):
+            with self.subTest(digest=digest), self.assertRaises(ValueError):
+                read_raw(self.root, digest)
+
+    def test_source_status_command_supports_v2(self):
+        from collect_trend_sources import main as source_main
+        extract_sources(self.root)
+        self.assertEqual(source_main(['status', '--output', str(self.root)]), 0)
+
+    def test_cli_respects_shared_lock(self):
+        from trending_store import run_lock
+        with run_lock(self.root):
+            self.assertEqual(main(['extract', '--output', str(self.root)]), 2)
+        self.assertEqual(main(['extract', '--output', str(self.root)]), 0)
+
+    def test_no_network_calls(self):
+        with patch('socket.socket', side_effect=AssertionError('Network forbidden')), \
+                patch('socket.getaddrinfo', side_effect=AssertionError('DNS forbidden')):
+            self.assertEqual(extract_sources(self.root)['processed_this_run'], 1)
+
+    def test_report_failure_preserves_committed_history(self):
+        with patch('extract_trend_article.atomic_write', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                extract_sources(self.root)
+        self.assertEqual(extract_sources(self.root)['processed_this_run'], 0)
+        self.assertTrue((self.root / 'article_reports/latest.json').is_file())
+
+    def test_content_type_is_part_of_version_key(self):
+        with closing(open_source_store(self.path)) as db:
+            url_id = db.execute('SELECT id FROM source_urls').fetchone()[0]
+            save_source_fetch(db, self.root, url_id, Response('https://example.com/news', 200,
+                              {'content-type': 'text/html; charset=utf-8'}, html()))
+        extract_sources(self.root)
+        with closing(open_source_store(self.path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM article_versions').fetchone()[0], 2)
 
 
 if __name__ == '__main__':

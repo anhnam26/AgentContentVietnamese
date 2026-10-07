@@ -146,7 +146,7 @@ def main(argv=None):
                     raise ValueError('No source database; run collect first')
                 with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
                     db.row_factory = sqlite3.Row
-                    if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+                    if db.execute('PRAGMA user_version').fetchone()[0] not in (1, 2):
                         raise ValueError('Unsupported source database version')
                     db.execute('BEGIN')
                     report = source_report(db)

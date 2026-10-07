@@ -18,8 +18,10 @@ def open_source_store(path):
     try:
         db.execute('PRAGMA foreign_keys=ON')
         version = db.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (0, 1):
+        if version not in (0, 1, 2):
             raise RuntimeError(f'Unsupported source database version: {version}')
+        if version == 2:
+            return db
         db.executescript('''
             CREATE TABLE IF NOT EXISTS source_urls (
                 id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, host TEXT,

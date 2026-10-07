@@ -1,14 +1,13 @@
 """Conservative, offline HTML article candidates; no fetching or fact verification."""
 import codecs
+import hashlib
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 import json
 import re
 import unicodedata
 
-from trending_store import content_hash
-
-EXTRACTOR_VERSION = 'article-1'
+EXTRACTOR_VERSION = 'article-3'
 MAX_BYTES = 5000000
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
         'param', 'source', 'track', 'wbr'}
@@ -87,7 +86,9 @@ def excluded(node):
             or 'display:none' in style or 'visibility:hidden' in style
             or bool(NOISE.search(markers(node)))
             or bool(set(markers(node).split()) & {'sidebar', 'ck-cms-wiki-news-full',
-                                                  'relate-news-demo', 'box_tin_lien_quan_duoi_noi_dung_bai_pc'}))
+                                                  'relate-news-demo', 'content-bv-lq', 'bv-lq-inner',
+                                                  'box_tin_lien_quan_duoi_noi_dung_bai_pc'})
+            or node.attrs.get('data-type', '').lower() == 'boxnewsrelated')
 
 
 def visible(node):
@@ -101,7 +102,8 @@ def visible(node):
 def text(node):
     if excluded(node):
         return ''
-    return ''.join(c if isinstance(c, str) else (' ' if c.tag == 'br' else text(c))
+    return ''.join(c if isinstance(c, str) else (' ' if c.tag == 'br' else
+                   text(c) + (' ' if 'location-stamp' in markers(c).split() else ''))
                    for c in node.children)
 
 
@@ -117,6 +119,14 @@ def paragraphs(node):
 
     def visit(current):
         if excluded(current):
+            return
+        if current.tag == 'table':
+            for row in descendants(current):
+                if row.tag != 'tr' or not visible(row):
+                    continue
+                cells = [clean(text(c)) for c in row.children if isinstance(c, Node) and c.tag in {'th', 'td'}]
+                if any(cells):
+                    result.append({'text': ' | '.join(cells), 'kind': 'table_row', 'dom_path': row.path()})
             return
         if current.tag in BLOCKS:
             # A wrapping blockquote/list must not duplicate its inner paragraphs.
@@ -209,7 +219,7 @@ def extract_article(raw, content_type='text/html'):
         if node.tag == 'meta':
             keys = [node.attrs.get(k, '').lower() for k in ('property', 'name', 'itemprop')]
             value = node.attrs.get('content')
-            for key in set(keys):
+            for key in sorted(set(keys)):
                 if key in date_keys:
                     add(date_keys[key], value, origin + '@' + key)
                 elif key in {'og:title', 'twitter:title'}:
@@ -268,6 +278,7 @@ def extract_article(raw, content_type='text/html'):
         selected_title = next((i for i in titles if '@og:title' in i['provenance']), None)
     selected_title = selected_title or (titles[0] if titles else None)
     candidates = []
+    article_nodes = [n for n in parser.nodes if n.tag == 'article' and visible(n)]
     for node in parser.nodes:
         if not visible(node):
             continue
@@ -275,6 +286,9 @@ def extract_article(raw, content_type='text/html'):
         tokens = set(markers(node).split())
         priority = (4 if 'post-detail-body' in tokens else 3 if 'articlebody' in props else 2 if tokens & BODY_MARKERS else
                     1 if node.tag == 'article' else 0)
+        if priority == 1 and len(article_nodes) > 1 and not any(
+                n.tag == 'h1' and visible(n) for n in descendants(node)):
+            continue
         if priority:
             parts = paragraphs(node)
             length = sum(len(p['text']) for p in parts)
@@ -286,7 +300,8 @@ def extract_article(raw, content_type='text/html'):
         blocked = True
         warnings.append('challenge_or_login_title')
     for node in parser.nodes:
-        if visible(node) and re.search(r'(?:^|[-_ ])(?:paywall|subscription-wall|login-wall)(?:$|[-_ ])', markers(node)):
+        if visible(node) and re.search(r'(?:^|[-_ ])(?:paywall|subscription-wall|login-wall|'
+                                       r'captcha|cf-challenge)(?:$|[-_ ])', markers(node)):
             blocked = True
             warnings.append('access_restriction_marker')
     if blocked:
@@ -300,20 +315,23 @@ def extract_article(raw, content_type='text/html'):
     else:
         parts = chosen[3]
         body = '\n\n'.join(p['text'] for p in parts)
+        if any(p['kind'] == 'table_row' for p in parts):
+            warnings.append('table_rows_preserved_requires_header_context')
         status = 'article_candidate'
         if len(body) < 400 or sum(p['kind'] in {'p', 'li'} for p in parts) < 2 or not selected_title:
             status = 'poor_extraction'
             warnings.append('short_or_incomplete_article')
         if candidates[1:] and candidates[1][0] == chosen[0] and candidates[1][1] > chosen[1] * 0.8:
             warnings.append('multiple_body_candidates')
+            status = 'poor_extraction'
     if 'encoding_uncertain' in warnings and status == 'article_candidate':
         status = 'poor_extraction'
     for index, part in enumerate(parts, 1):
-        part.update(ordinal=index, text_sha256=content_hash(part['text']))
+        part.update(ordinal=index, text_sha256=hashlib.sha256(part['text'].encode('utf-8')).hexdigest())
     body = '\n\n'.join(p['text'] for p in parts)
     return {'extractor_version': EXTRACTOR_VERSION, 'status': status,
             'title': selected_title, 'metadata': metadata, 'encoding': encoding,
             'body_selector': chosen[2].path() if chosen else None,
-            'paragraphs': parts, 'text': body, 'text_sha256': content_hash(body),
+            'paragraphs': parts, 'text': body, 'text_sha256': hashlib.sha256(body.encode('utf-8')).hexdigest(),
             'warnings': sorted(set(warnings + ['requires_human_review',
                         'metadata_candidates_not_verified', 'lead_outside_body_not_included']))}
