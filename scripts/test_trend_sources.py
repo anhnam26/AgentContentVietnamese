@@ -11,6 +11,8 @@ from unittest.mock import Mock, patch
 from trend_source_http import (DEFAULTS, PinnedConnection, Response, SourceClient, SourceError,
                                canonical_url, parse_robots, public_address, request_once,
                                resolve_public, robots_allowed)
+from collect_trend_sources import collect_sources, input_entries, load_config, main
+from trend_source_store import DomainGate, import_sources, open_source_store, source_report
 
 
 def response(url='https://example.com/a', code=200, body=b'<html>news</html>', **headers):
@@ -30,7 +32,9 @@ class SourceHttpTests(unittest.TestCase):
     def test_url_rejects_credentials_schemes_ports_controls(self):
         for url in ('file:///a', 'http://u:p@example.com', 'https://example.com:22/a',
                     'https://example.com/a b', 'https://example.com/\\x', 'http://[bad',
-                    'https://example.com./', 'http://[fe80::1%25eth0]/', '', None):
+                    'https://example.com./', 'http://[fe80::1%25eth0]/', '', None,
+                    'https://example.com:0/', 'https://example.com/a/../private',
+                    'https://example.com/a/%2e%2e/private'):
             with self.subTest(url=url), self.assertRaises(SourceError):
                 canonical_url(url)
 
@@ -69,6 +73,22 @@ class SourceHttpTests(unittest.TestCase):
                 (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('8.8.8.8', 443))], 25).connect()
         sock.close.assert_called_once()
 
+    def test_connection_close_headers_keep_socket_until_body_read(self):
+        conn = PinnedConnection('example.com', 80, 'http', [], 25)
+        sock = Mock()
+        sock.makefile.return_value = BytesIO(b'HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\n\r\nhello')
+        conn.sock = sock
+        conn.request('GET', '/a')
+        result = conn.getresponse()
+        self.assertTrue(result.will_close)
+        self.assertIs(conn.sock, sock)
+        sock.close.assert_not_called()
+        sock.settimeout(10)
+        self.assertEqual(result.read1(10), b'hello')
+        result.close()
+        conn.close()
+        sock.close.assert_called_once()
+
     def test_robots_specific_agent_combines_groups_and_longest_rule(self):
         rules, delay = parse_robots(b'''User-agent: *
 Disallow: /
@@ -89,6 +109,17 @@ Disallow: /*?secret=*$
         rules, _ = parse_robots('User-agent: *\nDisallow: /tin-mới\nDisallow: /a\nAllow: /a'.encode())
         self.assertFalse(robots_allowed(rules, 'https://example.com/tin-m%E1%BB%9Bi'))
         self.assertTrue(robots_allowed(rules, 'https://example.com/%61'))
+
+    def test_real_world_unrelated_agent_names_do_not_break_policy(self):
+        rules, _ = parse_robots(b'''User-agent: *
+Disallow: /private
+User-agent: facebookexternalhit/1.1
+Disallow: /
+User-agent: Poseidon Research Crawler
+Disallow: /
+''')
+        self.assertTrue(robots_allowed(rules, 'https://example.com/a'))
+        self.assertFalse(robots_allowed(rules, 'https://example.com/private/a'))
 
     def test_ambiguous_robots_hoisted_to_unknown(self):
         for body in (b'<html>blocked</html>', b'bad line', b'\xff', b'Disallow: /',
@@ -151,6 +182,14 @@ Disallow: /*?secret=*$
     def test_redirect_loop_and_limit(self):
         client = self.client(max_redirects=1)
         with patch('trend_source_http.request_once', side_effect=[response(code=404), response(code=302, location='/a')]):
+            with self.assertRaises(SourceError) as error:
+                client.fetch('https://example.com/a')
+        self.assertEqual(error.exception.status, 'redirect_error')
+
+    def test_malformed_redirect_remains_per_source_failure(self):
+        client = self.client()
+        with patch('trend_source_http.request_once', side_effect=[response(code=404),
+                   response(code=302, location='http://[bad')]):
             with self.assertRaises(SourceError) as error:
                 client.fetch('https://example.com/a')
         self.assertEqual(error.exception.status, 'redirect_error')
@@ -233,6 +272,150 @@ Disallow: /*?secret=*$
             self.assertEqual(conn.request.call_args.args, ('GET', '/a?x=1'))
             self.assertNotIn('Cookie', conn.request.call_args.kwargs['headers'])
             conn.close.assert_called_once()
+
+    def test_truncated_response_not_accepted_as_html(self):
+        result = Mock(status=200)
+        result.getheaders.return_value = [('Content-Length', '10')]
+        result.read1.side_effect = BytesIO(b'abc').read1
+        conn = Mock()
+        conn.getresponse.return_value = result
+        with patch('trend_source_http.resolve_public', return_value=[]), \
+                patch('trend_source_http.PinnedConnection', return_value=conn), self.assertRaises(OSError):
+            request_once('https://example.com/a', DEFAULTS, 100)
+        result.close.assert_called_once()
+        conn.close.assert_called_once()
+
+
+class SourcePipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='trend-sources-test-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.config = DEFAULTS | {'max_urls': 1}
+
+    def entries(self, *urls):
+        return [{'url': url, 'input_sha256': 'fixture', 'context': {'query': 'tin mới'}} for url in urls]
+
+    def fake_client(self, *results):
+        client = Mock(trace=[])
+        client.fetch.side_effect = results
+        return client
+
+    def test_resume_cache_dedup_and_limit(self):
+        entries = self.entries('https://example.com/a#one', 'https://example.com/a#two', 'https://example.com/b')
+        first = collect_sources(self.config, self.root, entries, client=self.fake_client(response()))
+        self.assertEqual(first['total_urls'], 2)
+        self.assertEqual(first['status_counts'], {'html_fetched': 1, 'pending': 1})
+        second = collect_sources(self.config, self.root, entries, client=self.fake_client(response(url='https://example.com/b')))
+        self.assertEqual(second['status_counts'], {'html_fetched': 2})
+        client = self.fake_client()
+        third = collect_sources(self.config, self.root, entries, client=client)
+        self.assertEqual(third['processed_this_run'], 0)
+        client.fetch.assert_not_called()
+        self.assertEqual(len(list((self.root / 'raw_sources').glob('*.html'))), 1)
+        with closing(open_source_store(self.root / 'sources.sqlite')) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM source_fetches').fetchone()[0], 2)
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+
+    def test_retry_failed_refetch_and_history(self):
+        entries = self.entries('https://example.com/a')
+        collect_sources(self.config, self.root, entries, client=self.fake_client(SourceError('network_error', 'offline')))
+        self.assertEqual(collect_sources(self.config, self.root, client=self.fake_client())['processed_this_run'], 0)
+        collect_sources(self.config, self.root, retry_failed=True, client=self.fake_client(response()))
+        collect_sources(self.config, self.root, refetch=True, client=self.fake_client(response(body=b'<html>changed</html>')))
+        with closing(open_source_store(self.root / 'sources.sqlite')) as db:
+            report = source_report(db)
+        self.assertEqual(report['sources'][0]['fetch_count'], 3)
+        self.assertEqual(report['sources'][0]['status'], 'html_fetched')
+        self.assertEqual(len(list((self.root / 'raw_sources').glob('*.html'))), 2)
+
+    def test_failure_isolation_and_malformed_url_visibility(self):
+        client = self.fake_client(SourceError('robots_denied', 'deny'), response())
+        result = collect_sources(DEFAULTS, self.root, self.entries('file:///private', 'https://example.com/a',
+                                 'https://example.com/b'), client=client)
+        self.assertEqual(result['status_counts'], {'unsafe_url': 1, 'robots_denied': 1, 'html_fetched': 1})
+        self.assertEqual(client.fetch.call_count, 2)
+        report = json.loads((self.root / 'source_reports/latest.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(report['sources']), 3)
+        self.assertEqual(report['sources'][0]['url'], 'file:///private')
+
+    def test_import_retains_query_associations_and_input_provenance(self):
+        entries = self.entries('https://example.com/a', 'https://example.com/a')
+        entries[1]['context'] = {'query': 'another query'}
+        with closing(open_source_store(self.root / 'sources.sqlite')) as db:
+            import_sources(db, entries)
+            import_sources(db, entries)
+            report = source_report(db)
+        self.assertEqual(report['total_urls'], 1)
+        self.assertEqual(len(report['sources'][0]['discoveries']), 2)
+
+    def test_read_report_and_supplemental_input(self):
+        report, urls = self.root / 'daily.json', self.root / 'urls.json'
+        report.write_text(json.dumps({'schema_version': 1, 'trends': [
+            {'query': 'X', 'related_news': [{'url': 'https://example.com/a', 'title': 'Tin'}]}]}), encoding='utf-8')
+        urls.write_text('["https://other.com/b"]', encoding='utf-8')
+        entries = input_entries(report, urls)
+        self.assertEqual(len(entries), 2)
+        self.assertFalse(entries[0]['context']['metadata_verified'])
+        self.assertEqual(len(entries[0]['input_sha256']), 64)
+        urls.write_text('[1]', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            input_entries(report, urls)
+
+    def test_invalid_input_atomic_no_database_creation(self):
+        path = self.root / 'bad.json'
+        path.write_text('{"schema_version": 1, "trends": [{"related_news": null}]}', encoding='utf-8')
+        self.assertEqual(main(['collect', '--report', str(path), '--output', str(self.root)]), 2)
+        self.assertFalse((self.root / 'sources.sqlite').exists())
+
+    def test_config_validation(self):
+        for key, value in [('unknown', 1), ('attempts', True), ('max_urls', 0),
+                           ('domain_delay_seconds', 1), ('max_response_bytes', 999999999), ('output', '')]:
+            path = self.root / 'config.json'
+            path.write_text(json.dumps({key: value}), encoding='utf-8')
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                load_config(path)
+
+    def test_persisted_domain_cooldown_and_crawl_delay(self):
+        with closing(open_source_store(self.root / 'sources.sqlite')) as db:
+            gate = DomainGate(db, DEFAULTS)
+            with patch('trend_source_store.time.time', return_value=100), patch('trend_source_store.time.sleep'):
+                gate('example.com', 5)
+                gate.postpone('example.com', 3600)
+            with patch('trend_source_store.time.time', return_value=101):
+                with self.assertRaises(SourceError):
+                    DomainGate(db, DEFAULTS)('example.com', 2)
+            with db:
+                db.execute('UPDATE source_domain_state SET not_before=0')
+            with patch('trend_source_store.time.time', return_value=102), patch('trend_source_store.time.sleep') as sleep:
+                DomainGate(db, DEFAULTS)('example.com', 2)
+                sleep.assert_called_once_with(3)
+
+    def test_cli_collect_status_and_reject_status_import(self):
+        path = self.root / 'urls.json'
+        path.write_text('["https://example.com/a"]', encoding='utf-8')
+        with patch('collect_trend_sources.SourceClient', return_value=self.fake_client(response())):
+            self.assertEqual(main(['collect', '--urls', str(path), '--output', str(self.root)]), 0)
+        self.assertEqual(main(['status', '--output', str(self.root)]), 0)
+        with self.assertRaises(SystemExit):
+            main(['status', '--urls', str(path)])
+
+    def test_storage_failure_not_reported_as_network_failure(self):
+        with patch('trend_source_store.atomic_write', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                collect_sources(self.config, self.root, self.entries('https://example.com/a'),
+                                client=self.fake_client(response()))
+        with closing(open_source_store(self.root / 'sources.sqlite')) as db:
+            self.assertEqual(source_report(db)['status_counts'], {'pending': 1})
+            self.assertEqual(db.execute('SELECT count(*) FROM source_fetches').fetchone()[0], 0)
+
+    def test_unknown_database_version_rejected(self):
+        import sqlite3
+        path = self.root / 'future.sqlite'
+        with closing(sqlite3.connect(path)) as db:
+            db.execute('PRAGMA user_version=99')
+        with self.assertRaises(RuntimeError):
+            open_source_store(path)
 
 
 if __name__ == '__main__':

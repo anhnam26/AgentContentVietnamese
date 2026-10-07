@@ -9,7 +9,8 @@ import re
 import socket
 import ssl
 import time
-from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+import zlib
+from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
 
 from collect_trends import retry_delay
 
@@ -42,13 +43,15 @@ def canonical_url(value):
         host = p.hostname.encode('idna').decode('ascii').lower()
         if '%' in host or host.endswith('.') or not re.fullmatch(r'[a-z0-9.:-]+', host):
             raise ValueError('Invalid hostname')
-        port = p.port or (443 if p.scheme == 'https' else 80)
+        port = p.port if p.port is not None else (443 if p.scheme == 'https' else 80)
         if port not in (80, 443):
             raise ValueError('Only public web ports 80/443 are supported')
         netloc = f'[{host}]' if ':' in host else host
         if port != (443 if p.scheme == 'https' else 80):
             netloc += f':{port}'
         path = quote(p.path or '/', safe="/%:@!$&'()*+,;=-._~")
+        if any(unquote(segment) in ('.', '..') for segment in path.split('/')):
+            raise ValueError('Dot path segments require manual URL correction')
         query = quote(p.query, safe="/%?:@!$&'()*+,;=-._~")
         return urlunsplit((p.scheme, netloc, path, query, ''))
     except (ValueError, UnicodeError) as exc:
@@ -81,6 +84,20 @@ class PinnedConnection(HTTPConnection):
         super().__init__(host, port, timeout=timeout)
         self.scheme = scheme
         self.addresses = addresses
+        self.reading_headers = False
+
+    def getresponse(self):
+        # HTTPConnection normally closes/detaches a will_close socket here.
+        # Keep ownership until request_once finishes its bounded body read.
+        self.reading_headers = True
+        try:
+            return super().getresponse()
+        finally:
+            self.reading_headers = False
+
+    def close(self):
+        if not self.reading_headers:
+            super().close()
 
     def connect(self):
         last_error = None
@@ -121,12 +138,14 @@ def request_once(url, config, limit):
     addresses = resolve_public(p.hostname, port)
     conn = PinnedConnection(p.hostname, port, p.scheme, addresses, config['timeout_seconds'])
     start = time.monotonic()
+    response = None
     try:
         path = p.path + ('?' + p.query if p.query else '')
         conn.request('GET', path, headers={
             'User-Agent': USER_AGENT, 'Accept': 'text/html, application/xhtml+xml, text/plain;q=0.5',
             'Accept-Encoding': 'identity', 'Connection': 'close',
         })
+        active_socket = conn.sock
         response = conn.getresponse()
         headers = {key.lower(): value for key, value in response.getheaders()}
         # Do not read potentially huge redirect/error bodies.
@@ -142,8 +161,8 @@ def request_once(url, config, limit):
         while True:
             if time.monotonic() - start > config['timeout_seconds']:
                 raise TimeoutError('Response elapsed-time budget exhausted')
-            if conn.sock is not None:
-                conn.sock.settimeout(max(0.01, config['timeout_seconds'] - (time.monotonic() - start)))
+            if active_socket is not None:
+                active_socket.settimeout(max(0.01, config['timeout_seconds'] - (time.monotonic() - start)))
             chunk = response.read1(min(65536, limit - size + 1))
             if not chunk:
                 break
@@ -152,17 +171,21 @@ def request_once(url, config, limit):
                 raise SourceError('response_too_large', 'Response exceeds byte limit')
             chunks.append(chunk)
         body = b''.join(chunks)
+        if length and len(body) != int(length):
+            raise OSError('Truncated response: body length differs from Content-Length')
         if encoding == 'gzip':
             from io import BytesIO
             try:
                 with gzip.GzipFile(fileobj=BytesIO(body)) as compressed:
                     body = compressed.read(limit + 1)
-            except (OSError, EOFError) as exc:
+            except (OSError, EOFError, zlib.error) as exc:
                 raise SourceError('unsupported_encoding', 'Invalid gzip body') from exc
             if len(body) > limit:
                 raise SourceError('response_too_large', 'Decompressed response exceeds limit')
         return Response(url, response.status, headers, body)
     finally:
+        if response is not None:
+            response.close()
         conn.close()
 
 
@@ -174,6 +197,13 @@ def robots_path(value):
         char = chr(byte)
         return char if char in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~' else f'%{byte:02X}'
     return re.sub(r'%[0-9a-fA-F]{2}', decode, value)
+
+
+def redirect_target(current, location):
+    try:
+        return canonical_url(urljoin(current, location))
+    except ValueError as exc:
+        raise SourceError('redirect_error', f'Invalid redirect URL: {exc}') from exc
 
 
 def parse_robots(body):
@@ -198,9 +228,14 @@ def parse_robots(body):
             if started:
                 groups.append((agents, rules, delays))
                 agents, rules, delays, started = [], [], [], False
-            if not value or not re.fullmatch(r'[a-zA-Z0-9_*.-]+', value):
+            # Real policies include version suffixes and names with spaces for
+            # unrelated bots. Do not reject their entire policy; compare product tokens.
+            if not value or any(ord(c) < 32 or ord(c) > 126 for c in value):
                 raise SourceError('robots_unknown', 'Ambiguous robots user-agent')
-            agents.append(value.lower())
+            agent = value.split('/', 1)[0].strip().lower()
+            if '*' in agent and agent != '*':
+                raise SourceError('robots_unknown', 'Ambiguous wildcard user-agent')
+            agents.append(agent)
         elif key in ('allow', 'disallow', 'crawl-delay', 'request-rate'):
             if not agents:
                 raise SourceError('robots_unknown', 'Robots rule without user-agent')
@@ -323,6 +358,7 @@ class SourceClient:
         if cached is None or time.monotonic() - cached['checked'] >= self.config['robots_cache_seconds']:
             trace_start = len(self.trace)
             robots_url = origin + '/robots.txt'
+            response = None
             try:
                 current = robots_url
                 for hop in range(self.config['max_redirects'] + 1):
@@ -331,7 +367,7 @@ class SourceClient:
                         break
                     if hop == self.config['max_redirects'] or not response.headers.get('location'):
                         raise SourceError('robots_unknown', 'robots redirect limit or missing Location')
-                    following = canonical_url(urljoin(current, response.headers['location']))
+                    following = redirect_target(current, response.headers['location'])
                     if urlsplit(current).scheme == 'https' and urlsplit(following).scheme == 'http':
                         raise SourceError('robots_unknown', 'robots HTTPS downgrade refused')
                     current = following
@@ -355,11 +391,16 @@ class SourceClient:
                 cached = {'checked': time.monotonic(), 'error_status':
                           exc.status if exc.status == 'robots_denied' else 'robots_unknown',
                           'error': str(exc), 'url': robots_url, 'trace': self.trace[trace_start:]}
+                if response is not None:
+                    cached.update({'final_url': response.url, 'http_status': response.code,
+                                   'body': response.body.decode('utf-8-sig', errors='replace')})
             self.robots[origin] = cached
         # Record policy provenance even if this URL uses cached robots.
         policy = {k: v for k, v in cached.items() if k not in ('checked', 'rules', 'delay')}
         policy.update({'url_checked': url, 'purpose': 'robots_policy',
-                       'at': datetime.now(timezone.utc).isoformat()})
+                       'at': datetime.now(timezone.utc).isoformat(),
+                       'allowed': robots_allowed(cached['rules'], url) if 'rules' in cached else None,
+                       'crawl_delay': cached.get('delay')})
         self.trace.append(policy)
         if 'error' in cached:
             raise SourceError(cached['error_status'], cached['error'])
@@ -379,7 +420,7 @@ class SourceClient:
             if response.code in (301, 302, 303, 307, 308):
                 if hop == self.config['max_redirects'] or not response.headers.get('location'):
                     raise SourceError('redirect_error', 'Redirect limit or missing Location')
-                following = canonical_url(urljoin(current, response.headers['location']))
+                following = redirect_target(current, response.headers['location'])
                 if urlsplit(current).scheme == 'https' and urlsplit(following).scheme == 'http':
                     raise SourceError('unsafe_url', 'HTTPS downgrade refused')
                 current = following

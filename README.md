@@ -15,6 +15,18 @@ python -B -X utf8 "D:\AgentContentVietnamese\scripts\collect_trends.py" export
 cửa sổ 24 giờ chốt 18:00 giờ Việt Nam. Bản xuất trước giờ chốt được đánh dấu tạm
 thời. Đây là danh sách trend có liên kết nguồn, **không phải bản tin đã xác minh**.
 
+Đã có thêm **checkpoint A thu thập HTML nguồn**: hàng đợi URL, kiểm tra robots,
+public-IP pinned HTTP/TLS, giới hạn truy cập và lịch sử SQLite riêng. Không giới
+hạn domain biên tập; không vượt paywall/CAPTCHA/robots. Chưa trích xuất toàn văn,
+gom sự kiện hoặc tự duyệt. Xem [hướng dẫn thu thập nguồn](scripts/TREND_SOURCES.md).
+
+```powershell
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\collect_trend_sources.py" collect --report "D:\AgentContentVietnamese\runs\trending_daily\daily\2026-10-07_VN_1800.json"
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\collect_trend_sources.py" status
+```
+
+`html_fetched` chỉ là HTML tải được, chưa phải dữ kiện đã kiểm chứng hay được duyệt.
+
 Kho bàn giao cho **train một base language model mới từ đầu**, không phải chatbot
 đã instruction-tune. Source và dữ liệu được đóng cùng một snapshot để người nhận
 không cần máy gốc, token cá nhân của người bàn giao hay chạy lại crawler.
