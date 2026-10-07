@@ -1,0 +1,12 @@
+{
+  "geo": "VN",
+  "output": "runs/trending_daily",
+  "timeout_seconds": 25,
+  "max_response_bytes": 2000000,
+  "attempts": 3,
+  "retry_base_seconds": 2,
+  "max_retry_wait_seconds": 120,
+  "collection_interval_minutes": 30,
+  "cutoff_local": "18:00",
+  "stale_after_minutes": 90
+}
