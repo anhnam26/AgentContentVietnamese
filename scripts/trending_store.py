@@ -147,3 +147,101 @@ def save_fetch(db, geo, fetched_at, url, items=None, payload_sha256='',
             db.execute('INSERT INTO observations VALUES (?, ?, ?, ?)',
                        (row['id'], trend['id'], content_hash(item), json_text(item)))
     return {'fetch_id': row['id'], 'inserted': True, 'items': len(items)}
+
+
+def build_report(db, geo, start, end, now, interval_minutes=30, stale_minutes=90):
+    """Report observations in (start, end], not estimated daily search totals."""
+    if end <= start:
+        raise ValueError('Report end must be after start')
+    start_text, end_text = utc_text(start), utc_text(min(end, now))
+    fetches = [dict(row) for row in db.execute('''
+        SELECT * FROM fetches WHERE geo=? AND fetched_at>? AND fetched_at<=?
+        ORDER BY fetched_at, id
+    ''', (geo, start_text, end_text))]
+    latest = db.execute('''SELECT fetched_at FROM fetches WHERE geo=? AND status='ok'
+                           AND fetched_at<=? ORDER BY fetched_at DESC LIMIT 1''',
+                        (geo, end_text)).fetchone()
+    rows = db.execute('''
+        SELECT t.id, t.normalized_query, f.fetched_at, o.item_sha256, o.item_json
+        FROM observations o JOIN fetches f ON f.id=o.fetch_id JOIN trends t ON t.id=o.trend_id
+        WHERE f.geo=? AND f.fetched_at>? AND f.fetched_at<=?
+        ORDER BY f.fetched_at, f.id, t.id
+    ''', (geo, start_text, end_text)).fetchall()
+    by_query = {}
+    for row in rows:
+        key = row['normalized_query']
+        item = json.loads(row['item_json'])
+        if key not in by_query:
+            seen = db.execute('''
+                SELECT min(f.fetched_at), max(f.fetched_at) FROM observations o
+                JOIN fetches f ON f.id=o.fetch_id
+                WHERE o.trend_id=? AND f.fetched_at<=?
+            ''', (row['id'], end_text)).fetchone()
+            by_query[key] = {
+                'normalized_query': key, 'first_seen': seen[0], 'last_seen': seen[1],
+                'window_first_seen': row['fetched_at'], 'window_last_seen': row['fetched_at'],
+                'observation_count': 0, 'versions': [], 'related_news': [],
+                'max_observed_traffic_estimate': None,
+            }
+        trend = by_query[key]
+        trend['query'] = item['query']
+        trend['latest_item'] = item
+        trend['window_last_seen'] = row['fetched_at']
+        trend['observation_count'] += 1
+        value = item['approx_traffic_value']
+        if value is not None:
+            trend['max_observed_traffic_estimate'] = max(
+                trend['max_observed_traffic_estimate'] or 0, value)
+        if row['item_sha256'] not in trend['versions']:
+            trend['versions'].append(row['item_sha256'])
+        urls = {news['url'] for news in trend['related_news']}
+        for news in item['news']:
+            if news['url'] not in urls:
+                trend['related_news'].append(news)
+                urls.add(news['url'])
+    trends = sorted(by_query.values(), key=lambda item: (
+        -(item['max_observed_traffic_estimate'] or 0), item['normalized_query']))
+    latest_time = datetime.fromisoformat(latest[0]) if latest else None
+    effective_end = min(end, now)
+    age = max(0, (effective_end - latest_time).total_seconds() / 60) if latest_time else None
+    successful_times = sorted({datetime.fromisoformat(row['fetched_at'])
+                               for row in fetches if row['status'] == 'ok'})
+    points = [start] + successful_times + [effective_end]
+    gaps = []
+    if effective_end > start:
+        for left, right in zip(points, points[1:]):
+            minutes = (right - left).total_seconds() / 60
+            if minutes > interval_minutes * 1.5:
+                gaps.append({'from': utc_text(left), 'to': utc_text(right),
+                             'minutes': round(minutes, 2)})
+    warnings = [
+        'RSS observations may not cover all Google Trends topics.',
+        'Search interest is not factual evidence or a public-opinion poll.',
+        'Traffic values are estimates; repeated observations must not be added.',
+        'first_seen/last_seen are collector observations, not event start/end.',
+        'News titles and URLs have not been fact-checked or fetched as articles.',
+    ]
+    if now < end:
+        warnings.append('PROVISIONAL: report generated before the cutoff.')
+    if not fetches:
+        warnings.append('No collection attempts in the report window.')
+    if age is None or age > stale_minutes:
+        warnings.append('STALE: no recent successful collection at the report cutoff/as-of time.')
+    if gaps:
+        warnings.append('Collection gaps detected; do not claim full daily coverage.')
+    if any(row['status'] == 'error' for row in fetches):
+        warnings.append('Some collection attempts failed; see fetches for details.')
+    for row in fetches:
+        row['warnings'] = json.loads(row.pop('warnings_json'))
+    return {
+        'schema_version': 1, 'geo': geo, 'generated_at': utc_text(now),
+        'window_start_exclusive': utc_text(start), 'window_end_inclusive': utc_text(end),
+        'as_of': utc_text(effective_end), 'provisional': now < end,
+        'latest_success_at': utc_text(latest_time) if latest_time else None,
+        'minutes_since_success_at_as_of': round(age, 2) if age is not None else None,
+        'stale': age is None or age > stale_minutes,
+        'successful_fetches': sum(row['status'] == 'ok' for row in fetches),
+        'failed_fetches': sum(row['status'] == 'error' for row in fetches),
+        'collection_gaps': gaps, 'warnings': warnings, 'fetches': fetches,
+        'trends': trends,
+    }

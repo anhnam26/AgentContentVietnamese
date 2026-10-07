@@ -1,7 +1,7 @@
 """Observe the official Trending Now RSS; no article scraping or model calls."""
 import argparse
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, time as local_time, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
 from http.client import HTTPException
@@ -13,14 +13,16 @@ import sqlite3
 import time
 import unicodedata
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-from trending_store import atomic_write, open_store, run_lock, save_fetch, utc_text
+from trending_store import (atomic_write, build_report, open_store, run_lock,
+                            save_fetch, utc_text)
 
 ROOT = Path(__file__).resolve().parents[1]
 NS = '{https://trends.google.com/trending/rss}'
+VIETNAM = timezone(timedelta(hours=7), name='UTC+07:00')
 
 
 def clean_text(value):
@@ -28,9 +30,12 @@ def clean_text(value):
 
 
 def web_url(value):
-    value = clean_text(value)
+    value = (value or '').strip()
+    if any(c.isspace() or ord(c) < 32 or c == '\\' for c in value):
+        return None
     try:
         parts = urlsplit(value)
+        parts.port  # Validate malformed/out-of-range ports before exporting links.
         if (parts.scheme in ('http', 'https') and parts.hostname and
                 not parts.username and not parts.password and
                 not any(ord(c) < 32 for c in value)):
@@ -210,17 +215,105 @@ def collect(config, output):
         return result | {'status': 'ok', 'payload_sha256': payload_hash, 'warnings': warnings}
 
 
+def report_window(day, cutoff):
+    end = datetime.combine(date.fromisoformat(day), local_time.fromisoformat(cutoff), VIETNAM)
+    return end - timedelta(hours=24), end
+
+
+def markdown_text(value):
+    # Feed text is untrusted: prevent embedded HTML or Markdown links/headings.
+    text = clean_text(value).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    return re.sub(r'([\\`*_{}\[\]()#+.!|])', r'\\\1', text)
+
+
+def report_markdown(report):
+    def local_stamp(value):
+        return datetime.fromisoformat(value).astimezone(VIETNAM).isoformat(timespec='seconds')
+
+    lines = [f'# Google Trends {report["geo"]} — danh sách quan sát', '',
+             f'- Cửa sổ: ({local_stamp(report["window_start_exclusive"])}, '
+             f'{local_stamp(report["window_end_inclusive"])}].',
+             f'- Dữ liệu đến: {local_stamp(report["as_of"])}.',
+             f'- Trạng thái: {"TẠM THỜI, chưa đến giờ chốt" if report["provisional"] else "đã qua giờ chốt"}.',
+             f'- Độ mới tại thời điểm dữ liệu đến: '
+             f'{"CŨ / thiếu dữ liệu" if report["stale"] else "có lần lấy gần đây"}.',
+             f'- Lần lấy thành công / thất bại: {report["successful_fetches"]} / {report["failed_fetches"]}.',
+             '', '## Giới hạn dữ liệu', '',
+             'Đây không phải bài tổng hợp đã xác minh. RSS có thể không bao phủ mọi trend.',
+             'Không cộng lượng tìm kiếm giữa các lần lấy; không dùng Trends làm bằng chứng sự kiện.',
+             'Thời gian feed không phải ngày đăng bài báo. URL/tựa bài chưa được xác minh nội dung.', '']
+    for warning in report['warnings']:
+        lines.append('- ' + markdown_text(warning))
+    lines.extend(['', '## Từ khóa đã quan sát', ''])
+    if not report['trends']:
+        lines.append('Chưa có từ khóa được quan sát trong cửa sổ này.')
+    for index, trend in enumerate(report['trends'], 1):
+        item = trend['latest_item']
+        lines.extend([
+            f'### {index}. {markdown_text(trend["query"])}', '',
+            f'- Lượng tìm kiếm ước lượng ở lần quan sát cuối: '
+            f'{markdown_text(item["approx_traffic_raw"]) or "không có"}.',
+            f'- Số lần quan sát trong cửa sổ: {trend["observation_count"]}.',
+            f'- Quan sát đầu/cuối trong cửa sổ: {local_stamp(trend["window_first_seen"])} / '
+            f'{local_stamp(trend["window_last_seen"])}.',
+            f'- Thời gian feed: {local_stamp(item["feed_published_at"]) if item["feed_published_at"] else "không rõ"}.',
+            '', 'Tin liên quan từ feed (chưa xác minh):', '',
+        ])
+        for news in trend['related_news']:
+            url = quote(news['url'], safe=':/?=&%+#@;,$!~*-._')
+            lines.append(f'- [{markdown_text(news["title"] or news["url"])}]({url}) '
+                         f'— {markdown_text(news["source"] or "không rõ nguồn")}')
+        if not trend['related_news']:
+            lines.append('- Không có URL hợp lệ trong feed.')
+        lines.append('')
+    lines.extend(['## Khoảng trống thu thập', ''])
+    for gap in report['collection_gaps']:
+        lines.append(f'- {local_stamp(gap["from"])} → {local_stamp(gap["to"])}: {gap["minutes"]} phút.')
+    if not report['collection_gaps']:
+        lines.append('Không phát hiện khoảng trống lớn hơn 1,5 lần chu kỳ trong phần cửa sổ đã tới.')
+    return '\n'.join(lines) + '\n'
+
+
+def export_daily(config, output, day=None, now=None):
+    now = now or datetime.now(timezone.utc)
+    day = day or now.astimezone(VIETNAM).date().isoformat()
+    start, end = report_window(day, config['cutoff_local'])
+    if start >= now:
+        raise ValueError('Cannot export a report window that has not started')
+    path = Path(output) / 'trends.sqlite'
+    if not path.is_file():
+        raise ValueError('No trends database; run collect first')
+    # Read-only export must not silently create an empty database.
+    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+            raise ValueError('Unsupported trends database version')
+        db.execute('BEGIN')  # All report queries use one consistent snapshot.
+        report = build_report(db, config['geo'], start, end, now,
+                              config['collection_interval_minutes'], config['stale_after_minutes'])
+    base = Path(output) / 'daily' / f'{day}_{config["geo"]}_{config["cutoff_local"].replace(":", "")}'
+    atomic_write(base.with_suffix('.md'), report_markdown(report))
+    atomic_write(base.with_suffix('.json'), json.dumps(report, ensure_ascii=False, indent=2,
+                                                     allow_nan=False) + '\n')
+    return {'json': str(base.with_suffix('.json')), 'markdown': str(base.with_suffix('.md')),
+            'trends': len(report['trends']), 'provisional': report['provisional'], 'stale': report['stale']}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=ROOT / 'configs/trending_daily.json')
     parser.add_argument('--output', type=Path, help='Override output directory')
-    parser.add_argument('command', choices=['collect'])
+    parser.add_argument('--date', help='Export date YYYY-MM-DD; 24h window ends at local cutoff UTC+07')
+    parser.add_argument('command', choices=['collect', 'export'])
     args = parser.parse_args(argv)
+    if args.date and args.command != 'export':
+        parser.error('--date is only valid with export')
     try:
         config = load_config(args.config)
         output = args.output or ROOT / config['output']
         with run_lock(output):
-            result = collect(config, output)
+            result = collect(config, output) if args.command == 'collect' else export_daily(
+                config, output, args.date)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
