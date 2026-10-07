@@ -1,10 +1,10 @@
 # AgentContentVietnamese — tải source và dữ liệu để pretrain tiếng Việt
 
-## Pipeline nội dung trending — checkpoint thu thập
+## Pipeline nội dung trending — thu thập và trích xuất offline
 
 Đã có collector Google Trends RSS Việt Nam, lưu lịch sử SQLite và xuất danh
 sách quan sát hằng ngày JSON/Markdown. Chỉ dùng Python stdlib, chưa train SFT,
-chưa lấy toàn văn hoặc tự đăng. Xem [hướng dẫn và giới hạn dữ liệu](scripts/TRENDING.md).
+chưa tự đăng. Xem [hướng dẫn và giới hạn dữ liệu](scripts/TRENDING.md).
 
 ```powershell
 python -B -X utf8 "D:\AgentContentVietnamese\scripts\collect_trends.py" collect
@@ -17,8 +17,8 @@ thời. Đây là danh sách trend có liên kết nguồn, **không phải bả
 
 Đã có thêm **checkpoint A thu thập HTML nguồn**: hàng đợi URL, kiểm tra robots,
 public-IP pinned HTTP/TLS, giới hạn truy cập và lịch sử SQLite riêng. Không giới
-hạn domain biên tập; không vượt paywall/CAPTCHA/robots. Chưa trích xuất toàn văn,
-gom sự kiện hoặc tự duyệt. Xem [hướng dẫn thu thập nguồn](scripts/TREND_SOURCES.md).
+hạn domain biên tập; không vượt paywall/CAPTCHA/robots. Chưa gom sự kiện hoặc tự
+duyệt. Xem [hướng dẫn nguồn và extraction](scripts/TREND_SOURCES.md).
 
 ```powershell
 python -B -X utf8 "D:\AgentContentVietnamese\scripts\collect_trend_sources.py" collect --report "D:\AgentContentVietnamese\runs\trending_daily\daily\2026-10-07_VN_1800.json"
@@ -26,6 +26,21 @@ python -B -X utf8 "D:\AgentContentVietnamese\scripts\collect_trend_sources.py" s
 ```
 
 `html_fetched` chỉ là HTML tải được, chưa phải dữ kiện đã kiểm chứng hay được duyệt.
+
+**Checkpoint B** trích xuất offline HTML đã lưu thành article candidates có
+metadata provenance, paragraph IDs/hashes và immutable versions; backup trước
+migration `sources.sqlite` v1→v2, không sửa `trends.sqlite`. Không dùng JSON-LD
+body hay toàn trang để vượt access wall. Không gọi API/model, chưa approve evidence.
+
+```powershell
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\extract_trend_article.py" extract
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\extract_trend_article.py" status
+```
+
+Báo cáo nội bộ tại `D:\AgentContentVietnamese\runs\trending_daily\article_reports\latest.json`
+và `D:\AgentContentVietnamese\runs\trending_daily\article_reports\latest.md`.
+`article_candidate` **không phải evidence đã xác minh hay được duyệt**; date
+conflicts, caption/byline còn sót và lead có thể thiếu cần được người duyệt kiểm tra.
 
 Kho bàn giao cho **train một base language model mới từ đầu**, không phải chatbot
 đã instruction-tune. Source và dữ liệu được đóng cùng một snapshot để người nhận

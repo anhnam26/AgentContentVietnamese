@@ -1,4 +1,4 @@
-# Thu thập nguồn — checkpoint A
+# Thu thập và trích xuất nguồn — checkpoints A/B
 
 Collector này nhận URL từ báo cáo Google Trends hoặc danh sách người dùng bổ
 sung; không có editorial domain allowlist, không crawl liên kết bên trong trang.
@@ -35,10 +35,10 @@ trong báo cáo trạng thái; JSON sai schema sẽ fail trước khi tạo DB.
 
 ## Artifacts (Git-ignored)
 
-- `D:\AgentContentVietnamese\runs\trending_daily\sources.sqlite`: schema version 1
+- `D:\AgentContentVietnamese\runs\trending_daily\sources.sqlite`: schema version 1 hoặc 2
   riêng, không sửa `trends.sqlite`. URL queue, input/query associations, mọi lần
   fetch, HTTP status/redirect/request trace, robots policy, throttle/cooldown.
-  Reject schema version chưa hỗ trợ; migration mới chỉ thêm khi cần ở bước B/C.
+  Reject schema version chưa hỗ trợ; lệnh extraction migrate lên v2 có backup.
 - `D:\AgentContentVietnamese\runs\trending_daily\raw_sources\<sha256>.html`:
   payload bytes sau giải nén, chưa decode/normalize text. Hash cùng nội dung
   được dùng chung file. Không tải ảnh/video/attachments. HTML chỉ lưu nội bộ;
@@ -104,10 +104,80 @@ Smoke ngày 2026-10-07 trên 32 URL/20 hostname: 18 HTML từ 13 hostname;
 Chạy lại mặc định: 0 request. Đây không phải phép đo extraction accuracy hoặc
 collector coverage nhiều ngày. Chưa chạy pilot 2–3 ngày/scheduled task.
 
+## Trích xuất offline — checkpoint B
+
+```powershell
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\extract_trend_article.py" extract --max-fetches 50
+python -B -X utf8 "D:\AgentContentVietnamese\scripts\extract_trend_article.py" status
+python -B -X utf8 -m unittest discover -s "D:\AgentContentVietnamese\scripts" -p test_trend_articles.py -v
+```
+
+Chỉ đọc HTML đã lưu; không gọi mạng, API hay model. `--output` phải là thư mục
+collector chứa `sources.sqlite` và `raw_sources`. Mặc định 50 successful fetch
+records/lượt, `--max-fetches` 1..1000; tiếp tục bằng lệnh `extract`. Xử lý lịch sử
+fetch thành công, không chỉ URL hiện đang thành công. Không đụng `trends.sqlite`.
+
+- Lần đầu: SQLite backup tại `D:\AgentContentVietnamese\runs\trending_daily\backups\sources-v1-<id>.sqlite`,
+  kiểm integrity trước migration v1→v2 trong transaction. Backup lỗi thì không
+  migrate; migration lỗi thì rollback. Collector vẫn đọc/ghi được v2, không hạ
+  schema. Không chạy binary collector cũ chỉ hỗ trợ v1 trên DB v2.
+- V2 thêm `article_versions`, `article_paragraphs`, `article_extractions`. Mỗi
+  extraction record liên kết fetch gốc, lưu thời điểm xử lý/lỗi; không sửa lịch
+  sử retrieval. Cùng URL ID/raw SHA-256/content-type/extractor version dùng chung
+  article version; content-type là một phần identity vì có thể đổi charset.
+  Mọi fetch vẫn có link riêng. Nội dung mới hoặc extractor mới tạo version mới.
+- Article IDs hash identity trong DB hiện tại; paragraph IDs `<article-id>-P0001`
+  theo ordinal, có DOM path/kind và SHA-256 của **UTF-8 normalized text**. Ordinal
+  thay đổi giữa article versions không có nghĩa cùng paragraph. Application không
+  sửa version cũ; output khác cùng identity sẽ abort và yêu cầu version bump.
+- Parser stdlib bảo thủ chọn vùng `articleBody`, class/ID nội dung rõ hoặc
+  `<article>` không phải danh sách cards; không fallback toàn trang/JSON-LD body.
+  Bỏ navigation, script, hidden, related widgets, linked teasers và các khối ảnh
+  có marker. Bảng giữ từng hàng `cell | cell` (cần đọc header/đơn vị đi kèm).
+- Metadata chỉ là candidates: title được chọn có provenance, authors/language,
+  publication/update raw values + DOM/JSON-LD provenance, precision, timezone,
+  normalized UTC khi biết offset. Giữ conflicts, không đoán timezone hoặc thay
+  ngày đăng bằng RSS/retrieval date. Metadata thiếu vẫn là thiếu.
+- `article_candidate`: vùng body đủ dài/có paragraph/title, **chưa xác minh, chưa
+  duyệt**. `poor_extraction`: body không rõ/ngắn, encoding không chắc hoặc các
+  vùng body cạnh tranh. `blocked_content`: tín hiệu challenge/login/paywall hoặc
+  JSON-LD article `isAccessibleForFree=false`, không lấy body. `extraction_error`:
+  raw missing/corrupt/oversize/parser limit; `no_html`: chưa có successful fetch.
+- Mặc định không lặp extraction cũ hoặc lỗi; `--retry-errors` thử lại lỗi sau
+  khi khắc phục raw, giữ các attempts cũ. Đổi extractor version tự xử lý lại
+  successful fetches và giữ old versions. Không tự retry poor/blocked cùng version.
+- Shared OS output lock với collector. Storage errors abort; DB commit rồi report
+  fail thì chạy `status` để tái tạo. `status` đọc DB read-only, không migrate.
+  JSON/Markdown atomic **riêng từng file**, không phải atomic pair.
+
+Reports nội bộ, Git-ignored:
+`D:\AgentContentVietnamese\runs\trending_daily\article_reports\latest.json` và
+`D:\AgentContentVietnamese\runs\trending_daily\article_reports\latest.md`.
+JSON giữ mọi versions/fetch links, Markdown hiển thị version extractor hiện tại
+của latest successful fetch từng nguồn. Source current status vẫn hiển thị riêng:
+bài lịch sử không được giả là retrieval mới. Không commit/public toàn văn.
+
+### Giới hạn và kiểm tra thực tế
+
+Smoke offline 2026-10-07 (`article-3`): 18 HTML → **16 candidates, 2 poor_extraction**
+(eva.vn không có vùng đủ rõ sau filtering cards). 14 URL không có HTML vẫn giữ
+12 robots_unknown/2 access_denied; không bypass. Rerun 0 processing. SQLite
+integrity=ok, 77 fetch records và các bảng source cũ khớp backup.
+
+Đối chiếu nội dung/DOM trên hơn 10 bài, hơn 5 hostname; đã loại related widgets
+Vietnambiz/24h, ghép fragmented body Vietnam.vn và giữ quan hệ cells của bảng.
+Đây là kiểm tra mẫu, **không** benchmark accuracy tổng quát hoặc xác minh claims.
+
+Parser không render JS hay CSS ngoài; heuristics không phát hiện được mọi access
+wall hoặc lỗi HTML. Lead ngoài body có thể thiếu. Captions/bylines không có
+marker đôi khi còn là paragraph; embedded content không có marker có thể còn
+sót. Ví dụ Vietbao còn dòng tên tác giả/caption, Baothanhhoa còn caption và chữ ký;
+phải loại/đánh giá khi xây evidence, không coi mọi paragraph là factual claim.
+Table row không độc lập khỏi header. Date conflict/invalid JSON-LD vẫn báo rõ.
+Không tải video/ảnh, không suy thông tin từ nội dung không trích xuất được.
+
 ## Tiếp theo
 
-Checkpoint B: xác định main article text/title/authors/publication/update dates,
-phát hiện challenge/login/JS/poor extraction, chia đoạn có source-version IDs.
-Checkpoint C: đề xuất nhóm sự kiện + evidence packages, người dùng duyệt mọi
-hồ sơ với audit history; chỉ gói đã duyệt mới đi vào bước viết. Chưa triển khai
-hai checkpoint đó, chưa tự động approve, chưa train SFT hay publish.
+Checkpoint C chưa triển khai: nhóm sự kiện + evidence packages, người dùng duyệt
+mọi hồ sơ với audit history; chỉ gói đã duyệt mới đi vào bước viết. Extraction
+không tạo quyết định approve. Chưa gọi API, train SFT, lập lịch hoặc publish.
