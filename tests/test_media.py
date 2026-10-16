@@ -37,7 +37,7 @@ class CaptionTests(unittest.TestCase):
     def test_cache_corruption_is_not_silently_reused(self):
         import hashlib
         text = 'Xin chào'
-        key = hashlib.sha256(('vi-VN-HoaiMyNeural|v1|'+text).encode()).hexdigest()
+        key = hashlib.sha256((media.CACHE_VERSION+text).encode()).hexdigest()
         with tempfile.TemporaryDirectory() as folder:
             cache = Path(folder)
             (cache/(key+'.wav')).write_bytes(b'corrupt')
@@ -48,9 +48,27 @@ class CaptionTests(unittest.TestCase):
     def test_missing_service_and_fallback_produces_actionable_error(self):
         async def fail(*args):
             raise ConnectionError('offline')
-        with tempfile.TemporaryDirectory() as folder, patch.object(media.edge_tts.Communicate, 'save', fail), patch.object(media, '_local_executable', return_value=None):
+        with tempfile.TemporaryDirectory() as folder, patch.object(media.edge_tts.Communicate, 'save', fail), patch.object(media, '_google_speech', side_effect=ValueError('non-audio')), patch.object(media, '_local_executable', return_value=None):
             with self.assertRaisesRegex(RuntimeError, 'No silent fallback'):
                 media._speech('Xin chào', Path(folder))
+
+    def test_unicode_chunks_preserve_all_text_and_word_boundaries(self):
+        text = ('Tiếng Việt: hôm nay, khoa học tiến bộ.  \n' * 20).strip()
+        chunks = media.speech_chunks(text)
+        self.assertEqual(''.join(chunks), text)
+        self.assertTrue(all(0 < len(chunk) <= 180 for chunk in chunks))
+        self.assertTrue(all(chunk[-1].isspace() for chunk in chunks[:-1]))
+
+    def test_bad_google_response_rejected_before_audio_decode(self):
+        from unittest.mock import MagicMock
+        client = MagicMock()
+        response = client.__enter__.return_value.get.return_value
+        response.headers = {'content-type':'text/html'}
+        response.content = b'<html>error</html>'
+        with tempfile.TemporaryDirectory() as folder, patch.object(media.httpx, 'Client', return_value=client), patch.object(media, 'audio_duration') as decode:
+            with self.assertRaisesRegex(ValueError, 'non-audio'):
+                media._google_speech('Xin chào', Path(folder)/'speech.wav')
+            decode.assert_not_called()
 
     def test_empty_script_rejected(self):
         with tempfile.TemporaryDirectory() as folder:

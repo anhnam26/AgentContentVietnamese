@@ -10,14 +10,62 @@ import shutil
 import subprocess
 import uuid
 import wave
+import time
 
 import edge_tts
 import imageio_ffmpeg
+import httpx
 from PIL import Image, ImageDraw, ImageFont
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 ROOT = Path(__file__).resolve().parents[1]
 _edge_unavailable = False
+CACHE_VERSION = 'vi-free-edge-google-espeak|v2|'
+
+
+def speech_chunks(text, limit=180):
+    """Preserve every Unicode character, splitting at whitespace boundaries."""
+    chunks = []
+    while len(text) > limit:
+        boundary = max((i + 1 for i, char in enumerate(text[:limit]) if char.isspace()), default=0)
+        if not boundary:
+            raise ValueError('Speech contains a word longer than the service character limit.')
+        chunks.append(text[:boundary])
+        text = text[boundary:]
+    if text:
+        chunks.append(text)
+    return chunks
+
+
+def _google_speech(text, staging):
+    chunks = speech_chunks(text)
+    if len(chunks) > 40:
+        raise ValueError('Google speech segment exceeds bounded 40-chunk limit.')
+    deadline = time.monotonic() + 90
+    pcm_parts = []
+    with httpx.Client(trust_env=False, follow_redirects=False, timeout=15) as client:
+        for index, chunk in enumerate(chunks):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('Google free speech exceeded its 90-second segment budget.')
+            response = client.get('https://translate.google.com/translate_tts', params={'ie':'UTF-8', 'q':chunk, 'tl':'vi', 'client':'tw-ob'}, timeout=min(15, remaining))
+            response.raise_for_status()
+            if not response.headers.get('content-type', '').lower().startswith('audio/') or not response.content:
+                raise ValueError('Google speech returned a non-audio response.')
+            temporary = staging.with_name(staging.stem + f'.google-{index}.mp3')
+            try:
+                temporary.write_bytes(response.content)
+                audio_duration(temporary)
+                pcm_parts.append(_run([FFMPEG,'-v','error','-i',temporary,'-f','s16le','-ac','1','-ar','24000','-']).stdout)
+            finally:
+                temporary.unlink(missing_ok=True)
+    with wave.open(str(staging), 'wb') as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(24000)
+        for pcm in pcm_parts:
+            output.writeframes(pcm)
+    audio_duration(staging)
 
 
 def _run(args, **kwargs):
@@ -45,7 +93,7 @@ def _local_executable():
 
 def _speech(text, cache):
     global _edge_unavailable
-    key = hashlib.sha256(('vi-VN-HoaiMyNeural|v1|' + text).encode()).hexdigest()
+    key = hashlib.sha256((CACHE_VERSION + text).encode()).hexdigest()
     path, receipt = cache / (key + '.wav'), cache / (key + '.json')
     if path.exists() and receipt.exists():
         meta = json.loads(receipt.read_text('utf-8'))
@@ -66,13 +114,17 @@ def _speech(text, cache):
         provider, warning = 'edge_tts:vi-VN-HoaiMyNeural', None
     except Exception as exc:
         _edge_unavailable = True
-        executable = _local_executable()
-        if not executable:
-            raise RuntimeError('Free Edge TTS unavailable. Install portable espeak-ng with Vietnamese data under tools/ or set ESPEAK_NG_EXE. No silent fallback. Cause: ' + type(exc).__name__) from exc
-        environment = dict(os.environ)
-        environment['ESPEAK_DATA_PATH'] = str(Path(executable).parent)
-        _run([executable, '-v', 'vi', '-s', '155', '-w', staging, text], env=environment)
-        provider, warning = 'espeak-ng:vi', 'Local synthetic voice is robotic; human listening review required.'
+        try:
+            _google_speech(text, staging)
+            provider, warning = 'google_translate_tts:vi', 'Unofficial free speech endpoint; availability is not guaranteed. Human listening review required.'
+        except Exception as google_error:
+            executable = _local_executable()
+            if not executable:
+                raise RuntimeError('Free Edge and Google speech unavailable. Install portable espeak-ng with Vietnamese data under tools/ or set ESPEAK_NG_EXE. No silent fallback. Cause: ' + type(google_error).__name__) from google_error
+            environment = dict(os.environ)
+            environment['ESPEAK_DATA_PATH'] = str(Path(executable).parent)
+            _run([executable, '-v', 'vi', '-s', '155', '-w', staging, text], env=environment)
+            provider, warning = 'espeak-ng:vi', 'Local synthetic voice is robotic; human listening review required.'
     finally:
         temp.unlink(missing_ok=True)
     duration = audio_duration(staging)

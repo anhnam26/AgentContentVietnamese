@@ -7,7 +7,15 @@ asset manifest. The synchronous progress callback takes `(stage, fraction)`;
 call rendering in a worker thread from an async server.
 
 Edge TTS uses the free Vietnamese HoaiMy voice. If unavailable, the renderer
-looks for `ESPEAK_NG_EXE`, PATH `espeak-ng`, then `tools/**/espeak-ng.exe` and
+tries the Google Translate free Vietnamese speech endpoint at its fixed host,
+without environment proxies or redirects. Unicode text splits at whitespace
+into at most 180 characters per request and is preserved in full. Each returned
+audio chunk is decoded and checked before PCM concatenation. Requests have a
+15-second timeout and a 90-second segment budget, with at most 40 chunks. This
+unofficial endpoint has no availability guarantee; actual provider and warning
+are recorded. Cache version v2 prevents reuse of older robotic-voice defaults.
+If both remote services fail, the renderer looks for `ESPEAK_NG_EXE`, PATH
+`espeak-ng`, then `tools/**/espeak-ng.exe` and
 uses its Vietnamese voice. Without working speech it raises an actionable
 error; silence is never substituted. The local eSpeak voice is robotic and
 requires a listening review. The optional Windows helper
@@ -46,3 +54,9 @@ frame with Vietnamese captions were checked. Edge TTS returned HTTP 403 during
 this run; the manifest records the actual local provider and robotic-voice
 warning. This proves the technical media path, not human editorial approval or
 natural voice quality.
+
+The subsequent three-section Google fallback smoke is
+`runs/media_smoke/google_render/video.mp4`: 10.728 seconds of speech, all three
+segments recorded as `google_translate_tts:vi`. Full video/audio decode and
+manifest hashes pass. The earlier eSpeak smoke remains as evidence that the
+offline path also works.
