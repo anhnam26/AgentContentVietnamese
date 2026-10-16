@@ -73,7 +73,7 @@ def extract_sources(output, max_fetches=50, retry_errors=False):
             content_type = headers.get('content-type', 'text/html')
             try:
                 raw = read_raw(output, fetch['payload_sha256'])
-                result = extract_article(raw, content_type)
+                result = extract_article(raw, content_type, source_url=fetch['final_url'])
             except (OSError, ValueError, RecursionError) as exc:
                 save_extraction(db, fetch, content_type, error=f'{type(exc).__name__}: {exc}')
             else:

@@ -6,8 +6,9 @@ from html.parser import HTMLParser
 import json
 import re
 import unicodedata
+from urllib.parse import urlsplit
 
-EXTRACTOR_VERSION = 'article-3'
+EXTRACTOR_VERSION = 'article-4'
 MAX_BYTES = 5000000
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
         'param', 'source', 'track', 'wbr'}
@@ -190,7 +191,7 @@ def date_candidate(value, provenance):
     return item
 
 
-def extract_article(raw, content_type='text/html'):
+def extract_article(raw, content_type='text/html', source_url=None):
     if not isinstance(raw, bytes) or len(raw) > MAX_BYTES:
         raise ValueError('Expected HTML bytes at most 5 MB')
     decoded, encoding, warnings = decode_html(raw, content_type)
@@ -278,13 +279,22 @@ def extract_article(raw, content_type='text/html'):
         selected_title = next((i for i in titles if '@og:title' in i['provenance']), None)
     selected_title = selected_title or (titles[0] if titles else None)
     candidates = []
+    # Use the retrieval URL, never an HTML canonical link, to scope this DOM adapter.
+    # The adapter only chooses a body; it grants no fetching, rights or approval.
+    try:
+        source_host = urlsplit(source_url or '').hostname
+    except ValueError:
+        source_host = None
     article_nodes = [n for n in parser.nodes if n.tag == 'article' and visible(n)]
     for node in parser.nodes:
         if not visible(node):
             continue
         props = node.attrs.get('itemprop', '').lower().split()
         tokens = set(markers(node).split())
-        priority = (4 if 'post-detail-body' in tokens else 3 if 'articlebody' in props else 2 if tokens & BODY_MARKERS else
+        bongdaplus_body = (source_host in {'bongdaplus.vn', 'www.bongdaplus.vn'}
+                          and node.tag == 'div' and node.attrs.get('id') == 'postContent'
+                          and 'content' in node.attrs.get('class', '').split())
+        priority = (4 if bongdaplus_body or 'post-detail-body' in tokens else 3 if 'articlebody' in props else 2 if tokens & BODY_MARKERS else
                     1 if node.tag == 'article' else 0)
         if priority == 1 and len(article_nodes) > 1 and not any(
                 n.tag == 'h1' and visible(n) for n in descendants(node)):
@@ -295,6 +305,8 @@ def extract_article(raw, content_type='text/html'):
             candidates.append((priority, length, node, parts))
     candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
     chosen = candidates[0] if candidates else None
+    if chosen and source_host in {'bongdaplus.vn', 'www.bongdaplus.vn'} and chosen[2].attrs.get('id') == 'postContent':
+        warnings.append('bongdaplus_postcontent_v1')
     title_text = (selected_title or {}).get('value', '').lower()
     if re.search(r'just a moment|access denied|verify.*human|captcha|đăng nhập|sign in', title_text):
         blocked = True

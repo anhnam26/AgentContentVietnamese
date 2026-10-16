@@ -22,6 +22,24 @@ def html(body=None, head='', title='Tin thử nghiệm'):
 
 
 class ExtractTests(unittest.TestCase):
+    def test_bongdaplus_adapter_is_host_scoped_and_conservative(self):
+        body = '<div id="postContent" class="content">' + ''.join(
+            '<p>' + 'Original fixture article text for conservative extraction. ' * 5 + '</p>'
+            for _ in range(3)) + '<div class="related"><p>RELATED</p></div></div>'
+        raw = html(body)
+        self.assertEqual(extract_article(raw)['status'], 'poor_extraction')
+        for url in ('https://example.org/a', 'https://bongdaplus.vn.evil.test/a'):
+            self.assertEqual(extract_article(raw, source_url=url)['status'], 'poor_extraction')
+        result = extract_article(raw, source_url='https://bongdaplus.vn/a')
+        self.assertEqual(result['status'], 'article_candidate')
+        self.assertEqual(len(result['paragraphs']), 3)
+        self.assertNotIn('RELATED', result['text'])
+        self.assertIn('bongdaplus_postcontent_v1', result['warnings'])
+        self.assertEqual(extract_article(html('<div id="postContent" class="content"><p>short</p></div>'),
+                                        source_url='https://bongdaplus.vn/a')['status'], 'poor_extraction')
+        self.assertEqual(extract_article(html(body + '<div class="paywall">Restricted</div>'),
+                                        source_url='https://bongdaplus.vn/a')['status'], 'blocked_content')
+
     def test_explicit_article_and_stable_hashes(self):
         result = extract_article(html())
         self.assertEqual(result['status'], 'article_candidate')
