@@ -17,3 +17,4 @@ __pycache__/
 .cache/
 plan_action/
 /tools/espeak-ng/
+/tools/*.msi

@@ -42,6 +42,16 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(self.store.has_approval('b1', 'script'))
         self.assertEqual(self.store.briefing('b1')['status'], 'sources_changed')
 
+    def test_render_finalization_preserves_concurrent_source_invalidation(self):
+        self.store.save_briefing({'id': 'b1', 'script': {'title': 'original'},
+                                 'topic_revisions': {'one': digest(self.topic['evidence'])}})
+        script_hash = digest({'title': 'original'})
+        self.store.review('topic', 'one', 'rejected')
+        self.store.finalize_render('b1', script_hash, {'video': 'video.mp4', 'duration_seconds': 60})
+        self.assertEqual(self.store.briefing('b1')['status'], 'sources_changed')
+        with self.assertRaises(ValueError):
+            self.store.finalize_render('b1', 'different-script', {'video': 'video.mp4', 'duration_seconds': 60})
+
     def test_empty_topic_and_unrendered_video_cannot_be_approved(self):
         self.store.put_topic({'id': 'empty', 'query': 'rỗng', 'evidence': []})
         with self.assertRaises(ValueError):

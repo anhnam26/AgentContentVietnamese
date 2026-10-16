@@ -172,6 +172,29 @@ class Store:
                        'data=excluded.data,status=excluded.status,updated_at=excluded.updated_at',
                        (obj['id'], encoded(obj), status, obj.get('created_at', stamp), stamp))
 
+    def finalize_render(self, identifier, expected_script, assets):
+        """Attach immutable render results while atomically preserving source invalidation."""
+        with self.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT * FROM briefings WHERE id=?', (identifier,)).fetchone()
+            if not row:
+                raise KeyError('Không tìm thấy bản tin')
+            obj = json.loads(row['data'])
+            if digest(obj['script']) != expected_script:
+                raise ValueError('Kịch bản đã thay đổi trong lúc dựng; hãy dựng lại')
+            changed = row['status'] == 'sources_changed'
+            for topic_id, revision in obj['topic_revisions'].items():
+                topic = db.execute('SELECT revision FROM topics WHERE id=?', (topic_id,)).fetchone()
+                changed = changed or not topic or topic['revision'] != revision
+            obj['assets'] = assets
+            obj['duration_seconds'] = assets['duration_seconds']
+            obj['video_url'] = f'/api/assets/{identifier}/{assets["video"]}'
+            status = 'sources_changed' if changed else 'video_needs_review'
+            db.execute('UPDATE briefings SET data=?,status=?,updated_at=? WHERE id=?',
+                       (encoded(obj), status, now(), identifier))
+        return {'briefing_id': identifier, 'video_url': obj['video_url'],
+                'duration_seconds': assets['duration_seconds']}
+
     def briefing(self, identifier):
         rows = self.query('SELECT * FROM briefings WHERE id=?', (identifier,))
         if not rows:

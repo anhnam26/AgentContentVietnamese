@@ -32,9 +32,9 @@ def extractive_script(topics, title=None):
         evidence = topic['evidence']
         if not evidence:
             raise ValueError('Một chủ đề chưa có đoạn nguồn')
-        first = evidence[0]
+        first = min(evidence, key=lambda e: abs(len(e['text'].split()) - 70))
         items.append({'topic_id': topic['id'], 'headline': first['title'] or topic['query'],
-                      'narration': excerpt(first['text']), 'evidence_ids': [first['id']]})
+                      'narration': excerpt(first['text'], limit=75), 'evidence_ids': [first['id']]})
     return {'title': title or 'Bản tin tiếng Việt', 'intro': INTRO, 'items': items, 'outro': OUTRO}
 
 
@@ -155,13 +155,4 @@ def render_briefing(settings, store, identifier, progress=None):
     callback = (lambda stage, fraction: progress(stage, int(fraction * 100))) if progress else None
     assets = render_video(brief['script'], settings.output / 'assets' / identifier,
                           preview=True, progress=callback)
-    current = store.briefing(identifier)
-    changed = current['status'] == 'sources_changed' or current['topic_revisions'] != brief['topic_revisions']
-    for topic_id, revision in brief['topic_revisions'].items():
-        if digest(store.topic(topic_id)['evidence']) != revision:
-            changed = True
-    brief['assets'] = assets
-    brief['duration_seconds'] = assets['duration_seconds']
-    brief['video_url'] = f'/api/assets/{identifier}/{assets["video"]}'
-    store.save_briefing(brief, 'sources_changed' if changed else 'video_needs_review')
-    return {'briefing_id': identifier, 'video_url': brief['video_url'], 'duration_seconds': assets['duration_seconds']}
+    return store.finalize_render(identifier, digest(brief['script']), assets)
