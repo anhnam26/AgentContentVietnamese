@@ -27,6 +27,11 @@ class FeedbackTests(unittest.TestCase):
                 feedback_record(store, 'b1', None)
             with self.assertRaisesRegex(ValueError, 'Every source'):
                 feedback_record(store, 'b1', 'explicit_training_permission')
+            topic['evidence'][0].update(training_eligible=True, rights_evidence='project-owned fixture')
+            store.put_topic(topic)
+            store.review('topic', 't1', 'approved')
+            with self.assertRaises(ValueError):
+                feedback_record(store, 'b1', 'explicit_training_permission')
 
 
 if __name__ == '__main__':

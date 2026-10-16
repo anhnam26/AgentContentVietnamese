@@ -13,15 +13,27 @@ from newsroom.training import export_feedback
 
 
 def feedback_record(store, identifier, api_terms):
-    brief = store.briefing(identifier)
-    if not store.has_approval(identifier, 'script'):
+    with store.connection() as db:
+        db.execute('BEGIN')
+        return _feedback_record(db, identifier, api_terms)
+
+
+def _feedback_record(db, identifier, api_terms):
+    row = db.execute('SELECT data FROM briefings WHERE id=?', (identifier,)).fetchone()
+    if not row:
+        raise KeyError('Unknown briefing')
+    brief = json.loads(row['data'])
+    review = db.execute("SELECT * FROM reviews WHERE entity_type='briefing' AND entity_id=? AND stage='script' ORDER BY id DESC LIMIT 1", (identifier,)).fetchone()
+    if not review or review['decision'] != 'approved' or review['revision'] != digest(brief['script']):
         raise ValueError('Script needs current human approval before feedback export')
+    Store._require_sources(db, brief)
     teacher = brief.get('teacher_review', {})
     if teacher.get('status') != 'completed' or not teacher.get('request_id'):
         raise ValueError('No completed teacher response with a durable request receipt')
     if api_terms != 'explicit_training_permission':
         raise ValueError('Provider training terms have not been explicitly recorded')
-    evidence = [e for topic_id in brief['topic_revisions'] for e in store.topic(topic_id)['evidence']]
+    evidence = [e for topic_id in brief['topic_revisions']
+                for e in json.loads(db.execute('SELECT data FROM topics WHERE id=?', (topic_id,)).fetchone()['data'])['evidence']]
     if not evidence or any(e.get('training_eligible') is not True or not e.get('rights_evidence') for e in evidence):
         raise ValueError('Every source requires training eligibility and rights evidence')
     return {'id': identifier, 'group_id': 'event-' + '-'.join(sorted(brief['topic_revisions'])),
@@ -31,7 +43,8 @@ def feedback_record(store, identifier, api_terms):
             'training_eligible': True, 'api_terms': api_terms,
             'source_rights': 'explicit_training_permission',
             'provenance': {'briefing_id': identifier, 'teacher_request_id': teacher['request_id'],
-                           'model': teacher.get('model'), 'human_review': brief['review_history'],
+                           'model': teacher.get('model'), 'human_review': [dict(r) for r in db.execute(
+                               "SELECT * FROM reviews WHERE entity_type='briefing' AND entity_id=? ORDER BY id", (identifier,))],
                            'topic_ids': sorted(brief['topic_revisions'])}}
 
 
@@ -72,7 +85,9 @@ def main():
     if not destination.is_relative_to(permitted) or destination.exists():
         raise ValueError('Choose a new JSONL path inside runs/newsroom_training')
     store = Store(load_settings().database)
-    records = group_related([feedback_record(store, identifier, terms.get('api_terms')) for identifier in args.briefing])
+    with store.connection() as db:
+        db.execute('BEGIN')
+        records = group_related([_feedback_record(db, identifier, terms.get('api_terms')) for identifier in args.briefing])
     for record in records:
         record['provenance']['provider_permission_evidence'] = terms['permission_evidence']
     count = export_feedback(records, destination)
