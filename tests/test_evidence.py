@@ -1,0 +1,54 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from newsroom.evidence import date_warning, similarity
+from newsroom.store import Store, digest
+
+
+class EvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = Store(Path(self.tmp.name) / 'state.sqlite')
+        self.topic = {'id': 'one', 'query': 'thử nghiệm', 'evidence': [{'id': 'P1', 'text': 'Dữ kiện gốc.'}]}
+        self.store.put_topic(self.topic)
+
+    def test_source_revision_invalidates_approval_and_dependent_script(self):
+        self.store.review('topic', 'one', 'approved')
+        self.store.save_briefing({'id': 'b1', 'script': {}, 'quality': {'passed': True},
+                                 'topic_revisions': {'one': digest(self.topic['evidence'])}})
+        self.store.review('briefing', 'b1', 'approved', stage='script')
+        self.topic['evidence'][0]['text'] = 'Dữ kiện đã thay đổi.'
+        self.store.put_topic(self.topic)
+        self.assertEqual(self.store.topic('one')['status'], 'needs_review')
+        self.assertEqual(self.store.briefing('b1')['status'], 'sources_changed')
+        with self.assertRaises(ValueError):
+            self.store.review('briefing', 'b1', 'approved', stage='script')
+
+    def test_unchanged_import_preserves_review(self):
+        self.store.review('topic', 'one', 'approved')
+        self.store.put_topic(self.topic)
+        self.assertEqual(self.store.topic('one')['status'], 'approved')
+        self.assertEqual(len(self.store.topic('one')['review_history']), 1)
+
+    def test_empty_topic_and_unrendered_video_cannot_be_approved(self):
+        self.store.put_topic({'id': 'empty', 'query': 'rỗng', 'evidence': []})
+        with self.assertRaises(ValueError):
+            self.store.review('topic', 'empty', 'approved')
+        self.store.review('topic', 'one', 'approved')
+        self.store.save_briefing({'id': 'b1', 'script': {}, 'quality': {'passed': True},
+                                 'topic_revisions': {'one': digest(self.topic['evidence'])}})
+        with self.assertRaises(ValueError):
+            self.store.review('briefing', 'b1', 'approved', stage='video')
+
+    def test_dates_are_not_guessed_and_headlines_cluster_by_overlap(self):
+        self.assertIsNotNone(date_warning(None, 72))
+        self.assertIsNotNone(date_warning('2020-01-01T00:00:00+00:00', 72))
+        self.assertIsNotNone(date_warning('2099-01-01T00:00:00+00:00', 72))
+        self.assertGreater(similarity('Giá lúa gạo hôm nay tại miền Tây', 'Giá lúa gạo tại miền Tây tăng'), .23)
+        self.assertLess(similarity('Giá lúa gạo tại miền Tây', 'Công nghệ pin mới'), .23)
+
+
+if __name__ == '__main__':
+    unittest.main()
