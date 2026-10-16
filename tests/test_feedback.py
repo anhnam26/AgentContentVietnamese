@@ -32,6 +32,14 @@ class FeedbackTests(unittest.TestCase):
             store.review('topic', 't1', 'approved')
             with self.assertRaises(ValueError):
                 feedback_record(store, 'b1', 'explicit_training_permission')
+            brief = store.briefing('b1')
+            brief['topic_revisions'] = {'t1': digest(topic['evidence'])}
+            store.save_briefing(brief)
+            store.review('briefing', 'b1', 'approved', stage='script')
+            record = feedback_record(store, 'b1', 'explicit_training_permission')
+            self.assertTrue(record['training_eligible'])
+            self.assertEqual(record['evidence'], topic['evidence'])
+            self.assertEqual(record['provenance']['teacher_request_id'], 'test-request')
 
 
 if __name__ == '__main__':
