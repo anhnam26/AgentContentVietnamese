@@ -82,14 +82,17 @@ def create_app(settings=None):
     jobs = Jobs(store, settings.api_key)
 
     def daily(max_topics, progress, refresh=True):
-        result = collect_fresh(settings, store, 24, progress) if refresh else import_topics(settings, store)
+        result = (collect_fresh(settings, store, 24, lambda stage, percent: progress(stage, int(percent * .30)))
+                  if refresh else import_topics(settings, store))
         topics = [t for t in store.list_topics() if t['id'] in result.get('topic_ids', [])
                   and t.get('observed_in_latest_feed') and topic_is_fresh(t, settings.max_article_age_hours)]
         selected = sorted(topics, key=lambda t: -t['score'])[:max_topics]
         if len(selected) < 3:
             raise ValueError('Chưa đủ 3 chủ đề mới có nội dung nguồn; cần kiểm tra collector')
-        briefing = make_briefing(settings, store, provider, [t['id'] for t in selected], progress=progress)
-        return {'collection': result, **render_briefing(settings, store, briefing['briefing_id'], progress)}
+        briefing = make_briefing(settings, store, provider, [t['id'] for t in selected],
+                                progress=lambda stage, percent: progress(stage, 30 + int(percent * .35)))
+        return {'collection': result, **render_briefing(settings, store, briefing['briefing_id'],
+                lambda stage, percent: progress(stage, 65 + int(percent * .35)))}
 
     scheduler = Scheduler(store, jobs, daily)
 

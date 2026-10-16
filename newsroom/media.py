@@ -249,6 +249,8 @@ def render_video(script: dict, output_dir: Path, *, preview: bool = True, progre
     header = '[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,52,&H00FFFFFF,&H00FFFFFF,&H0020140A,&H8020140A,0,0,0,0,100,100,0,0,3,3,0,2,100,100,290,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
     ass.write_text(header + ''.join(f"Dialogue: 0,{_stamp(c['start'],True)},{_stamp(c['end'],True)},Default,,0,0,0,,{c['text'].replace('{','').replace('}','').replace(chr(92),'')}\n" for c in cues), 'utf-8')
     concat = output_dir / 'segments.txt'
+    if progress:
+        progress('encoding', .65)
     concat.write_text(''.join(f"file '{p.name}'\n" for p in segments), 'utf-8')
     joined = output_dir / 'joined.mp4'
     _run([FFMPEG, '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concat, '-c', 'copy', joined])
@@ -264,6 +266,8 @@ def render_video(script: dict, output_dir: Path, *, preview: bool = True, progre
     result = subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', str(joined), '-i', str(audio), '-map', '0:v:0', '-map', '1:a:0', '-t', str(elapsed), '-vf', 'ass=captions.ass', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-c:a', 'aac', '-movflags', '+faststart', str(video)], cwd=output_dir, capture_output=True, timeout=600)
     if result.returncode:
         raise RuntimeError(result.stderr.decode('utf-8','replace')[-3000:])
+    if progress:
+        progress('verify', .90)
     decoded_duration = audio_duration(audio)
     video_audio_duration = audio_duration(video)
     _run([FFMPEG, '-v', 'error', '-i', video, '-f', 'null', '-'])

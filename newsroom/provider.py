@@ -1,5 +1,6 @@
 """Zero-price OpenRouter requests with immutable intent and no ambiguous POST retry."""
 from decimal import Decimal, InvalidOperation
+from datetime import datetime, timedelta, timezone
 import json
 import re
 import threading
@@ -77,7 +78,10 @@ class FreeOpenRouter:
             if 'reasoning' not in supported and 'reasoning_effort' not in supported:
                 payload.pop('reasoning', None)
             # Cache identity deliberately includes the requested policy, not changing provider metadata.
-            budget = self.store.query('SELECT count(*) AS n FROM provider_requests WHERE substr(created_at,1,10)=?', (now()[:10],))[0]['n']
+            local_start = datetime.fromisoformat(now()).astimezone(timezone(timedelta(hours=7))).replace(hour=0, minute=0, second=0, microsecond=0)
+            start = local_start.astimezone(timezone.utc).isoformat(timespec='seconds')
+            end = (local_start + timedelta(days=1)).astimezone(timezone.utc).isoformat(timespec='seconds')
+            budget = self.store.query('SELECT count(*) AS n FROM provider_requests WHERE created_at>=? AND created_at<?', (start, end))[0]['n']
             if budget >= self.settings.max_daily_requests:
                 raise ProviderError('Đã đạt ngân sách số request miễn phí trong ngày')
             request_id = uuid.uuid4().hex

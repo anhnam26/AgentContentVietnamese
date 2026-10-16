@@ -4,6 +4,7 @@ Uses no mocked API responses and creates no approvals. Writes screenshots/report
 """
 import argparse
 import json
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -33,7 +34,11 @@ def main():
             page.get_by_role("heading", name="Từ nguồn tin đến bản tin.").wait_for()
             assert page.get_by_role("button", name="Tạo bản tin tự động", exact=True).is_visible()
             assert page.locator("html").get_attribute("lang") == "vi"
-            page.wait_for_function("!document.querySelector('#topics').textContent.includes('Đang tải')")
+            for _ in range(100):
+                if "Đang tải" not in page.locator("#topics").inner_text():
+                    break
+                page.wait_for_timeout(100)
+            assert "Đang tải" not in page.locator("#topics").inner_text()
             if topics and topics[0]["status"] == "needs_review":
                 assert "Cần duyệt nguồn" in page.locator("#topics").inner_text()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"Overflow at {width}"
@@ -55,6 +60,37 @@ def main():
                 assert "3 / 5" in page.locator("#selection").inner_text()
             page.screenshot(path=str(out / f"newsroom-{width}.png"), full_page=True)
             report["viewports"].append({"width": width, "height": height, "passed": True})
+        briefings = page.request.get(args.url + "/api/briefings").json()["briefings"]
+        video_briefing = next((b for b in briefings if b.get("video_url")), None)
+        if video_briefing:
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.locator("#briefings").select_option(video_briefing["id"])
+            video = page.locator("#output video")
+            video.wait_for()
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and video.evaluate("v => v.readyState") < 2:
+                page.wait_for_timeout(200)
+            assert video.evaluate("v => v.readyState") >= 2
+            video.evaluate("v => { v.muted = true; return v.play(); }")
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and video.evaluate("v => v.currentTime") <= 1:
+                page.wait_for_timeout(200)
+            metadata = video.evaluate("v => { v.pause(); return {width:v.videoWidth,height:v.videoHeight,duration:v.duration,currentTime:v.currentTime,error:v.error ? v.error.message : null}; }")
+            assert metadata["currentTime"] > 1, metadata
+            assert (metadata["width"], metadata["height"]) == (1080, 1920), metadata
+            assert metadata["error"] is None, metadata
+            video_url = video.evaluate("v => v.currentSrc")
+            ranged = page.request.get(video_url, headers={"Range": "bytes=0-1023"})
+            assert ranged.status == 206, ranged.status
+            assert len(ranged.body()) == 1024
+            subtitles = page.locator('#output a[href$=".srt"]')
+            assert subtitles.count() >= 1
+            assert page.request.get(subtitles.first.get_attribute("href")).ok
+            video.scroll_into_view_if_needed()
+            page.screenshot(path=str(out / "video-playback.png"), full_page=True)
+            report["video"] = {"briefing_id": video_briefing["id"], "range_status": ranged.status, "range_bytes": 1024, **metadata}
+        else:
+            report["video"] = {"tested": False, "reason": "No saved video available"}
         assert not report["console_errors"], report["console_errors"]
         browser.close()
     report["passed"] = True

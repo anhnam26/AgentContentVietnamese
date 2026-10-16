@@ -8,6 +8,7 @@ async function action(button, fn) { if (button.disabled) return; button.disabled
 function safeURL(value) { try { const u = new URL(value, location.origin); return ["http:", "https:"].includes(u.protocol) ? u.href : null; } catch { return null; } }
 function link(text, url) { const href = safeURL(url); if (!href) return el("span", `${text} (đường dẫn không hợp lệ)`); const a = el("a", text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
 const labels = {
+  daily_draft: "Bản tin tự động", student: "Mô hình học sinh", speech: "Tạo giọng đọc", encoding: "Ghép hình và phụ đề", verify: "Kiểm tra video", extractive_fallback: "Bản trích nguồn dự phòng", sources_changed: "Nguồn đã thay đổi, cần duyệt lại", bongdaplus_postcontent_v1: "Đã dùng bộ trích xuất của nguồn",
   invalid_jsonld: "Dữ liệu cấu trúc nguồn không hợp lệ", lead_outside_body_not_included: "Đã loại lời dẫn ngoài nội dung chính", metadata_candidates_not_verified: "Thông tin mô tả nguồn chưa xác minh", modified_conflicting_candidates: "Các ngày cập nhật mâu thuẫn", modified_timezone_or_format_unknown: "Chưa rõ múi giờ hoặc định dạng ngày cập nhật", published_conflicting_candidates: "Các ngày công bố mâu thuẫn", published_timezone_or_format_unknown: "Chưa rõ múi giờ hoặc định dạng ngày công bố", requires_human_review: "Cần người biên tập kiểm chứng", table_rows_preserved_requires_header_context: "Dữ liệu bảng cần đối chiếu tiêu đề cột",
   queued: "Đang chờ", running: "Đang xử lý", completed: "Hoàn tất", failed: "Thất bại", interrupted: "Bị gián đoạn", needs_review: "Cần duyệt nguồn", approved: "Đã duyệt", rejected: "Đã từ chối", changes_requested: "Cần chỉnh sửa", draft: "Bản nháp", preview: "Bản xem trước", unapproved: "Chưa duyệt", script_approved: "Đã duyệt kịch bản", video_approved: "Đã duyệt video", rendered: "Đã tạo video", student_teacher: "Học sinh + giáo viên", extractive: "Trích xuất từ nguồn", collect: "Thu thập nguồn", render: "Tạo video", briefing: "Tạo bản tin", import: "Nhập dữ liệu", backup: "Sao lưu"
 };
@@ -23,7 +24,7 @@ function scriptEditor(box, briefing) {
   const disclosure = el("details");
   disclosure.append(el("summary", "Chỉnh sửa kịch bản"));
   const form = el("form");
-  form.append(el("p", "Chỉ dùng đoạn trích nguyên văn liên tục từ nguồn đã chọn. Giữ nguyên tiêu đề nguồn, mã chủ đề, mã bằng chứng và lời mở/kết trung lập. Lưu thay đổi sẽ hủy duyệt và video cũ; bạn cần duyệt lại và tạo video mới.", "muted"));
+  form.append(el("p", "Chỉ dùng đoạn trích nguyên văn liên tục từ nguồn đã chọn. Tiêu đề mục phải là một đoạn trích nguyên văn từ tiêu đề nguồn. Mã chủ đề, mã bằng chứng và lời mở/kết trung lập được giữ nguyên. Lưu thay đổi sẽ hủy duyệt và video cũ; bạn cần duyệt lại và tạo video mới.", "muted"));
   const script = briefing.script;
   const titleLabel = el("label", "Tên kịch bản");
   const title = el("input");
@@ -32,8 +33,17 @@ function scriptEditor(box, briefing) {
   title.maxLength = 240;
   titleLabel.append(title);
   form.append(titleLabel);
+  const headlines = [];
   const narrations = (script.items || []).map(item => {
-    const label = el("label", item.headline);
+    const headlineLabel = el("label", "Tiêu đề mục (đoạn trích nguyên văn từ tiêu đề nguồn)");
+    const headline = el("input");
+    headline.value = item.headline || "";
+    headline.required = true;
+    headline.maxLength = 300;
+    headlineLabel.append(headline);
+    headlines.push(headline);
+    form.append(headlineLabel);
+    const label = el("label", "Lời dẫn mục");
     const textarea = el("textarea");
     textarea.value = item.narration || "";
     textarea.required = true;
@@ -57,7 +67,7 @@ function scriptEditor(box, briefing) {
             intro: script.intro,
             items: script.items.map((item, index) => ({
               topic_id: item.topic_id,
-              headline: item.headline,
+              headline: headlines[index].value,
               narration: narrations[index].value,
               evidence_ids: [...item.evidence_ids]
             })),
@@ -130,7 +140,7 @@ async function openBriefing(id) { const b = await api(`/briefings/${encodeURICom
   }, ["script", "video"]);
   details(box, "Lịch sử duyệt bản tin", b.review_history);
   }
-function drawJobs() { const box = $("jobs"); box.replaceChildren(); if (!state.jobs.size) box.append(el("p", "Chưa có tác vụ.", "muted")); [...state.jobs.values()].reverse().slice(0, 12).forEach(j => { const row = el("div", null, "job"); row.append(el("strong", `${j.kind || "Tác vụ"} · ${label(j.status)}`), el("small", ` ${j.stage || ""} · ${j.id}`)); const p = el("progress"); p.max = 100; p.value = Math.max(0, Math.min(100, Number(j.progress) || 0)); p.setAttribute("aria-label", "Tiến độ tác vụ"); row.append(p); if (j.error) row.append(el("p", printable(j.error), "risks")); if (j.status === "completed") details(row, "Kết quả tác vụ", j.result); box.append(row); }); }
+function drawJobs() { const box = $("jobs"); box.replaceChildren(); if (!state.jobs.size) box.append(el("p", "Chưa có tác vụ.", "muted")); [...state.jobs.values()].reverse().slice(0, 12).forEach(j => { const row = el("div", null, "job"); row.append(el("strong", `${label(j.kind)} · ${label(j.status)}`), el("small", ` ${label(j.stage)} · ${j.id}`)); const p = el("progress"); p.max = 100; p.value = Math.max(0, Math.min(100, Number(j.progress) || 0)); p.setAttribute("aria-label", "Tiến độ tác vụ"); row.append(p); if (j.error) row.append(el("p", printable(j.error), "risks")); if (j.status === "completed") details(row, "Kết quả tác vụ", j.result); box.append(row); }); }
 async function track(job) { if (!job.job_id) { show("Thao tác đã hoàn tất."); return; } state.jobs.set(job.job_id, { id: job.job_id, status: job.status || "queued", kind: "Tác vụ" }); drawJobs(); show("Đã tiếp nhận tác vụ. Theo dõi tiến trình bên dưới."); }
 async function poll() { for (const [id, job] of state.jobs) { if (!["queued", "running"].includes(job.status)) continue; try { const updated = await api(`/jobs/${encodeURIComponent(id)}`); state.jobs.set(id, updated); if (updated.status === "completed") { await topics(); await briefingList(); const briefingId = updated.result?.briefing_id; if (briefingId) { await briefingList(briefingId); await openBriefing(briefingId); } else if (updated.kind === "render" && state.briefing) await openBriefing(state.briefing); } if (["failed", "interrupted"].includes(updated.status)) show(`Tác vụ ${id}: ${printable(updated.error || updated.status)}`, true); } catch (e) { show(`Không cập nhật được tác vụ: ${e.message}`, true); } } drawJobs(); }
 $("refresh").onclick = e => action(e.currentTarget, topics);

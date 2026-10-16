@@ -73,6 +73,14 @@ class ProviderTests(unittest.TestCase):
                 client.complete([{'role': 'user', 'content': 'gateway-test'}])
         self.assertEqual(self.posts, 1)
 
+    def test_request_budget_stops_additional_calls(self):
+        self.settings.max_daily_requests = 1
+        client = self.client()
+        client.complete([{'role': 'user', 'content': 'first'}])
+        with self.assertRaisesRegex(ProviderError, 'ngân sách'):
+            client.complete([{'role': 'user', 'content': 'second'}])
+        self.assertEqual(self.posts, 1)
+
 
 if __name__ == '__main__':
     unittest.main()
