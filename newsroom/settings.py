@@ -23,7 +23,7 @@ def read_env(path):
 class Settings:
     root: Path = ROOT
     output: Path | None = None
-    selected_model: str = 'google/gemma-4-31b-it:free'
+    selected_model: str = 'nvidia/nemotron-3.5-lightning:free'
     api_key: str = field(default='', repr=False)
     max_daily_requests: int = 30
     max_article_age_hours: int = 72

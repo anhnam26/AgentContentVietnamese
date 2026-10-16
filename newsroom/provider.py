@@ -105,7 +105,8 @@ class FreeOpenRouter:
                 text = raw['choices'][0]['message']['content']
                 result = {'id': raw.get('id'), 'model': model, 'actual_model': actual,
                           'usage': raw.get('usage', {}), 'text': text, 'cached': False,
-                          'request_id': request_id, 'price_verified_zero': True}
+                          'request_id': request_id, 'price_verified_zero': True,
+                          'catalog_check': {'id': model, 'pricing': catalog[model]['pricing'], 'checked_at': stamp}}
                 self._finish(request_id, 'completed', result)
                 return result
             except (KeyError, IndexError, TypeError, ValueError, InvalidOperation) as exc:

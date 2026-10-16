@@ -5,6 +5,7 @@ import unicodedata
 import uuid
 
 from .provider import ProviderError, parse_json
+from .evidence import vietnamese_text
 from .store import digest, now
 
 INTRO = 'Sau đây là những nội dung được tổng hợp từ các nguồn tham khảo.'
@@ -87,6 +88,8 @@ def make_briefing(settings, store, provider, topic_ids, mode='student_teacher', 
     if mode not in ('student_teacher', 'extractive'):
         raise ValueError('Chế độ kịch bản không hợp lệ')
     topics = [store.topic(identifier) for identifier in topic_ids]
+    if any(not vietnamese_text(e['text']) for t in topics for e in t['evidence']):
+        raise ValueError('Có nguồn chưa phải tiếng Việt; cần bản dịch đã được duyệt trước khi tạo lời đọc')
     progress('Chuẩn bị các đoạn nguồn', 10)
     script = extractive_script(topics, title)
     student = None
@@ -152,6 +155,8 @@ def render_briefing(settings, store, identifier, progress=None):
     brief = store.briefing(identifier)
     if not brief['quality'].get('passed'):
         raise ValueError('Kịch bản chưa vượt kiểm tra nguồn')
+    if any(not vietnamese_text(i['narration']) for i in brief['script']['items']):
+        raise ValueError('Lời đọc chưa phải tiếng Việt; cần dịch và duyệt lại trước khi dựng')
     callback = (lambda stage, fraction: progress(stage, int(fraction * 100))) if progress else None
     assets = render_video(brief['script'], settings.output / 'assets' / identifier,
                           preview=True, progress=callback)

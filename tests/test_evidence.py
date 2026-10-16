@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from newsroom.evidence import date_warning, similarity
+from newsroom.evidence import date_warning, similarity, vietnamese_text
 from newsroom.store import Store, digest
 
 
@@ -68,6 +68,8 @@ class EvidenceTests(unittest.TestCase):
         self.assertIsNotNone(date_warning('2099-01-01T00:00:00+00:00', 72))
         self.assertGreater(similarity('Giá lúa gạo hôm nay tại miền Tây', 'Giá lúa gạo tại miền Tây tăng'), .23)
         self.assertLess(similarity('Giá lúa gạo tại miền Tây', 'Công nghệ pin mới'), .23)
+        self.assertTrue(vietnamese_text('Thư viện đã tổ chức hoạt động đọc sách cho những người đăng ký trong tuần này.'))
+        self.assertFalse(vietnamese_text('The library opened a reading event for local participants this week.'))
 
 
 if __name__ == '__main__':

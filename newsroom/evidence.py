@@ -19,6 +19,14 @@ def similarity(left, right):
     return len(a & b) / max(1, len(a | b))
 
 
+def vietnamese_text(text):
+    """Conservative language gate for original narration; foreign text needs reviewed translation."""
+    tokens = words(text)
+    common = {'của', 'và', 'là', 'những', 'được', 'cho', 'trong', 'không', 'với', 'đã', 'này', 'một',
+              'tại', 'đến', 'các', 'người', 'vào', 'sẽ', 'từ', 'về', 'có', 'lại', 'năm', 'đang'}
+    return len(tokens & common) >= 2 and bool(re.search('[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]', text.lower()))
+
+
 def date_warning(value, maximum_hours, *, current=None):
     if not value:
         return 'Không xác định được ngày đăng có múi giờ'
@@ -142,7 +150,8 @@ def import_topics(settings, store):
 def topic_is_fresh(topic, maximum_hours):
     return bool(topic['evidence']) and all(
         date_warning(e.get('published_at'), maximum_hours) is None
-        and date_warning(e.get('fetched_at'), maximum_hours) is None for e in topic['evidence'])
+        and date_warning(e.get('fetched_at'), maximum_hours) is None
+        and vietnamese_text(e['text']) for e in topic['evidence'])
 
 
 def collect_fresh(settings, store, max_urls=12, progress=None):
