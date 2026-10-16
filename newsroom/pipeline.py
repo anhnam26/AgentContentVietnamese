@@ -73,7 +73,7 @@ def check_script(script, topics):
         # This checks literal support only. It does not establish that the publisher is correct.
         if not any(normalize(narration) in normalize(evidence[i]['text']) for i in ids):
             errors.append('Lời đọc chứa nội dung không phải trích đoạn liên tục từ nguồn được dẫn')
-        if not isinstance(headline, str) or not any(normalize(headline) in normalize(e['title']) for e in evidence.values()):
+        if not isinstance(headline, str) or not 1 <= len(headline) <= 400 or not any(normalize(headline) in normalize(e['title']) for e in evidence.values()):
             errors.append('Tiêu đề không khớp tiêu đề bài nguồn')
     return {'passed': not errors, 'errors': errors, 'check': 'literal_excerpt_and_source_ids_v1',
             'facts_verified': False, 'human_review_required': True,
@@ -155,8 +155,13 @@ def render_briefing(settings, store, identifier, progress=None):
     callback = (lambda stage, fraction: progress(stage, int(fraction * 100))) if progress else None
     assets = render_video(brief['script'], settings.output / 'assets' / identifier,
                           preview=True, progress=callback)
+    current = store.briefing(identifier)
+    changed = current['status'] == 'sources_changed' or current['topic_revisions'] != brief['topic_revisions']
+    for topic_id, revision in brief['topic_revisions'].items():
+        if digest(store.topic(topic_id)['evidence']) != revision:
+            changed = True
     brief['assets'] = assets
     brief['duration_seconds'] = assets['duration_seconds']
     brief['video_url'] = f'/api/assets/{identifier}/{assets["video"]}'
-    store.save_briefing(brief, 'video_needs_review')
+    store.save_briefing(brief, 'sources_changed' if changed else 'video_needs_review')
     return {'briefing_id': identifier, 'video_url': brief['video_url'], 'duration_seconds': assets['duration_seconds']}

@@ -110,6 +110,7 @@ def import_topics(settings, store):
                                       'status': source['source_status'], 'training_eligible': evidence[0]['training_eligible'],
                                       'license': evidence[0]['license']})
     imported = 0
+    imported_ids = []
     for query, buckets in groups.items():
         for bucket in buckets:
             # Identical paragraphs across republishers do not become independent evidence.
@@ -134,7 +135,14 @@ def import_topics(settings, store):
                              'grouping_method': 'headline_token_overlap_v1',
                              'independence_verified': False, 'imported_at': now()})
             imported += 1
-    return {'imported': imported, 'article_status_counts': articles['status_counts']}
+            imported_ids.append(identifier)
+    return {'imported': imported, 'topic_ids': imported_ids, 'article_status_counts': articles['status_counts']}
+
+
+def topic_is_fresh(topic, maximum_hours):
+    return bool(topic['evidence']) and all(
+        date_warning(e.get('published_at'), maximum_hours) is None
+        and date_warning(e.get('fetched_at'), maximum_hours) is None for e in topic['evidence'])
 
 
 def collect_fresh(settings, store, max_urls=12, progress=None):

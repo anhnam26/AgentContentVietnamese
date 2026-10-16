@@ -29,6 +29,8 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(payload['provider']['max_price'], {'prompt': 0, 'completion': 0})
             if behavior == 'timeout':
                 raise httpx.ReadTimeout('synthetic timeout')
+            if behavior == 'server_error':
+                return httpx.Response(502, json={'error': 'ambiguous gateway'})
             return httpx.Response(200, json={'id': 'fake-id', 'model': payload['model'],
                 'usage': {'cost': 0}, 'choices': [{'message': {'content': '{"ok":true}'}}]})
         return FreeOpenRouter(self.settings, self.store,
@@ -63,6 +65,13 @@ class ProviderTests(unittest.TestCase):
         result = self.store.backup()
         self.assertTrue(Path(result['file']).is_file())
         self.assertEqual(len(result['sha256']), 64)
+
+    def test_gateway_error_is_not_resent(self):
+        client = self.client('server_error')
+        for _ in range(2):
+            with self.assertRaises(ProviderError):
+                client.complete([{'role': 'user', 'content': 'gateway-test'}])
+        self.assertEqual(self.posts, 1)
 
 
 if __name__ == '__main__':

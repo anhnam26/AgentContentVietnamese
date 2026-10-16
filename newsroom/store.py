@@ -108,41 +108,60 @@ class Store:
             raise ValueError('Quyết định duyệt không hợp lệ')
         if len(notes) > 4000:
             raise ValueError('Ghi chú quá dài')
-        if kind == 'topic':
-            obj = self.topic(identifier)
-            if decision == 'approved' and not obj['evidence']:
-                raise ValueError('Chủ đề chưa có đoạn nguồn để duyệt')
-            revision = digest(obj['evidence'])
-            table = 'topics'
-            state = decision
-        else:
-            obj = self.briefing(identifier)
-            if stage not in ('script', 'video'):
-                raise ValueError('Giai đoạn duyệt không hợp lệ')
-            if decision == 'approved':
-                self.require_current_sources(obj)
-                if not obj.get('quality', {}).get('passed'):
-                    raise ValueError('Kịch bản chưa vượt kiểm tra nguồn')
-                if stage == 'video' and (not obj.get('assets') or not self.has_approval(identifier, 'script')):
-                    raise ValueError('Cần duyệt kịch bản và dựng video trước')
-            revision = digest(obj.get('assets') if stage == 'video' else obj.get('script'))
-            table = 'briefings'
-            state = f'{stage}_{decision}'
         with self.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            table = 'topics' if kind == 'topic' else 'briefings'
+            row = db.execute(f'SELECT * FROM {table} WHERE id=?', (identifier,)).fetchone()
+            if not row:
+                raise KeyError('Không tìm thấy nội dung cần duyệt')
+            obj = json.loads(row['data'])
+            if kind == 'topic':
+                if decision == 'approved' and not obj['evidence']:
+                    raise ValueError('Chủ đề chưa có đoạn nguồn để duyệt')
+                stage, revision, state = 'evidence', row['revision'], decision
+                if decision != 'approved':
+                    for brief_row in db.execute('SELECT id,data FROM briefings').fetchall():
+                        if identifier in json.loads(brief_row['data']).get('topic_revisions', {}):
+                            db.execute('UPDATE briefings SET status=?,updated_at=? WHERE id=?',
+                                       ('sources_changed', now(), brief_row['id']))
+            else:
+                if stage not in ('script', 'video'):
+                    raise ValueError('Giai đoạn duyệt không hợp lệ')
+                if decision == 'approved':
+                    self._require_sources(db, obj)
+                    if not obj.get('quality', {}).get('passed'):
+                        raise ValueError('Kịch bản chưa vượt kiểm tra nguồn')
+                    if stage == 'video':
+                        previous = db.execute("SELECT * FROM reviews WHERE entity_type='briefing' AND entity_id=? AND stage='script' ORDER BY id DESC LIMIT 1", (identifier,)).fetchone()
+                        if not obj.get('assets') or not previous or previous['decision'] != 'approved' or previous['revision'] != digest(obj.get('script')):
+                            raise ValueError('Cần duyệt kịch bản và dựng video trước')
+                revision = digest(obj.get('assets') if stage == 'video' else obj.get('script'))
+                state = f'{stage}_{decision}'
             db.execute('INSERT INTO reviews(entity_type,entity_id,stage,decision,notes,revision,created_at) '
                        'VALUES(?,?,?,?,?,?,?)', (kind, identifier, stage, decision, notes, revision, now()))
             db.execute(f'UPDATE {table} SET status=?,updated_at=? WHERE id=?', (state, now(), identifier))
         return {'id': identifier, 'status': state}
 
     def require_current_sources(self, brief):
+        with self.connection() as db:
+            self._require_sources(db, brief)
+
+    @staticmethod
+    def _require_sources(db, brief):
+        if not brief.get('topic_revisions'):
+            raise ValueError('Bản tin chưa liên kết hồ sơ nguồn')
         for identifier, revision in brief.get('topic_revisions', {}).items():
-            topic = self.topic(identifier)
-            if topic['status'] != 'approved' or digest(topic['evidence']) != revision:
+            topic = db.execute('SELECT status,revision FROM topics WHERE id=?', (identifier,)).fetchone()
+            if not topic or topic['status'] != 'approved' or topic['revision'] != revision:
                 raise ValueError('Nguồn chưa được duyệt hoặc đã thay đổi; hãy kiểm tra lại')
 
     def has_approval(self, identifier, stage):
         rows = [r for r in self.reviews('briefing', identifier) if r['stage'] == stage]
         obj = self.briefing(identifier)
+        try:
+            self.require_current_sources(obj)
+        except ValueError:
+            return False
         revision = digest(obj.get('assets') if stage == 'video' else obj.get('script'))
         return bool(rows and rows[-1]['decision'] == 'approved' and rows[-1]['revision'] == revision)
 

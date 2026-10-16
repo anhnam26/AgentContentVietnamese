@@ -32,6 +32,16 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(self.store.topic('one')['status'], 'approved')
         self.assertEqual(len(self.store.topic('one')['review_history']), 1)
 
+    def test_withdrawn_source_review_invalidates_script_approval(self):
+        self.store.review('topic', 'one', 'approved')
+        self.store.save_briefing({'id': 'b1', 'script': {}, 'quality': {'passed': True},
+                                 'topic_revisions': {'one': digest(self.topic['evidence'])}})
+        self.store.review('briefing', 'b1', 'approved', stage='script')
+        self.assertTrue(self.store.has_approval('b1', 'script'))
+        self.store.review('topic', 'one', 'rejected')
+        self.assertFalse(self.store.has_approval('b1', 'script'))
+        self.assertEqual(self.store.briefing('b1')['status'], 'sources_changed')
+
     def test_empty_topic_and_unrendered_video_cannot_be_approved(self):
         self.store.put_topic({'id': 'empty', 'query': 'rỗng', 'evidence': []})
         with self.assertRaises(ValueError):

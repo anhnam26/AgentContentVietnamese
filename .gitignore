@@ -16,3 +16,4 @@ __pycache__/
 *.py[cod]
 .cache/
 plan_action/
+/tools/espeak-ng/

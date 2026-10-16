@@ -92,7 +92,8 @@ class FreeOpenRouter:
                 raise ProviderError('Kết nối API gián đoạn; request có thể đã được nhận. Không tự gửi lại.') from exc
             if response.status_code != 200:
                 # Do not copy provider error bodies: they can echo user input or credentials.
-                self._finish(request_id, 'failed', error=f'HTTP {response.status_code}')
+                status = 'failed' if response.status_code in (400, 401, 402, 403, 404, 409, 422, 429) else 'ambiguous'
+                self._finish(request_id, status, error=f'HTTP {response.status_code}')
                 raise ProviderError(f'OpenRouter HTTP {response.status_code}; không chuyển sang model trả phí')
             try:
                 raw = response.json()
