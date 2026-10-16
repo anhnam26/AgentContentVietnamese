@@ -57,6 +57,11 @@ class EditBody(StrictBody):
     script: ScriptBody
 
 
+class StudentBody(StrictBody):
+    topic_ids: list[str] = Field(min_length=1, max_length=5)
+    max_new_tokens: int = Field(default=64, ge=1, le=128)
+
+
 class ReviewBody(StrictBody):
     decision: Literal['approved', 'rejected', 'changes_requested']
     notes: str = Field(default='', max_length=4000)
@@ -188,6 +193,15 @@ def create_app(settings=None):
         return jobs.submit('briefing', body.model_dump(), lambda p: make_briefing(
             settings, store, provider, body.topic_ids, body.mode, body.title, p))
 
+    @app.post('/api/student/generate', status_code=202)
+    def generate_student(body: StudentBody):
+        evidence = [e for t in body.topic_ids for e in store.topic(t)['evidence']]
+        def generate(progress):
+            from .student import student_draft
+            progress('Mô hình 110M sinh bản nháp chưa duyệt', 20)
+            return student_draft(evidence, body.max_new_tokens)
+        return jobs.submit('student', body.model_dump(), generate)
+
     @app.get('/api/briefings')
     def briefings():
         return {'briefings': store.briefings()}
@@ -214,7 +228,7 @@ def create_app(settings=None):
             raise ValueError('; '.join(quality['errors']))
         if any(not vietnamese_text(i['narration']) for i in script['items']):
             raise ValueError('Lời đọc phải là đoạn tiếng Việt được dẫn nguồn')
-        return store.revise_script(identifier, script, {t['id']: digest(t['evidence']) for t in topics})
+        return store.revise_script(identifier, script, {t['id']: digest(t['evidence']) for t in topics}, quality)
 
     @app.post('/api/briefings/{identifier}/render', status_code=202)
     def render(identifier: str):

@@ -1,4 +1,5 @@
 from datetime import datetime
+import hashlib
 from pathlib import Path
 import tempfile
 import threading
@@ -64,6 +65,21 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.put('/api/scheduler', json={'enabled': True, 'hour': 25}).status_code, 422)
         self.assertEqual(self.client.get('/api/scheduler').json()['enabled'], False)
         self.assertEqual(self.client.post('/api/prepare', json={'max_topics': 2}).status_code, 422)
+
+    def test_asset_generation_and_checksum_are_enforced(self):
+        bid, generation = 'asset-test', 'a' * 32
+        folder = self.settings.output / 'assets' / bid / generation
+        folder.mkdir(parents=True)
+        payload = b'original audio bytes'
+        path = folder / 'audio.wav'
+        path.write_bytes(payload)
+        self.app.state.store.save_briefing({'id': bid, 'assets': {'generation': generation,
+            'assets': [{'filename': 'audio.wav', 'bytes': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}]}})
+        url = f'/api/assets/{bid}/{generation}--audio.wav'
+        self.assertEqual(self.client.get(url).content, payload)
+        self.assertEqual(self.client.get(f'/api/assets/{bid}/audio.wav').status_code, 404)
+        path.write_bytes(b'changed')
+        self.assertEqual(self.client.get(url).status_code, 409)
 
 
 class JobTests(unittest.TestCase):

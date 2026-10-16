@@ -199,7 +199,7 @@ class Store:
         return {'briefing_id': identifier, 'video_url': obj['video_url'],
                 'duration_seconds': assets['duration_seconds']}
 
-    def revise_script(self, identifier, script, expected_revisions):
+    def revise_script(self, identifier, script, expected_revisions, quality):
         with self.connection() as db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT * FROM briefings WHERE id=?', (identifier,)).fetchone()
@@ -212,6 +212,7 @@ class Store:
                     raise ValueError('Nguồn thay đổi trong lúc sửa; hãy mở lại bản tin')
             obj['script'] = script
             obj['title'] = script['title']
+            obj['quality'] = quality
             obj['assets'] = {}
             obj.pop('video_url', None)
             obj.pop('duration_seconds', None)

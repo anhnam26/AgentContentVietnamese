@@ -72,7 +72,9 @@ def article_evidence(source, version, policy, age_hours):
                          'url': source['url'], 'title': title, 'host': source['host'],
                          'published_at': published, 'fetched_at': source.get('latest_successful_fetched_at'),
                          'payload_sha256': version['payload_sha256'], 'text_sha256': paragraph['text_sha256'],
-                         'training_eligible': policy.get('training_eligible') is True,
+                         'training_eligible': (policy.get('training_eligible') is True
+                                               and bool(policy.get('rights_evidence'))
+                                               and policy.get('license', 'unverified') not in ('unverified', '', None)),
                          'license': policy.get('license', 'unverified'),
                          'rights_evidence': policy.get('rights_evidence', '')})
         if len(evidence) >= 3:

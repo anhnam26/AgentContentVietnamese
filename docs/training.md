@@ -1,12 +1,27 @@
 # Local student and supervised tuning
 
 `newsroom.student.student_draft(evidence, max_new_tokens=120)` reads the existing
-110M safetensors export on CPU, verifies pinned model/tokenizer/config checksums
+110M safetensors export on CUDA when available (CPU fallback), verifies pinned model/tokenizer/config checksums
 and the reviewed local model source, and returns `text`, `model_id`,
 `model_sha256`, `status=unreviewed_draft`. It does not execute downloaded Python,
 download weights, grant source approval or assert factual verification. The base
 model is a small pretrained continuation model; expect weak instruction following.
 The existing export is never modified. Evidence is untrusted input, not proof.
+
+Approved feedback can be exported with `scripts/newsroom_feedback.py`: require
+current source/script approval, per-source training rights and an explicit
+provider terms evidence JSON. The default news sources remain ineligible.
+Examples sharing a source event are grouped together before train/heldout
+splitting. `scripts/newsroom_train.py --dataset <feedback.jsonl> --output
+runs/newsroom_training/<new-run>` runs the same masked supervised trainer on
+that explicit dataset. It never automatically retrains from daily news.
+
+Actual 120-prompt benchmark runs are in `runs/newsroom_benchmark/base_v1` and
+`synthetic_v2`: both produced immediate EOS on all prompts under greedy decoding,
+with 0/60 format/number/abstention heuristic checks passed. This is evidence that
+the tiny synthetic loss gain did not establish useful instruction behavior.
+It is not a factual-accuracy measurement. Use `scripts/newsroom_benchmark.py`
+to reproduce the fixed protocol; base weights remain unchanged.
 
 Training is separate from daily execution. `export_feedback` rejects records
 unless all of `original`, `revised`, `evidence`, `provenance`, `group_id`,
