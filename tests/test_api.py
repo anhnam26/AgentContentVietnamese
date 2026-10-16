@@ -57,6 +57,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/briefings', json={'topic_ids': ['unknown']}).status_code, 404)
         self.assertEqual(self.client.put('/api/scheduler', json={'enabled': True, 'hour': 25}).status_code, 422)
         self.assertEqual(self.client.get('/api/scheduler').json()['enabled'], False)
+        self.assertEqual(self.client.post('/api/prepare', json={'max_topics': 2}).status_code, 422)
 
 
 class JobTests(unittest.TestCase):

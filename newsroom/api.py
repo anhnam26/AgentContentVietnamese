@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__
-from .evidence import collect_fresh, import_topics, topic_is_fresh
+from .evidence import collect_fresh, import_topics, topic_is_fresh, vietnamese_text
 from .jobs import DEFAULT_SCHEDULE, Jobs, Scheduler
 from .pipeline import make_briefing, render_briefing
 from .provider import FreeOpenRouter, ProviderError
@@ -33,6 +33,11 @@ class BriefBody(StrictBody):
     title: str | None = Field(default=None, min_length=1, max_length=180)
 
 
+class PrepareBody(StrictBody):
+    max_topics: int = Field(default=3, ge=3, le=5)
+    refresh: bool = True
+
+
 class ReviewBody(StrictBody):
     decision: Literal['approved', 'rejected', 'changes_requested']
     notes: str = Field(default='', max_length=4000)
@@ -52,8 +57,8 @@ def create_app(settings=None):
     provider = FreeOpenRouter(settings, store)
     jobs = Jobs(store, settings.api_key)
 
-    def daily(max_topics, progress):
-        result = collect_fresh(settings, store, 24, progress)
+    def daily(max_topics, progress, refresh=True):
+        result = collect_fresh(settings, store, 24, progress) if refresh else import_topics(settings, store)
         topics = [t for t in store.list_topics() if t['id'] in result.get('topic_ids', [])
                   and topic_is_fresh(t, settings.max_article_age_hours)]
         selected = sorted(topics, key=lambda t: -t['score'])[:max_topics]
@@ -84,7 +89,11 @@ def create_app(settings=None):
             origin = request.headers.get('origin')
             if origin and origin != str(request.base_url).rstrip('/'):
                 return JSONResponse({'detail': 'Không chấp nhận yêu cầu từ trang khác'}, status_code=403)
-            if int(request.headers.get('content-length', '0') or 0) > 65536:
+            try:
+                content_length = int(request.headers.get('content-length', '0') or 0)
+            except ValueError:
+                return JSONResponse({'detail': 'Content-Length không hợp lệ'}, status_code=400)
+            if content_length < 0 or content_length > 65536:
                 return JSONResponse({'detail': 'Yêu cầu quá lớn'}, status_code=413)
         response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
@@ -132,9 +141,15 @@ def create_app(settings=None):
     def import_existing():
         return import_topics(settings, store)
 
+    @app.post('/api/prepare', status_code=202)
+    def prepare(body: PrepareBody):
+        return jobs.submit('daily_draft', body.model_dump(),
+                           lambda p: daily(body.max_topics, p, body.refresh))
+
     @app.get('/api/topics')
     def topics():
-        return {'topics': sorted(store.list_topics(), key=lambda t: -t['score'])}
+        return {'topics': sorted(store.list_topics(), key=lambda t: (
+            not topic_is_fresh(t, settings.max_article_age_hours), -t['score']))}
 
     @app.get('/api/topics/{identifier}')
     def topic(identifier: str):
@@ -164,6 +179,10 @@ def create_app(settings=None):
 
     @app.post('/api/briefings/{identifier}/review')
     def review_briefing(identifier: str, body: ReviewBody):
+        if body.decision == 'approved':
+            brief = store.briefing(identifier)
+            if any(not vietnamese_text(i['narration']) for i in brief['script']['items']):
+                raise ValueError('Bản tin có lời đọc chưa phải tiếng Việt; cần dịch và duyệt lại')
         return store.review('briefing', identifier, body.decision, body.notes, body.stage)
 
     @app.post('/api/briefings/{identifier}/render', status_code=202)

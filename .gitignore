@@ -18,3 +18,4 @@ __pycache__/
 plan_action/
 /tools/espeak-ng/
 /tools/*.msi
+/artifacts/

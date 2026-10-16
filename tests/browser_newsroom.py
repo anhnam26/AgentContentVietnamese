@@ -11,8 +11,8 @@ from playwright.sync_api import sync_playwright
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--url", default="http://127.0.0.1:8088")
-    parser.add_argument("--output", default="artifacts/browser_newsroom")
+    parser.add_argument("--url", default="http://127.0.0.1:8765")
+    parser.add_argument("--output", default="runs/newsroom/verification/browser")
     args = parser.parse_args()
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
@@ -27,10 +27,11 @@ def main():
         topics_response = page.request.get(args.url + "/api/topics")
         assert topics_response.ok, topics_response.text()
         topics = topics_response.json()["topics"]
-        for width, height in [(1440, 1000), (768, 1024), (320, 900)]:
+        for width, height in [(1440, 1000), (1024, 900), (768, 1024), (320, 900)]:
             page.set_viewport_size({"width": width, "height": height})
             page.goto(args.url, wait_until="networkidle")
             page.get_by_role("heading", name="Từ nguồn tin đến bản tin.").wait_for()
+            assert page.get_by_role("button", name="Tạo bản tin tự động", exact=True).is_visible()
             assert page.locator("html").get_attribute("lang") == "vi"
             page.wait_for_function("!document.querySelector('#topics').textContent.includes('Đang tải')")
             if topics and topics[0]["status"] == "needs_review":
