@@ -1,0 +1,9 @@
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+httpx>=0.28,<1
+pydantic>=2,<3
+Pillow>=11,<13
+edge-tts>=7,<8
+imageio-ffmpeg>=0.6,<1
+psutil>=5.9,<8
+safetensors>=0.7,<1

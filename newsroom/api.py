@@ -1,0 +1,225 @@
+"""Local-only newsroom HTTP API. No publishing routes or platform credentials."""
+from contextlib import asynccontextmanager
+import json
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import __version__
+from .evidence import collect_fresh, import_topics, topic_is_fresh
+from .jobs import DEFAULT_SCHEDULE, Jobs, Scheduler
+from .pipeline import make_briefing, render_briefing
+from .provider import FreeOpenRouter, ProviderError
+from .settings import load_settings
+from .store import Store
+
+
+class StrictBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+
+class CollectBody(StrictBody):
+    max_urls: int = Field(default=12, ge=1, le=50)
+
+
+class BriefBody(StrictBody):
+    topic_ids: list[str] = Field(min_length=1, max_length=5)
+    mode: Literal['student_teacher', 'extractive'] = 'student_teacher'
+    title: str | None = Field(default=None, min_length=1, max_length=180)
+
+
+class ReviewBody(StrictBody):
+    decision: Literal['approved', 'rejected', 'changes_requested']
+    notes: str = Field(default='', max_length=4000)
+    stage: Literal['script', 'video'] = 'script'
+
+
+class ScheduleBody(StrictBody):
+    enabled: bool
+    hour: int = Field(default=19, ge=0, le=23)
+    minute: int = Field(default=0, ge=0, le=59)
+    max_topics: int = Field(default=3, ge=3, le=5)
+
+
+def create_app(settings=None):
+    settings = settings or load_settings()
+    store = Store(settings.database)
+    provider = FreeOpenRouter(settings, store)
+    jobs = Jobs(store, settings.api_key)
+
+    def daily(max_topics, progress):
+        result = collect_fresh(settings, store, 24, progress)
+        topics = [t for t in store.list_topics() if t['id'] in result.get('topic_ids', [])
+                  and topic_is_fresh(t, settings.max_article_age_hours)]
+        selected = sorted(topics, key=lambda t: -t['score'])[:max_topics]
+        if len(selected) < 3:
+            raise ValueError('Chưa đủ 3 chủ đề mới có nội dung nguồn; cần kiểm tra collector')
+        briefing = make_briefing(settings, store, provider, [t['id'] for t in selected], progress=progress)
+        return {'collection': result, **render_briefing(settings, store, briefing['briefing_id'], progress)}
+
+    scheduler = Scheduler(store, jobs, daily)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        jobs.recover()
+        scheduler.thread.start()
+        yield
+        scheduler.close()
+        jobs.close()
+        provider.client.close()
+
+    app = FastAPI(title='Bản tin Việt — Local Newsroom', version=__version__, lifespan=lifespan)
+    app.state.store, app.state.jobs, app.state.provider = store, jobs, provider
+    app.state.settings, app.state.scheduler = settings, scheduler
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', 'testserver'])
+
+    @app.middleware('http')
+    async def security(request: Request, call_next):
+        if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+            origin = request.headers.get('origin')
+            if origin and origin != str(request.base_url).rstrip('/'):
+                return JSONResponse({'detail': 'Không chấp nhận yêu cầu từ trang khác'}, status_code=403)
+            if int(request.headers.get('content-length', '0') or 0) > 65536:
+                return JSONResponse({'detail': 'Yêu cầu quá lớn'}, status_code=413)
+        response = await call_next(request)
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        return response
+
+    @app.exception_handler(KeyError)
+    async def not_found(request, exc):
+        return JSONResponse({'detail': str(exc).strip("'")}, status_code=404)
+
+    @app.exception_handler(ValueError)
+    async def invalid(request, exc):
+        return JSONResponse({'detail': str(exc)}, status_code=400)
+
+    @app.get('/api/health')
+    def health():
+        return {'status': 'ok', 'service': 'vietnamese-newsroom', 'version': __version__,
+                'publishing_enabled': False}
+
+    @app.get('/api/status')
+    def status():
+        return {'counts': {'topics': len(store.list_topics()), 'briefings': len(store.briefings())},
+                'provider': {'configured': bool(settings.api_key), 'free_only': True,
+                             'selected_model': settings.selected_model, 'ai_image_available': False},
+                'scheduler': scheduler.configuration(),
+                'active_jobs': [j for j in jobs.list() if j['status'] in ('queued', 'running')]}
+
+    @app.get('/api/models')
+    def models():
+        try:
+            catalog = provider.catalog()
+        except ProviderError as exc:
+            raise HTTPException(503, str(exc))
+        return {'models': [{'id': m['id'], 'name': m.get('name', m['id']),
+                            'context_length': m.get('context_length')} for m in catalog],
+                'free_only': True, 'selected_model': settings.selected_model}
+
+    @app.post('/api/collect', status_code=202)
+    def collect(body: CollectBody):
+        return jobs.submit('collect', body.model_dump(),
+                           lambda p: collect_fresh(settings, store, body.max_urls, p))
+
+    @app.post('/api/import')
+    def import_existing():
+        return import_topics(settings, store)
+
+    @app.get('/api/topics')
+    def topics():
+        return {'topics': sorted(store.list_topics(), key=lambda t: -t['score'])}
+
+    @app.get('/api/topics/{identifier}')
+    def topic(identifier: str):
+        return store.topic(identifier)
+
+    @app.post('/api/topics/{identifier}/review')
+    def review_topic(identifier: str, body: ReviewBody):
+        return store.review('topic', identifier, body.decision, body.notes)
+
+    @app.post('/api/briefings', status_code=202)
+    def create_briefing(body: BriefBody):
+        # Fail invalid selections synchronously, before entering the queue.
+        if len(set(body.topic_ids)) != len(body.topic_ids):
+            raise ValueError('Chủ đề bị lặp')
+        for identifier in body.topic_ids:
+            store.topic(identifier)
+        return jobs.submit('briefing', body.model_dump(), lambda p: make_briefing(
+            settings, store, provider, body.topic_ids, body.mode, body.title, p))
+
+    @app.get('/api/briefings')
+    def briefings():
+        return {'briefings': store.briefings()}
+
+    @app.get('/api/briefings/{identifier}')
+    def briefing(identifier: str):
+        return store.briefing(identifier)
+
+    @app.post('/api/briefings/{identifier}/review')
+    def review_briefing(identifier: str, body: ReviewBody):
+        return store.review('briefing', identifier, body.decision, body.notes, body.stage)
+
+    @app.post('/api/briefings/{identifier}/render', status_code=202)
+    def render(identifier: str):
+        brief = store.briefing(identifier)
+        return jobs.submit('render', {'id': identifier, 'script': brief['script']},
+                           lambda p: render_briefing(settings, store, identifier, p))
+
+    @app.get('/api/assets/{identifier}/{filename}')
+    def asset(identifier: str, filename: str):
+        brief = store.briefing(identifier)
+        allowed = {a['filename'] for a in brief.get('assets', {}).get('assets', [])}
+        if filename not in allowed or Path(filename).name != filename:
+            raise HTTPException(404, 'Không tìm thấy tài sản đã đăng ký')
+        directory = (settings.output / 'assets' / identifier).resolve()
+        path = (directory / filename).resolve()
+        if not path.is_relative_to(directory) or not path.is_file():
+            raise HTTPException(404, 'Không tìm thấy tệp')
+        return FileResponse(path)
+
+    @app.get('/api/jobs')
+    def job_list():
+        return {'jobs': jobs.list()}
+
+    @app.get('/api/jobs/{identifier}')
+    def job(identifier: str):
+        return jobs.get(identifier)
+
+    @app.get('/api/scheduler')
+    def schedule():
+        return scheduler.configuration()
+
+    @app.put('/api/scheduler')
+    def update_schedule(body: ScheduleBody):
+        store.set_config('schedule', body.model_dump())
+        return scheduler.configuration()
+
+    @app.post('/api/backup')
+    def backup():
+        return store.backup()
+
+    web = Path(__file__).with_name('web')
+
+    @app.get('/')
+    def index():
+        return FileResponse(web / 'index.html')
+
+    @app.get('/app.js')
+    def javascript():
+        return FileResponse(web / 'app.js', media_type='text/javascript')
+
+    @app.get('/style.css')
+    def stylesheet():
+        return FileResponse(web / 'style.css', media_type='text/css')
+
+    return app
+
+
+app = create_app()
