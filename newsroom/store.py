@@ -162,6 +162,8 @@ class Store:
             self.require_current_sources(obj)
         except ValueError:
             return False
+        if stage == 'video' and not self.has_approval(identifier, 'script'):
+            return False
         revision = digest(obj.get('assets') if stage == 'video' else obj.get('script'))
         return bool(rows and rows[-1]['decision'] == 'approved' and rows[-1]['revision'] == revision)
 
@@ -188,12 +190,37 @@ class Store:
                 changed = changed or not topic or topic['revision'] != revision
             obj['assets'] = assets
             obj['duration_seconds'] = assets['duration_seconds']
-            obj['video_url'] = f'/api/assets/{identifier}/{assets["video"]}'
+            prefix = assets.get('generation', '')
+            filename = (prefix + '--' if prefix else '') + assets['video']
+            obj['video_url'] = f'/api/assets/{identifier}/{filename}'
             status = 'sources_changed' if changed else 'video_needs_review'
             db.execute('UPDATE briefings SET data=?,status=?,updated_at=? WHERE id=?',
                        (encoded(obj), status, now(), identifier))
         return {'briefing_id': identifier, 'video_url': obj['video_url'],
                 'duration_seconds': assets['duration_seconds']}
+
+    def revise_script(self, identifier, script, expected_revisions):
+        with self.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT * FROM briefings WHERE id=?', (identifier,)).fetchone()
+            if not row:
+                raise KeyError('Không tìm thấy bản tin')
+            obj = json.loads(row['data'])
+            for topic_id, revision in expected_revisions.items():
+                topic = db.execute('SELECT revision FROM topics WHERE id=?', (topic_id,)).fetchone()
+                if not topic or topic['revision'] != revision:
+                    raise ValueError('Nguồn thay đổi trong lúc sửa; hãy mở lại bản tin')
+            obj['script'] = script
+            obj['title'] = script['title']
+            obj['assets'] = {}
+            obj.pop('video_url', None)
+            obj.pop('duration_seconds', None)
+            obj['topic_revisions'] = expected_revisions
+            db.execute('UPDATE briefings SET data=?,status=?,updated_at=? WHERE id=?',
+                       (encoded(obj), 'needs_review', now(), identifier))
+            db.execute('INSERT INTO reviews(entity_type,entity_id,stage,decision,notes,revision,created_at) VALUES(?,?,?,?,?,?,?)',
+                       ('briefing', identifier, 'script', 'changes_requested', 'Biên tập viên cập nhật kịch bản; thu hồi duyệt/video cũ', digest(script), now()))
+        return self.briefing(identifier)
 
     def briefing(self, identifier):
         rows = self.query('SELECT * FROM briefings WHERE id=?', (identifier,))

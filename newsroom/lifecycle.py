@@ -1,5 +1,6 @@
 """Idempotent start/stop of this project's verified process only."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -37,7 +38,38 @@ def owned_process():
         return None
 
 
+@contextmanager
+def lifecycle_lock():
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    path = STATE.parent / 'service.lock'
+    with path.open('a+b') as handle:
+        handle.seek(0)
+        if path.stat().st_size == 0:
+            handle.write(b'0')
+            handle.flush()
+        handle.seek(0)
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            handle.seek(0)
+            if os.name == 'nt':
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 def start():
+    with lifecycle_lock():
+        return _start()
+
+
+def _start():
     if owned_process():
         print(f'Đã chạy: http://127.0.0.1:{PORT}')
         return 0
@@ -65,6 +97,11 @@ def start():
 
 
 def stop():
+    with lifecycle_lock():
+        return _stop()
+
+
+def _stop():
     process = owned_process()
     if process is None:
         print('Không có tiến trình đang chạy thuộc phiên dự án đã ghi nhận.')

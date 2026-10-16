@@ -52,6 +52,17 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.finalize_render('b1', 'different-script', {'video': 'video.mp4', 'duration_seconds': 60})
 
+    def test_script_rejection_revokes_video_approval(self):
+        self.store.review('topic', 'one', 'approved')
+        self.store.save_briefing({'id': 'b1', 'script': {}, 'quality': {'passed': True},
+                                 'assets': {'video': 'v.mp4'},
+                                 'topic_revisions': {'one': digest(self.topic['evidence'])}})
+        self.store.review('briefing', 'b1', 'approved', stage='script')
+        self.store.review('briefing', 'b1', 'approved', stage='video')
+        self.assertTrue(self.store.has_approval('b1', 'video'))
+        self.store.review('briefing', 'b1', 'rejected', stage='script')
+        self.assertFalse(self.store.has_approval('b1', 'video'))
+
     def test_empty_topic_and_unrendered_video_cannot_be_approved(self):
         self.store.put_topic({'id': 'empty', 'query': 'rỗng', 'evidence': []})
         with self.assertRaises(ValueError):

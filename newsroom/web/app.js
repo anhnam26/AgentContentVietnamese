@@ -19,8 +19,117 @@ async function topics() { const data = await api("/topics"); const box = $("topi
 function reviewForm(container, submit, stages) { const form = el("form", null, "review-form"); const notes = el("textarea"); notes.placeholder = "Ghi chú biên tập và điều cần sửa…"; notes.setAttribute("aria-label", "Ghi chú duyệt"); const decision = el("select"); decision.setAttribute("aria-label", "Quyết định duyệt"); [["changes_requested", "Yêu cầu chỉnh sửa"], ["approved", "Duyệt"], ["rejected", "Từ chối"]].forEach(([value, label]) => { const o = el("option", label); o.value = value; decision.append(o); }); let stage; if (stages) { stage = el("select"); stage.setAttribute("aria-label", "Giai đoạn duyệt"); stages.forEach(s => { const o = el("option", s === "script" ? "Duyệt kịch bản" : "Duyệt video"); o.value = s; stage.append(o); }); form.append(stage); } const button = el("button", "Ghi nhận quyết định", "primary"); button.type = "submit"; form.append(el("label", "Quyết định của biên tập viên"), decision, notes, el("p", "Duyệt là xác nhận thủ công của bạn; bản xem trước không tự được duyệt.", "muted"), button); form.addEventListener("submit", e => { e.preventDefault(); action(button, () => submit({ decision: decision.value, notes: notes.value, ...(stage ? { stage: stage.value } : {}) })); }); container.append(form); }
 async function openTopic(id) { const t = await api(`/topics/${encodeURIComponent(id)}`); state.topic = id; const box = $("evidence"); box.replaceChildren(el("h3", t.query), el("p", `Trạng thái: ${label(t.status)}`, "muted")); if (t.risks?.length) box.append(el("p", t.risks.map(label).join(" ? "), "risks")); if (!t.evidence?.length) box.append(el("p", "Chưa có đoạn bằng chứng để đối chiếu.", "risks")); for (const e of t.evidence || []) { const s = el("article", null, "source"); s.append(el("small", `NGUỒN #${e.id} · ${e.host || ""}`), el("h3", e.title), el("p", e.text), link("Mở bài gốc ↗", e.url), el("small", `Công bố: ${date(e.published_at)} · Thu thập: ${date(e.fetched_at)}`)); if (!e.published_at) s.append(el("small", "Cảnh báo: chưa xác định ngày công bố.", "risks")); box.append(s); } reviewForm(box, async body => { await api(`/topics/${encodeURIComponent(id)}/review`, body); show("Đã lưu quyết định duyệt nguồn."); await topics(); await openTopic(id); }); details(box, "Lịch sử duyệt", t.review_history); }
 function details(box, title, value) { const d = el("details"); d.append(el("summary", title), el("pre", printable(value))); box.append(d); }
+function scriptEditor(box, briefing) {
+  const disclosure = el("details");
+  disclosure.append(el("summary", "Chỉnh sửa kịch bản"));
+  const form = el("form");
+  form.append(el("p", "Chỉ dùng đoạn trích nguyên văn liên tục từ nguồn đã chọn. Giữ nguyên tiêu đề nguồn, mã chủ đề, mã bằng chứng và lời mở/kết trung lập. Lưu thay đổi sẽ hủy duyệt và video cũ; bạn cần duyệt lại và tạo video mới.", "muted"));
+  const script = briefing.script;
+  const titleLabel = el("label", "Tên kịch bản");
+  const title = el("input");
+  title.value = script.title || "";
+  title.required = true;
+  title.maxLength = 240;
+  titleLabel.append(title);
+  form.append(titleLabel);
+  const narrations = (script.items || []).map(item => {
+    const label = el("label", item.headline);
+    const textarea = el("textarea");
+    textarea.value = item.narration || "";
+    textarea.required = true;
+    textarea.rows = 6;
+    label.append(textarea);
+    form.append(label, el("small", `Bằng chứng: ${(item.evidence_ids || []).join(", ")}`));
+    return textarea;
+  });
+  const message = el("p");
+  message.setAttribute("role", "status");
+  const save = el("button", "Lưu kịch bản và hủy duyệt cũ", "primary");
+  save.type = "submit";
+  form.append(message, save);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    action(save, async () => {
+      try {
+        await api(`/briefings/${encodeURIComponent(briefing.id)}/script`, {
+          script: {
+            title: title.value,
+            intro: script.intro,
+            items: script.items.map((item, index) => ({
+              topic_id: item.topic_id,
+              headline: item.headline,
+              narration: narrations[index].value,
+              evidence_ids: [...item.evidence_ids]
+            })),
+            outro: script.outro
+          }
+        }, "PUT");
+        show("Đã lưu kịch bản. Duyệt và video cũ đã bị hủy; hãy kiểm tra lại rồi tạo video mới.");
+        await briefingList(briefing.id);
+        await openBriefing(briefing.id);
+      } catch (error) {
+        message.setAttribute("role", "alert");
+        message.className = "risks";
+        message.textContent = `Chưa lưu kịch bản: ${error.message}`;
+        throw error;
+      }
+    });
+  });
+  disclosure.append(form);
+  box.append(disclosure);
+}
 async function briefingList(selectId) { const { briefings } = await api("/briefings"); const select = $("briefings"); const current = selectId || select.value; select.replaceChildren(); const empty = el("option", "Chọn bản tin…"); empty.value = ""; select.append(empty); briefings.forEach(b => { const o = el("option", `${b.title || b.id} · ${label(b.status)}`); o.value = b.id; select.append(o); }); select.value = current; }
-async function openBriefing(id) { const b = await api(`/briefings/${encodeURIComponent(id)}`); state.briefing = id; const box = $("output"); box.replaceChildren(el("h3", b.title || "Bản tin"), el("p", `${label(b.status)} · ${label(b.mode)} · ${date(b.created_at)}`, "muted")); const script = b.script || {}; box.append(el("h3", script.title), el("p", script.intro)); for (const item of script.items || []) { const section = el("article", null, "script-item"); section.append(el("h3", item.headline), el("p", item.narration), el("small", `Bằng chứng: ${(item.evidence_ids || []).join(", ")}`)); box.append(section); } box.append(el("p", script.outro)); details(box, "Bản nháp gốc của học sinh", b.student_draft); details(box, "Phản biện của mô hình giáo viên", b.teacher_review); details(box, "Kiểm tra chất lượng / nguồn gốc", b.quality); const render = el("button", "Tạo video xem trước", "primary"); render.addEventListener("click", () => action(render, async () => track(await api(`/briefings/${encodeURIComponent(id)}/render`, {})))); box.append(render); if (b.video_url && safeURL(b.video_url)) { const video = el("video"); video.controls = true; video.preload = "metadata"; video.src = safeURL(b.video_url); video.setAttribute("aria-label", "Video bản tin xem trước"); box.append(video); } const downloads = el("div", null, "downloads"); if (b.video_url) downloads.append(link("Tải video", b.video_url)); const assets = Array.isArray(b.assets?.assets) ? b.assets.assets : Array.isArray(b.assets) ? b.assets : Object.entries(b.assets || {}).map(([name, data]) => typeof data === "object" ? { name, ...data } : { name, filename: data }); for (const a of assets) { const name = typeof a === "string" ? a : a.filename || a.name || a.path; if (!name || !/\.(mp3|wav|m4a|srt|ass|mp4)$/i.test(name)) continue; const url = typeof a === "object" && a.url ? a.url : `/api/assets/${encodeURIComponent(id)}/${encodeURIComponent(name.split(/[\\/]/).pop())}`; downloads.append(link(`Tải ${name.split(/[\\/]/).pop()}`, url)); if (/\.(mp3|wav|m4a)$/i.test(name) && safeURL(url)) { const audio = el("audio"); audio.controls = true; audio.preload = "none"; audio.src = safeURL(url); box.append(audio); } } box.append(downloads); reviewForm(box, async body => { await api(`/briefings/${encodeURIComponent(id)}/review`, body); show("Đã lưu quyết định duyệt bản tin."); await briefingList(id); await openBriefing(id); }, ["script", "video"]); details(box, "Lịch sử duyệt bản tin", b.review_history); }
+async function openBriefing(id) { const b = await api(`/briefings/${encodeURIComponent(id)}`);
+  state.briefing = id;
+  const box = $("output");
+  box.replaceChildren(el("h3", b.title || "Bản tin"), el("p", `${label(b.status)} · ${label(b.mode)} · ${date(b.created_at)}`, "muted"));
+  const script = b.script || {};
+  box.append(el("h3", script.title), el("p", script.intro));
+  for (const item of script.items || []) { const section = el("article", null, "script-item");
+  section.append(el("h3", item.headline), el("p", item.narration), el("small", `Bằng chứng: ${(item.evidence_ids || []).join(", ")}`));
+  box.append(section);
+
+  }
+  box.append(el("p", script.outro));
+  if (b.script) scriptEditor(box, b);
+  details(box, "Bản nháp gốc của học sinh", b.student_draft);
+  details(box, "Phản biện của mô hình giáo viên", b.teacher_review);
+  details(box, "Kiểm tra chất lượng / nguồn gốc", b.quality);
+  const render = el("button", "Tạo video xem trước", "primary");
+  render.addEventListener("click", () => action(render, async () => track(await api(`/briefings/${encodeURIComponent(id)}/render`, {}))));
+  box.append(render);
+  if (b.video_url && safeURL(b.video_url)) { const video = el("video");
+  video.controls = true;
+  video.preload = "metadata";
+  video.src = safeURL(b.video_url);
+  video.setAttribute("aria-label", "Video bản tin xem trước");
+  box.append(video);
+
+  }
+  const downloads = el("div", null, "downloads");
+  if (b.video_url) downloads.append(link("Tải video", b.video_url));
+  const assets = Array.isArray(b.assets?.assets) ? b.assets.assets : Array.isArray(b.assets) ? b.assets : Object.entries(b.assets || {}).map(([name, data]) => typeof data === "object" ? { name, ...data
+  }
+  : { name, filename: data });
+  for (const a of assets) { const name = typeof a === "string" ? a : a.filename || a.name || a.path;
+  if (!name || !/\.(mp3|wav|m4a|srt|ass|mp4)$/i.test(name)) continue;
+  const url = typeof a === "object" && a.url ? a.url : `/api/assets/${encodeURIComponent(id)}/${encodeURIComponent((/^[a-f0-9]{32}$/i.test(b.assets?.generation || "") ? `${b.assets.generation}--` : "") + name.split(/[\\/]/).pop())}`;
+  downloads.append(link(`Tải ${name.split(/[\\/]/).pop()}`, url));
+  if (/\.(mp3|wav|m4a)$/i.test(name) && safeURL(url)) { const audio = el("audio");
+  audio.controls = true;
+  audio.preload = "none";
+  audio.src = safeURL(url);
+  box.append(audio);
+
+  }
+  } box.append(downloads);
+  reviewForm(box, async body => { await api(`/briefings/${encodeURIComponent(id)}/review`, body);
+  show("Đã lưu quyết định duyệt bản tin.");
+  await briefingList(id);
+  await openBriefing(id);
+  }, ["script", "video"]);
+  details(box, "Lịch sử duyệt bản tin", b.review_history);
+  }
 function drawJobs() { const box = $("jobs"); box.replaceChildren(); if (!state.jobs.size) box.append(el("p", "Chưa có tác vụ.", "muted")); [...state.jobs.values()].reverse().slice(0, 12).forEach(j => { const row = el("div", null, "job"); row.append(el("strong", `${j.kind || "Tác vụ"} · ${label(j.status)}`), el("small", ` ${j.stage || ""} · ${j.id}`)); const p = el("progress"); p.max = 100; p.value = Math.max(0, Math.min(100, Number(j.progress) || 0)); p.setAttribute("aria-label", "Tiến độ tác vụ"); row.append(p); if (j.error) row.append(el("p", printable(j.error), "risks")); if (j.status === "completed") details(row, "Kết quả tác vụ", j.result); box.append(row); }); }
 async function track(job) { if (!job.job_id) { show("Thao tác đã hoàn tất."); return; } state.jobs.set(job.job_id, { id: job.job_id, status: job.status || "queued", kind: "Tác vụ" }); drawJobs(); show("Đã tiếp nhận tác vụ. Theo dõi tiến trình bên dưới."); }
 async function poll() { for (const [id, job] of state.jobs) { if (!["queued", "running"].includes(job.status)) continue; try { const updated = await api(`/jobs/${encodeURIComponent(id)}`); state.jobs.set(id, updated); if (updated.status === "completed") { await topics(); await briefingList(); const briefingId = updated.result?.briefing_id; if (briefingId) { await briefingList(briefingId); await openBriefing(briefingId); } else if (updated.kind === "render" && state.briefing) await openBriefing(state.briefing); } if (["failed", "interrupted"].includes(updated.status)) show(`Tác vụ ${id}: ${printable(updated.error || updated.status)}`, true); } catch (e) { show(`Không cập nhật được tác vụ: ${e.message}`, true); } } drawJobs(); }

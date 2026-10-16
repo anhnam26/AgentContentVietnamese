@@ -76,7 +76,10 @@ def check_script(script, topics):
             errors.append('Lời đọc chứa nội dung không phải trích đoạn liên tục từ nguồn được dẫn')
         if not isinstance(headline, str) or not 1 <= len(headline) <= 400 or not any(normalize(headline) in normalize(e['title']) for e in evidence.values()):
             errors.append('Tiêu đề không khớp tiêu đề bài nguồn')
+    word_count = sum(len(i.get('narration', '').split()) for i in items if isinstance(i, dict)
+                     and isinstance(i.get('narration'), str)) + len(script['intro'].split()) + len(script['outro'].split())
     return {'passed': not errors, 'errors': errors, 'check': 'literal_excerpt_and_source_ids_v1',
+            'word_count': word_count, 'estimated_duration_seconds': round(word_count / 155 * 60, 1),
             'facts_verified': False, 'human_review_required': True,
             'warnings': sorted({r for t in topics for r in t.get('risks', [])})}
 
@@ -123,6 +126,9 @@ def make_briefing(settings, store, provider, topic_ids, mode='student_teacher', 
             parsed = parse_json(response['text'])
             candidate = parsed.get('script')
             candidate_quality = check_script(candidate, topics)
+            if candidate_quality['passed'] and len(topics) >= 3 and not 160 <= candidate_quality['word_count'] <= 310:
+                candidate_quality['passed'] = False
+                candidate_quality['errors'].append('Độ dài đề xuất ngoài khung khoảng 60–120 giây')
             teacher.update({'status': 'completed', 'critique': parsed.get('critique'),
                             'proposed_script': candidate, 'proposal_quality': candidate_quality})
             if candidate_quality['passed']:
@@ -158,6 +164,8 @@ def render_briefing(settings, store, identifier, progress=None):
     if any(not vietnamese_text(i['narration']) for i in brief['script']['items']):
         raise ValueError('Lời đọc chưa phải tiếng Việt; cần dịch và duyệt lại trước khi dựng')
     callback = (lambda stage, fraction: progress(stage, int(fraction * 100))) if progress else None
-    assets = render_video(brief['script'], settings.output / 'assets' / identifier,
+    generation = uuid.uuid4().hex
+    assets = render_video(brief['script'], settings.output / 'assets' / identifier / generation,
                           preview=True, progress=callback)
+    assets['generation'] = generation
     return store.finalize_render(identifier, digest(brief['script']), assets)

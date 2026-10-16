@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 import json
 import re
 import threading
+import time
 import uuid
 
 import httpx
@@ -84,9 +85,17 @@ class FreeOpenRouter:
             self.store.execute('INSERT INTO provider_requests VALUES(?,?,?,?,?,?,?,?,?)',
                                (request_id, cache_key, model, 'intent', encoded(payload), None, None, stamp, stamp))
             try:
-                response = self.client.post('/chat/completions', json=payload,
-                                            headers={'Authorization': 'Bearer ' + self.settings.api_key,
-                                                     'X-Title': 'Vietnamese Local Newsroom'})
+                started = time.monotonic()
+                with self.client.stream('POST', '/chat/completions', json=payload,
+                                        headers={'Authorization': 'Bearer ' + self.settings.api_key,
+                                                 'X-Title': 'Vietnamese Local Newsroom'}) as streamed:
+                    chunks, size = [], 0
+                    for chunk in streamed.iter_bytes():
+                        size += len(chunk)
+                        if time.monotonic() - started > 180 or size > 4_000_000:
+                            raise httpx.ReadTimeout('Completion exceeded bounded response budget')
+                        chunks.append(chunk)
+                    response = httpx.Response(streamed.status_code, content=b''.join(chunks))
             except httpx.HTTPError as exc:
                 self._finish(request_id, 'ambiguous', error='Network interruption; no automatic resend')
                 raise ProviderError('Kết nối API gián đoạn; request có thể đã được nhận. Không tự gửi lại.') from exc

@@ -23,7 +23,8 @@ def vietnamese_text(text):
     """Conservative language gate for original narration; foreign text needs reviewed translation."""
     tokens = words(text)
     common = {'của', 'và', 'là', 'những', 'được', 'cho', 'trong', 'không', 'với', 'đã', 'này', 'một',
-              'tại', 'đến', 'các', 'người', 'vào', 'sẽ', 'từ', 'về', 'có', 'lại', 'năm', 'đang'}
+              'tại', 'đến', 'các', 'người', 'vào', 'sẽ', 'từ', 'về', 'có', 'lại', 'năm', 'đang',
+              'dù', 'nhưng', 'vẫn', 'đúng', 'đấu', 'đây', 'cũng', 'trước', 'sau'}
     return len(tokens & common) >= 2 and bool(re.search('[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]', text.lower()))
 
 

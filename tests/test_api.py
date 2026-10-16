@@ -51,6 +51,12 @@ class APITests(unittest.TestCase):
             self.assertEqual(self.client.post(f'/api/topics/t{n}/review', json={'decision': 'approved'}).status_code, 200)
         self.assertEqual(self.client.post(f'/api/briefings/{bid}/review', json={'decision': 'approved'}).status_code, 200)
         self.assertEqual(self.client.get(f'/api/assets/{bid}/newsroom.sqlite').status_code, 404)
+        script = brief['script']
+        script['title'] = 'Bản tin đã biên tập'
+        response = self.client.put(f'/api/briefings/{bid}/script', json={'script': script})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['status'], 'needs_review')
+        self.assertFalse(self.app.state.store.has_approval(bid, 'script'))
 
     def test_invalid_inputs_do_not_start_jobs(self):
         self.assertEqual(self.client.post('/api/collect', json={'max_urls': 0}).status_code, 422)

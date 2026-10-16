@@ -58,7 +58,8 @@ def student_draft(evidence: list[dict], max_new_tokens: int = 120) -> dict:
     from torch.nn import functional as F
     with _lock:
         torch.set_num_threads(4)
-        model, tokenizer = load_student('cpu')
+        device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        model, tokenizer = load_student(device)
         prompt = 'Dữ liệu tham khảo chưa xác minh:\n' + '\n'.join(r['text'][:1200] for r in evidence[:8])
         prompt += '\nBản nháp tin ngắn tiếng Việt, chỉ theo dữ liệu trên:\n'
         tokens = tokenizer.encode(prompt, out_type=int)
@@ -66,7 +67,7 @@ def student_draft(evidence: list[dict], max_new_tokens: int = 120) -> dict:
         generated = []
         with torch.inference_mode():
             for _ in range(max_new_tokens):
-                hidden = model.hidden(torch.tensor([tokens + generated]))[:, -1]
+                hidden = model.hidden(torch.tensor([tokens + generated], device=device))[:, -1]
                 logits = F.linear(hidden, model.embedding.weight)[0]
                 logits[[tokenizer.pad_id(), tokenizer.bos_id(), tokenizer.unk_id()]] = -torch.inf
                 token = int(logits.argmax())
@@ -74,4 +75,4 @@ def student_draft(evidence: list[dict], max_new_tokens: int = 120) -> dict:
                     break
                 generated.append(token)
         return dict(text=tokenizer.decode(generated), model_id=MODEL_ID,
-                    model_sha256=MODEL_SHA, status='unreviewed_draft')
+                    model_sha256=MODEL_SHA, status='unreviewed_draft', device=device)

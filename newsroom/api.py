@@ -1,5 +1,6 @@
 """Local-only newsroom HTTP API. No publishing routes or platform credentials."""
 from contextlib import asynccontextmanager
+import hashlib
 import json
 from pathlib import Path
 from typing import Literal
@@ -13,10 +14,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import __version__
 from .evidence import collect_fresh, import_topics, topic_is_fresh, vietnamese_text
 from .jobs import DEFAULT_SCHEDULE, Jobs, Scheduler
-from .pipeline import make_briefing, render_briefing
+from .pipeline import check_script, make_briefing, render_briefing
 from .provider import FreeOpenRouter, ProviderError
 from .settings import load_settings
-from .store import Store
+from .store import Store, digest
 
 
 class StrictBody(BaseModel):
@@ -36,6 +37,24 @@ class BriefBody(StrictBody):
 class PrepareBody(StrictBody):
     max_topics: int = Field(default=3, ge=3, le=5)
     refresh: bool = True
+
+
+class ScriptItem(StrictBody):
+    topic_id: str = Field(max_length=64)
+    headline: str = Field(min_length=1, max_length=400)
+    narration: str = Field(min_length=30, max_length=2000)
+    evidence_ids: list[str] = Field(min_length=1, max_length=12)
+
+
+class ScriptBody(StrictBody):
+    title: str = Field(min_length=1, max_length=180)
+    intro: str = Field(max_length=300)
+    items: list[ScriptItem] = Field(min_length=1, max_length=5)
+    outro: str = Field(max_length=300)
+
+
+class EditBody(StrictBody):
+    script: ScriptBody
 
 
 class ReviewBody(StrictBody):
@@ -185,6 +204,18 @@ def create_app(settings=None):
                 raise ValueError('Bản tin có lời đọc chưa phải tiếng Việt; cần dịch và duyệt lại')
         return store.review('briefing', identifier, body.decision, body.notes, body.stage)
 
+    @app.put('/api/briefings/{identifier}/script')
+    def edit_script(identifier: str, body: EditBody):
+        brief = store.briefing(identifier)
+        topics = [store.topic(t) for t in brief['topic_revisions']]
+        script = body.script.model_dump()
+        quality = check_script(script, topics)
+        if not quality['passed']:
+            raise ValueError('; '.join(quality['errors']))
+        if any(not vietnamese_text(i['narration']) for i in script['items']):
+            raise ValueError('Lời đọc phải là đoạn tiếng Việt được dẫn nguồn')
+        return store.revise_script(identifier, script, {t['id']: digest(t['evidence']) for t in topics})
+
     @app.post('/api/briefings/{identifier}/render', status_code=202)
     def render(identifier: str):
         brief = store.briefing(identifier)
@@ -194,13 +225,21 @@ def create_app(settings=None):
     @app.get('/api/assets/{identifier}/{filename}')
     def asset(identifier: str, filename: str):
         brief = store.briefing(identifier)
-        allowed = {a['filename'] for a in brief.get('assets', {}).get('assets', [])}
-        if filename not in allowed or Path(filename).name != filename:
+        manifest = brief.get('assets', {})
+        generation = manifest.get('generation', '')
+        prefix = generation + '--' if generation else ''
+        name = filename.removeprefix(prefix)
+        allowed = {a['filename']: a for a in manifest.get('assets', [])}
+        if not filename.startswith(prefix) or name not in allowed or Path(name).name != name:
             raise HTTPException(404, 'Không tìm thấy tài sản đã đăng ký')
-        directory = (settings.output / 'assets' / identifier).resolve()
-        path = (directory / filename).resolve()
+        directory = (settings.output / 'assets' / identifier / generation).resolve()
+        path = (directory / name).resolve()
         if not path.is_relative_to(directory) or not path.is_file():
             raise HTTPException(404, 'Không tìm thấy tệp')
+        with path.open('rb') as stream:
+            actual = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if actual != allowed[name]['sha256'] or path.stat().st_size != allowed[name]['bytes']:
+            raise HTTPException(409, 'Tệp đã thay đổi; kiểm tra manifest trước khi sử dụng')
         return FileResponse(path)
 
     @app.get('/api/jobs')
