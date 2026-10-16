@@ -1,4 +1,21 @@
-# AgentContentVietnamese — tải source và dữ liệu để pretrain tiếng Việt
+# AgentContentVietnamese — Bàn Tin tiếng Việt tại máy
+
+Chạy **`START.cmd`**, mở **http://127.0.0.1:8765**. Bấm **Tạo bản tin tự động**
+hoặc chạy **`RUN_DAILY.cmd`** để lấy Trends, xử lý nguồn, tạo bản nháp, gọi giáo
+viên OpenRouter miễn phí và dựng video xem trước. Có màn hình đọc/duyệt nguồn,
+sửa kịch bản, duyệt video, tải MP4/WAV/SRT/ASS và lịch chuẩn bị bản nháp.
+
+**`STOP.cmd`** dừng đúng phiên dự án; **`CHECK.cmd`** chạy kiểm thử. Không có
+chức năng đăng lên nền tảng. Khóa `.env` chỉ dùng tại backend; mọi model
+OpenRouter phải có `:free`, giá bằng 0 được kiểm tra live, không chuyển sang trả phí.
+
+Hướng dẫn đầy đủ: [vận hành](docs/OPERATING.md), [phạm vi và bằng chứng nghiệm
+thu](docs/ACCEPTANCE.md), [media](docs/media.md), [training](docs/training.md).
+Model 110M hiện có chưa đạt chất lượng instruction; đồ họa video hiện là minh
+họa chữ gốc. Các giới hạn này được ghi rõ trong nghiệm thu.
+
+Phần dưới giữ tài liệu corpus/pretraining và snapshot bàn giao; không cần tải
+lại dữ liệu hoặc train lại để mở ứng dụng trên máy này.
 
 ## Pipeline nội dung trending — thu thập và trích xuất offline
 
@@ -109,7 +126,8 @@ pipeline từ raw bằng gói này. Không chạy crawler hoặc `prepare_pretra
 ## 3. Yêu cầu máy nhận
 
 - Windows hoặc Linux, Git nếu lấy source bằng Git; Python **3.13** được dùng
-  trên máy gốc (3.13.14), môi trường ảo riêng. Môi trường gốc là Windows 11.
+  trên máy gốc (3.13.14); hiện chỉ dùng Microsoft Store Python 3.13 có sẵn.
+  Môi trường gốc là Windows 11.
   Linux/máy khác cần chạy test và benchmark lại, chưa được mặc định coi là đã chứng nhận.
 - NVIDIA GPU hỗ trợ CUDA **và BF16**; cấu hình thiết kế cho GPU 8 GB.
   CPU chỉ phù hợp unit test; lệnh train mặc định BF16 không chạy CPU.
@@ -158,31 +176,21 @@ Hoặc dùng **Code → Download ZIP** trên GitHub rồi giải nén. Kiểm tr
 muốn source khớp tuyệt đối với snapshot, dùng Cách A trong thư mục mới.
 Clone GitHub **không tự tải dữ liệu** vì dữ liệu không nằm trong Git.
 
-## 5. Tạo môi trường và cài dependency
+## 5. Interpreter hiện có và dependency
 
-Windows PowerShell (không cần activate nên không vướng execution policy):
+Chỉ dùng interpreter người dùng đã chọn. Không tạo môi trường ảo, không thay
+Python hay cài lại CUDA/PyTorch đang hoạt động. Chỉ cài requirements khi thiếu:
 
 ```powershell
-py -3.13 -m venv .venv
-$Python = (Resolve-Path ".\.venv\Scripts\python.exe").Path
-& $Python -m pip install --upgrade pip
+$Python = 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe'
+& $Python -c "import sys; print(sys.executable); assert sys.prefix == sys.base_prefix"
 & $Python -m pip install -r scripts/requirements-pretrain.txt -r scripts/requirements-handoff.txt
-& $Python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu118
 & $Python -m pip check
 & $Python -c "import torch; print('torch:', torch.__version__); print('CUDA:', torch.cuda.is_available()); print('BF16:', torch.cuda.is_available() and torch.cuda.is_bf16_supported()); print(torch.cuda.get_device_name() if torch.cuda.is_available() else 'No CUDA GPU')"
 ```
 
-Linux:
-
-```bash
-python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r scripts/requirements-pretrain.txt -r scripts/requirements-handoff.txt
-python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu118
-python -m pip check
-python -c "import torch; print(torch.__version__, torch.cuda.is_available()); print(torch.cuda.is_available() and torch.cuda.is_bf16_supported())"
-```
+Máy này hiện chạy Windows; các ví dụ Linux cũ phía dưới chỉ mô tả snapshot,
+không phải chỉ dẫn tạo hoặc sử dụng interpreter khác.
 
 Máy gốc dùng PyTorch `2.7.1+cu118`, NumPy `2.2.6`, SentencePiece `0.2.1`,
 PyArrow `23.0.1`, Numba `0.64.0`, DuckDB `1.5.6`, fasttext-predict `0.9.2.4`;
