@@ -94,6 +94,10 @@ def import_topics(settings, store):
     versions = {v['id']: v for v in articles['versions']}
     policies_path = settings.root / 'configs/source_policies.json'
     policies = json.loads(policies_path.read_text(encoding='utf-8')) if policies_path.is_file() else {}
+    daily_paths = list((directory / 'daily').glob('*.json'))
+    latest_feed = (json.loads(max(daily_paths, key=lambda p: p.stat().st_mtime).read_text(encoding='utf-8'))
+                   if daily_paths else {'trends': []})
+    observed = {t['query']: {n['url'] for n in t['related_news']} for t in latest_feed['trends']}
     groups = {}
     for source in articles['sources']:
         info = source_info.get(source['url'], {})
@@ -144,6 +148,7 @@ def import_topics(settings, store):
                              'score': score, 'article_count': len({e['article_id'] for e in unique}),
                              'evidence': unique[:12], 'sources': bucket['sources'], 'risks': risks,
                              'grouping_method': 'headline_token_overlap_v1',
+                             'observed_in_latest_feed': bool(set(e['url'] for e in unique) & observed.get(query, set())),
                              'independence_verified': False, 'imported_at': now()})
             imported += 1
             imported_ids.append(identifier)

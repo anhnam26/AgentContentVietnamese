@@ -1,8 +1,10 @@
 from pathlib import Path
+import json
 import tempfile
 import unittest
 
-from newsroom.evidence import date_warning, similarity, vietnamese_text
+from newsroom.evidence import date_warning, import_topics, similarity, vietnamese_text
+from newsroom.settings import Settings
 from newsroom.store import Store, digest
 
 
@@ -81,6 +83,34 @@ class EvidenceTests(unittest.TestCase):
         self.assertLess(similarity('Giá lúa gạo tại miền Tây', 'Công nghệ pin mới'), .23)
         self.assertTrue(vietnamese_text('Thư viện đã tổ chức hoạt động đọc sách cho những người đăng ký trong tuần này.'))
         self.assertFalse(vietnamese_text('The library opened a reading event for local participants this week.'))
+
+    def test_import_preserves_current_feed_membership_and_denies_unproven_training_rights(self):
+        settings = Settings(root=Path(self.tmp.name))
+        directory = settings.collector
+        for folder in ('article_reports', 'source_reports', 'daily'):
+            (directory / folder).mkdir(parents=True)
+        url = 'https://example.org/news'
+        article = {'id': 'A1', 'payload_sha256': 'hash', 'result': {'status': 'article_candidate',
+            'title': {'value': 'Thư viện tổ chức đọc sách'}, 'warnings': [],
+            'metadata': {'published_candidates': []},
+            'paragraphs': [{'id': 'P1', 'text_sha256': 'text-hash',
+                            'text': 'Thư viện đã tổ chức hoạt động đọc sách cho những người đăng ký trong tuần này, theo thông tin của ban tổ chức.'}]}}
+        report = {'versions': [article], 'status_counts': {'article_candidate': 1},
+            'sources': [{'url': url, 'host': 'example.org', 'source_status': 'html_fetched',
+                         'extraction': {'article_id': 'A1'}, 'latest_successful_fetched_at': None}]}
+        (directory/'article_reports/latest.json').write_text(json.dumps(report), encoding='utf-8')
+        source = {'sources': [{'url': url, 'discoveries': [{'context': {'query': 'thư viện'}}]}]}
+        (directory/'source_reports/latest.json').write_text(json.dumps(source), encoding='utf-8')
+        feed = directory/'daily/current.json'
+        feed.write_text(json.dumps({'trends': [{'query': 'thư viện', 'related_news': [{'url': url}]}]}), encoding='utf-8')
+        import_topics(settings, self.store)
+        topic = next(t for t in self.store.list_topics() if t['query'] == 'thư viện')
+        self.assertTrue(topic['observed_in_latest_feed'])
+        self.assertFalse(topic['evidence'][0]['training_eligible'])
+        feed.write_text(json.dumps({'trends': []}), encoding='utf-8')
+        import_topics(settings, self.store)
+        topic = self.store.topic(topic['id'])
+        self.assertFalse(topic['observed_in_latest_feed'])
 
 
 if __name__ == '__main__':
