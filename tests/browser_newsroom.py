@@ -1,6 +1,6 @@
 """Real local API/browser checks; run against an already running newsroom.
 
-Uses no mocked API responses and creates no approvals. Writes screenshots/report.
+Uses no mocked API responses. Writes screenshots/report without starting API work.
 """
 import argparse
 import json
@@ -25,39 +25,31 @@ def main():
         health = page.request.get(args.url + "/api/health")
         assert health.ok, health.text()
         assert health.json()["publishing_enabled"] is False
-        topics_response = page.request.get(args.url + "/api/topics")
+        topics_response = page.request.get(args.url + "/api/trends")
         assert topics_response.ok, topics_response.text()
-        topics = topics_response.json()["topics"]
+        topics = topics_response.json()["trends"]
         for width, height in [(1440, 1000), (1024, 900), (768, 1024), (320, 900)]:
             page.set_viewport_size({"width": width, "height": height})
             page.goto(args.url, wait_until="networkidle")
-            page.get_by_role("heading", name="Từ nguồn tin đến bản tin.").wait_for()
-            assert page.get_by_role("button", name="Tạo bản tin tự động", exact=True).is_visible()
+            page.get_by_role("heading", name="Google Trends", exact=True).wait_for()
+            assert page.get_by_role("button", name="Bắt đầu quá trình", exact=True).is_visible()
+            assert page.get_by_role("button", name="Cập nhật xu hướng", exact=True).is_visible()
             assert page.locator("html").get_attribute("lang") == "vi"
             for _ in range(100):
-                if "Đang tải" not in page.locator("#topics").inner_text():
+                if page.locator("#trends").get_attribute('aria-busy') == 'false':
                     break
                 page.wait_for_timeout(100)
-            assert "Đang tải" not in page.locator("#topics").inner_text()
-            if topics and topics[0]["status"] == "needs_review":
-                assert "Cần duyệt nguồn" in page.locator("#topics").inner_text()
+            assert page.locator("#trends").get_attribute('aria-busy') == 'false'
+            assert 'cần duyệt' not in page.locator('body').inner_text().lower()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"Overflow at {width}"
-            assert page.get_by_role("button", name="Tạo bản tin nháp", exact=True).is_disabled()
             page.keyboard.press("Tab")
             assert page.locator(":focus").count() == 1
             if topics:
-                page.get_by_role("button", name=topics[0]["query"], exact=True).click()
-                page.locator("#evidence .review-form").wait_for()
-                assert page.locator("#evidence").inner_text().find(topics[0]["query"]) >= 0
-                notes = page.locator("#evidence textarea")
-                notes.fill("Ghi chú đang biên tập, chưa gửi")
+                checkbox = page.get_by_role('checkbox', name='Chọn ' + topics[0]['query'], exact=True)
+                checkbox.check()
                 page.wait_for_timeout(2800)
-                assert notes.input_value() == "Ghi chú đang biên tập, chưa gửi"
-            if len(topics) >= 3:
-                for checkbox in page.locator("#topics input[type=checkbox]").all()[:3]:
-                    checkbox.check()
-                assert page.get_by_role("button", name="Tạo bản tin nháp", exact=True).is_enabled()
-                assert "3 / 5" in page.locator("#selection").inner_text()
+                assert checkbox.is_checked()
+                assert 'Đã chọn 1' in page.locator('#selection').inner_text()
             page.screenshot(path=str(out / f"newsroom-{width}.png"), full_page=True)
             report["viewports"].append({"width": width, "height": height, "passed": True})
         briefings = page.request.get(args.url + "/api/briefings").json()["briefings"]

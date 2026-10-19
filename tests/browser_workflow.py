@@ -74,6 +74,18 @@ def main():
         page.get_by_role("button", name="Bắt đầu quá trình", exact=True).click()
         page.get_by_role("alert").filter(has_text="Chưa có nguồn phù hợp").wait_for()
         assert page.get_by_role("button", name="Bắt đầu quá trình", exact=True).is_enabled()
+        page.route("**/api/learning", lambda r: r.fulfill(json={
+            "examples_total": 12, "eligible_examples": 4, "trained_examples": 3,
+            "status": "trained_not_activated",
+            "ineligible_reasons": [{"count": 8, "messages": ["Nguồn chưa có quyền huấn luyện."]}],
+            "last_run": {"status": "trained_not_activated", "training": {"completed_epochs": 2},
+                         "generation": {"before_pass_rate": .25, "after_pass_rate": .5}}}))
+        page.reload()
+        page.get_by_text("Chi tiết dữ liệu học", exact=True).click()
+        page.get_by_text("8 mẫu: Nguồn chưa có quyền huấn luyện.", exact=True).wait_for()
+        page.get_by_text("Lần huấn luyện gần nhất", exact=True).click()
+        page.get_by_text("Đã chạy 2 epoch hoàn chỉnh.", exact=True).wait_for()
+        page.get_by_text("Kiểm tra sinh văn bản: 25% → 50%.", exact=True).wait_for()
         assert not errors, errors
         browser.close()
     print(json.dumps({"passed": True, "viewports": [320, 768, 1024, 1440], "mocked_api": True}))

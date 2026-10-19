@@ -16,7 +16,12 @@ const labels = {
   student: "Học sinh viết bản nháp", student_draft: "Học sinh viết bản nháp",
   teacher: "Giáo viên phản biện", teacher_review: "Giáo viên phản biện",
   render: "Dựng video", rendering: "Dựng video", finalize: "Hoàn thiện bản tin",
-  idle: "Sẵn sàng", unavailable: "Chưa khả dụng", invalid_format: "Phản hồi chưa hợp lệ"
+  idle: "Sẵn sàng", unavailable: "Chưa khả dụng", invalid_format: "Phản hồi chưa hợp lệ",
+  unreviewed_draft: "Đã sinh bản viết", generated: "Đã sinh bản viết",
+  insufficient_eligible_data: "Chưa đủ mẫu phù hợp để học",
+  insufficient_independent_data: "Chưa đủ nhóm sự kiện độc lập",
+  activated: "Đã học và sử dụng bản mới", trained_not_activated: "Đã học; giữ bản đang dùng",
+  disabled: "Đã tắt học tự động", already_running: "Đang có một vòng học"
 };
 
 function el(tag, text, cls) {
@@ -330,6 +335,18 @@ async function openBriefing(id) {
   $("briefings").value = id;
   const box = $("output");
   box.replaceChildren(el("h3", briefing.title || briefing.script?.title || "Bản tin hoàn chỉnh", "final-title"));
+  if (briefing.mode === "extractive_fallback") {
+    box.append(el("p", "Bản tin dùng trích đoạn nguồn dự phòng vì phản hồi giáo viên chưa đạt kiểm tra.", "caption"));
+  }
+  if (briefing.status === "sources_changed") {
+    box.append(el("p", "Nguồn đã có thay đổi kể từ bản tin này. Chạy lại để lấy nội dung mới.", "job-error"));
+  }
+  if (briefing.workflow_result?.media_error) {
+    box.append(el("p", `Văn bản đã hoàn tất. Video gặp lỗi: ${briefing.workflow_result.media_error}`, "job-error"));
+  }
+  if (briefing.learning?.status === "failed") {
+    box.append(el("p", "Kết quả đã lưu; vòng học chưa hoàn tất. Xem phần Học tập để biết chi tiết.", "caption"));
+  }
   const layout = el("div", null, "final-layout");
   const copy = finalCopy(briefing);
   layout.append(copy, videoPane(briefing));
@@ -365,9 +382,29 @@ async function learning() {
   if (data.last_run) {
     const run = disclosure("Lần huấn luyện gần nhất");
     if (typeof data.last_run === "string") run.append(el("p", data.last_run));
-    else run.append(el("p", `${label(data.last_run.status)} · ${date(data.last_run.finished_at || data.last_run.created_at)}`),
-      el("p", data.last_run.message || "", "caption"));
+    else {
+      const result = data.last_run;
+      run.append(el("p", `${label(result.status)} · ${date(result.finished_at || result.created_at)}`));
+      if (result.message || result.error) run.append(el("p", result.message || result.error, "caption"));
+      if (result.training?.completed_epochs != null) {
+        run.append(el("p", `Đã chạy ${result.training.completed_epochs} epoch hoàn chỉnh.`));
+      }
+      if (result.generation) {
+        const percent = value => `${Math.round(Number(value) * 100)}%`;
+        run.append(el("p", `Kiểm tra sinh văn bản: ${percent(result.generation.before_pass_rate)} → ${percent(result.generation.after_pass_rate)}.`),
+          el("p", "Phép kiểm tra này đo lỗi sinh văn bản, chưa thay cho đánh giá toàn diện chất lượng bản tin.", "caption"));
+      }
+      if (result.required_examples) run.append(el("p", `Đang có ${result.eligible_examples || 0}/${result.required_examples} mẫu phù hợp.`));
+    }
     box.append(run);
+  }
+  if (data.ineligible_reasons?.length) {
+    const reasons = disclosure("Chi tiết dữ liệu học");
+    for (const group of data.ineligible_reasons) {
+      const descriptions = [...new Set(group.messages || [])];
+      reasons.append(el("p", `${group.count} mẫu: ${descriptions.join(" ")}`));
+    }
+    box.append(reasons);
   }
 }
 async function track(data, kind) {
@@ -390,15 +427,16 @@ async function poll() {
       state.jobs.set(job.id, job);
     }
     drawJobs();
-    for (const job of completed) {
-      if (["trends", "trends_refresh", "refresh_trends"].includes(job.kind)) await trends();
-      if (job.result?.briefing_id) {
-        await briefingList(job.result.briefing_id);
-        await openBriefing(job.result.briefing_id);
-      }
-      await learning();
+    if (completed.some(job => ["trends", "trends_refresh", "refresh_trends"].includes(job.kind))) await trends();
+    const latestResult = completed.find(job => job.result?.briefing_id);
+    if (latestResult) {
+      await briefingList(latestResult.result.briefing_id);
+      await openBriefing(latestResult.result.briefing_id);
     }
-    if (completed.length) await briefingList();
+    if (completed.length) {
+      await learning();
+      await briefingList();
+    }
   } catch (error) {
     show(`Chưa cập nhật được tiến trình: ${error.message}. Các kết quả hiện có được giữ lại.`, true);
   } finally { state.polling = false; }

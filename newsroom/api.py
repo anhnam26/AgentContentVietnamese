@@ -321,6 +321,11 @@ def create_app(settings=None):
     def stylesheet():
         return FileResponse(web / 'style.css', media_type='text/css')
 
+    @app.get('/favicon.ico', status_code=204)
+    def favicon():
+        from fastapi.responses import Response
+        return Response(status_code=204)
+
     return app
 
 
