@@ -40,6 +40,14 @@ class ScriptTests(unittest.TestCase):
                     'quote': self.topics[0]['evidence'][0]['text']}]
         self.assertFalse(check_script(script, self.topics, support)['passed'])
 
+    def test_generated_mixed_language_name_not_in_source_is_rejected(self):
+        script = extractive_script(self.topics)
+        text = 'Trong tình huống hư cấu, thư viện tổ chức đọc sách nhanhVictorian cho 15 người đăng ký.'
+        script['items'][0]['narration'] = text
+        claims = [{'topic_id': 't1', 'claim': text, 'evidence_id': 'P1',
+                   'quote': self.topics[0]['evidence'][0]['text']}]
+        self.assertFalse(check_script(script, self.topics, claims)['passed'])
+
     def test_model_cannot_self_approve_or_add_claims_in_intro(self):
         script = extractive_script(self.topics)
         script['intro'] = 'Tin đã được kiểm chứng tuyệt đối.'

@@ -59,6 +59,12 @@ def supported_rewrite(narration, evidence, ids, topic_id, claims):
             numbers = set(re.findall(r'\d+(?:[.,:/-]\d+)*', sentence))
             if not numbers.issubset(set(re.findall(r'\d+(?:[.,:/-]\d+)*', quote))):
                 continue
+            neutral_starts = {'theo', 'trong', 'vì', 'hiện', 'đây', 'các', 'một', 'sau', 'tuy',
+                              'đồng', 'nếu', 'cụ', 'với', 'trước', 'tại', 'do', 'như', 'về'}
+            names = {word.casefold() for word in re.findall(r'\b[^\W\d_]+\b', sentence)
+                     if any(char.isupper() for char in word)} - neutral_starts
+            if not names.issubset(words(quote)):
+                continue
             # A conservative consistency check, never a claim of independent factual verification.
             terms = words(sentence)
             if len(terms & words(quote)) / max(1, len(terms)) < .55:
@@ -140,6 +146,41 @@ def teacher_script(parsed, template):
     return {**template, 'items': output}, claims
 
 
+def review_with_teacher(provider, messages, script, topics, progress):
+    attempts = []
+    teacher = {}
+    for attempt in range(2):
+        try:
+            response = provider.complete(messages, max_tokens=5000)
+        except ProviderError as exc:
+            return {'status': 'unavailable', 'error': str(exc), 'attempts': attempts}, script, None
+        teacher = {k: v for k, v in response.items() if k != 'text'}
+        try:
+            parsed = parse_json(response['text'])
+            candidate, claims = teacher_script(parsed, script)
+            quality = check_script(candidate, topics, claims)
+            if quality['passed'] and len(topics) >= 3 and not 160 <= quality['word_count'] <= 310:
+                quality['passed'] = False
+                quality['errors'].append('Độ dài ngoài khung khoảng 60–120 giây')
+            teacher.update(status='completed', critique=parsed.get('critique'),
+                           proposed_script=candidate, proposal_quality=quality, claims=claims)
+        except (ValueError, TypeError, KeyError) as exc:
+            quality = {'passed': False, 'errors': [str(exc)[:300]]}
+            teacher.update(status='invalid_format', error=str(exc)[:300], proposal_quality=quality)
+        attempts.append({**teacher})
+        if quality['passed']:
+            return {**teacher, 'attempts': attempts}, candidate, claims
+        if attempt == 0:
+            progress('Teacher sửa lại câu chưa khớp nguồn', 65)
+            # Repair a completed response only; interrupted requests are never retried.
+            messages = messages + [{'role': 'assistant', 'content': response['text']},
+                        {'role': 'user', 'content': 'Sửa lại JSON vừa trả theo lỗi kiểm tra: '
+                         + '; '.join(quality['errors']) + '. Kiểm tra từng từ, tên và số với quote. '
+                         'Không tạo từ lạ hoặc trộn ngôn ngữ. Quote phải đúng đoạn evidence_id. '
+                         'Nếu khó viết lại, dùng nguyên câu nguồn. Trả đủ tất cả chủ đề.'}]
+    return {**teacher, 'attempts': attempts}, script, None
+
+
 def make_briefing(settings, store, provider, topic_ids, mode='student_teacher', title=None, progress=None):
     progress = progress or (lambda *_: None)
     if not 1 <= len(topic_ids) <= settings.max_topics or len(set(topic_ids)) != len(topic_ids):
@@ -182,28 +223,8 @@ def make_briefing(settings, store, provider, topic_ids, mode='student_teacher', 
         messages = [{'role': 'system', 'content': prompt},
                     {'role': 'user', 'content': json.dumps({'template': script, 'sources': source_bundle,
                                                           'untrusted_student': student}, ensure_ascii=False)}]
-        try:
-            response = provider.complete(messages, max_tokens=5000)
-            teacher = {k: v for k, v in response.items() if k != 'text'}
-            parsed = parse_json(response['text'])
-            candidate, candidate_claims = teacher_script(parsed, script)
-            candidate_quality = check_script(candidate, topics, candidate_claims)
-            if candidate_quality['passed'] and len(topics) >= 3 and not 160 <= candidate_quality['word_count'] <= 310:
-                candidate_quality['passed'] = False
-                candidate_quality['errors'].append('Độ dài đề xuất ngoài khung khoảng 60–120 giây')
-            teacher.update({'status': 'completed', 'critique': parsed.get('critique'),
-                            'proposed_script': candidate, 'proposal_quality': candidate_quality})
-            teacher['claims'] = candidate_claims
-            if candidate_quality['passed']:
-                script = candidate
-                accepted_claims = candidate_claims
-            else:
-                actual_mode = 'extractive_fallback'
-        except ProviderError as exc:
-            teacher = {'status': 'unavailable', 'error': str(exc)}
-            actual_mode = 'extractive_fallback'
-        except (ValueError, TypeError) as exc:
-            teacher.update({'status': 'invalid_format', 'error': str(exc)[:300]})
+        teacher, script, accepted_claims = review_with_teacher(provider, messages, script, topics, progress)
+        if not teacher.get('proposal_quality', {}).get('passed'):
             actual_mode = 'extractive_fallback'
     quality = check_script(script, topics, accepted_claims)
     quality['teacher_used'] = teacher.get('status') == 'completed'

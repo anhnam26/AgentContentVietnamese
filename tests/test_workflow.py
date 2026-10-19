@@ -69,10 +69,12 @@ class WorkflowTests(unittest.TestCase):
         store.put_topic({'id': 't1', 'query': 'thư viện', 'risks': [], 'evidence': [evidence]})
         class Teacher:
             def complete(self, messages, **kwargs):
-                payload = json.loads(messages[-1]['content'])
+                payload = json.loads(messages[1]['content'])
                 self.payload = payload
                 script = payload['template']
                 sentence = 'Trong ngày hôm nay, thư viện đã tổ chức đọc sách cho 15 người đăng ký.'
+                if len(messages) == 2:
+                    sentence = sentence.replace('15', '999')
                 script['items'][0]['narration'] = sentence
                 return {'request_id': 'receipt', 'model': 'test:free', 'text': json.dumps({
                     'critique': {'summary': 'Sửa số người theo nguồn'},
@@ -88,6 +90,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(brief['review_history'], [])
         self.assertTrue(brief['quality']['teacher_used'])
         self.assertEqual(brief['mode'], 'student_teacher')
+        self.assertEqual(len(brief['teacher_review']['attempts']), 2)
         self.assertEqual(brief['script']['items'][0]['narration'],
                          'Trong ngày hôm nay, thư viện đã tổ chức đọc sách cho 15 người đăng ký.')
         self.assertEqual(teacher.payload['sources'][0]['query'], 'thư viện')
