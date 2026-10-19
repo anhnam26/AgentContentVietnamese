@@ -13,6 +13,7 @@ PINNED = {'model.safetensors': MODEL_SHA,
           'tokenizer.model': '863945d0e4b656eee448fe84fc622e416677a378c6ab88e2153edd7611ab0355',
           'config.json': 'a61edf52416b017bde3384c95cefaab3b95ee548c2601036512a82a1b0efdc44'}
 _lock = threading.Lock()
+_REGISTRY_DEFAULT = object()
 
 
 def sha256(path):
@@ -97,18 +98,19 @@ def generate_text(model, tokenizer, evidence, max_new_tokens=120):
     return tokenizer.decode(generated)
 
 
-def student_draft(evidence: list[dict], max_new_tokens: int = 120, *, root=ROOT, adapter=None, progress=None) -> dict:
+def student_draft(evidence: list[dict], max_new_tokens: int = 120, *, root=ROOT, adapter=_REGISTRY_DEFAULT, progress=None) -> dict:
     if type(max_new_tokens) is not int or not 1 <= max_new_tokens <= 256:
         raise ValueError('max_new_tokens must be between 1 and 256')
     if not evidence or not all(isinstance(r, dict) and isinstance(r.get('text'), str) for r in evidence):
         raise ValueError('Evidence must contain text records')
-    # Loading per call bounds model lifetime; CPU inference leaves GPU training independent.
+    # Release weights after each request; the application serializes GPU jobs.
     import torch
     with _lock:
         torch.set_num_threads(4)
         device = 'cuda' if torch.cuda.is_available() else 'cpu'
         model, tokenizer = load_student(device)
-        if adapter is None:
+        if adapter is _REGISTRY_DEFAULT:
+            adapter = None
             registry = Path(root) / 'runs/newsroom/learning/active.json'
             if registry.is_file():
                 adapter = json.loads(registry.read_text(encoding='utf-8'))
@@ -116,4 +118,4 @@ def student_draft(evidence: list[dict], max_new_tokens: int = 120, *, root=ROOT,
             load_adapter(model, adapter, root)
         text = generate_text(model, tokenizer, evidence, max_new_tokens)
         return dict(text=text, model_id=MODEL_ID, adapter=adapter,
-                    model_sha256=MODEL_SHA, status='unreviewed_draft', device=device)
+                    model_sha256=MODEL_SHA, status='generated', device=device)

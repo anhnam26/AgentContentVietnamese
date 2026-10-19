@@ -8,6 +8,20 @@ from newsroom.store import Store, digest
 
 
 class LearningTests(unittest.TestCase):
+    def test_explicit_base_selection_ignores_stale_filesystem_registry(self):
+        import json
+        from unittest.mock import patch
+        from newsroom.student import student_draft
+        with tempfile.TemporaryDirectory() as directory:
+            registry = Path(directory) / 'runs/newsroom/learning/active.json'
+            registry.parent.mkdir(parents=True)
+            registry.write_text(json.dumps({'path': 'missing.safetensors'}))
+            with patch('newsroom.student.load_student', return_value=(object(), object())), \
+                 patch('newsroom.student.generate_text', return_value='Bản viết thử'):
+                result = student_draft([{'text': 'Nguồn'}], root=directory, adapter=None)
+            self.assertEqual(result['text'], 'Bản viết thử')
+            self.assertIsNone(result['adapter'])
+
     def test_restart_recovery_releases_interrupted_learning_without_claiming_training(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = Settings(root=Path(directory))

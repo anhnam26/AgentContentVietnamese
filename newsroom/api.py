@@ -229,7 +229,8 @@ def create_app(settings=None):
         def generate(progress):
             from .student import student_draft
             progress('Mô hình 110M đang viết', 20)
-            return student_draft(evidence, body.max_new_tokens)
+            return student_draft(evidence, body.max_new_tokens, root=settings.root,
+                                 adapter=store.config('active_student_checkpoint'))
         return jobs.submit('student', body.model_dump(), generate)
 
     @app.get('/api/briefings')
