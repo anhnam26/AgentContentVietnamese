@@ -18,6 +18,8 @@ from .pipeline import check_script, make_briefing, render_briefing
 from .provider import FreeOpenRouter, ProviderError
 from .settings import load_settings
 from .store import Store, digest
+from .trends import latest_trends, refresh_trends
+from .workflow import process, selected_trends
 
 
 class StrictBody(BaseModel):
@@ -35,8 +37,15 @@ class BriefBody(StrictBody):
 
 
 class PrepareBody(StrictBody):
-    max_topics: int = Field(default=3, ge=3, le=5)
+    max_topics: int = Field(default=3, ge=1, le=5)
     refresh: bool = True
+
+
+class ProcessBody(StrictBody):
+    trend_ids: list[str] = Field(default_factory=list, max_length=5)
+    max_topics: int = Field(default=3, ge=1, le=5)
+    render_video: bool = True
+    learn: bool = True
 
 
 class ScriptItem(StrictBody):
@@ -72,7 +81,7 @@ class ScheduleBody(StrictBody):
     enabled: bool
     hour: int = Field(default=19, ge=0, le=23)
     minute: int = Field(default=0, ge=0, le=59)
-    max_topics: int = Field(default=3, ge=3, le=5)
+    max_topics: int = Field(default=3, ge=1, le=5)
 
 
 def create_app(settings=None):
@@ -82,23 +91,17 @@ def create_app(settings=None):
     jobs = Jobs(store, settings.api_key)
 
     def daily(max_topics, progress, refresh=True):
-        result = (collect_fresh(settings, store, 24, lambda stage, percent: progress(stage, int(percent * .30)))
-                  if refresh else import_topics(settings, store))
-        topics = [t for t in store.list_topics() if t['id'] in result.get('topic_ids', [])
-                  and t.get('observed_in_latest_feed') and topic_is_fresh(t, settings.max_article_age_hours)]
-        selected = sorted(topics, key=lambda t: -t['score'])[:max_topics]
-        if len(selected) < 3:
-            raise ValueError('Chưa đủ 3 chủ đề mới có nội dung nguồn; cần kiểm tra collector')
-        briefing = make_briefing(settings, store, provider, [t['id'] for t in selected],
-                                progress=lambda stage, percent: progress(stage, 30 + int(percent * .35)))
-        return {'collection': result, **render_briefing(settings, store, briefing['briefing_id'],
-                lambda stage, percent: progress(stage, 65 + int(percent * .35)))}
+        if refresh:
+            refresh_trends(settings, store, lambda stage, percent: progress(stage, int(percent * .05)))
+        return process(settings, store, provider, {'max_topics': max_topics}, progress)
 
     scheduler = Scheduler(store, jobs, daily)
 
     @asynccontextmanager
     async def lifespan(app):
         jobs.recover()
+        from .learning import recover_learning
+        recover_learning(settings, store)
         scheduler.thread.start()
         yield
         scheduler.close()
@@ -164,6 +167,30 @@ def create_app(settings=None):
         return jobs.submit('collect', body.model_dump(),
                            lambda p: collect_fresh(settings, store, body.max_urls, p))
 
+    @app.get('/api/trends')
+    def trends():
+        return latest_trends(settings, store)
+
+    @app.post('/api/trends/refresh', status_code=202)
+    def refresh():
+        return jobs.submit('trends_refresh', {}, lambda p: refresh_trends(settings, store, p))
+
+    @app.post('/api/process', status_code=202)
+    def start_process(body: ProcessBody):
+        selected_trends(settings, store, body.trend_ids)
+        return jobs.submit('process', body.model_dump(),
+                           lambda p: process(settings, store, provider, body.model_dump(), p))
+
+    @app.get('/api/learning')
+    def learning():
+        from .learning import learning_status
+        return learning_status(settings, store)
+
+    @app.post('/api/learning/train', status_code=202)
+    def train():
+        from .learning import run_learning
+        return jobs.submit('learning', {}, lambda p: run_learning(settings, store, p))
+
     @app.post('/api/import')
     def import_existing():
         return import_topics(settings, store)
@@ -201,7 +228,7 @@ def create_app(settings=None):
         evidence = [e for t in body.topic_ids for e in store.topic(t)['evidence']]
         def generate(progress):
             from .student import student_draft
-            progress('Mô hình 110M sinh bản nháp chưa duyệt', 20)
+            progress('Mô hình 110M đang viết', 20)
             return student_draft(evidence, body.max_new_tokens)
         return jobs.submit('student', body.model_dump(), generate)
 

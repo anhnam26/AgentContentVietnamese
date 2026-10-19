@@ -13,13 +13,32 @@ class ScriptTests(unittest.TestCase):
         result = check_script(extractive_script(self.topics), self.topics)
         self.assertTrue(result['passed'])
         self.assertFalse(result['facts_verified'])
-        self.assertTrue(result['human_review_required'])
+        self.assertFalse(result['human_review_required'])
 
     def test_unknown_evidence_and_new_facts_blocked(self):
         for key, value in [('evidence_ids', ['invented']), ('narration', 'Thư viện đã nhận 100 người mới vào ngày hôm qua.')]:
             script = extractive_script(self.topics)
             script['items'][0][key] = value
             self.assertFalse(check_script(script, self.topics)['passed'])
+
+    def test_teacher_paraphrase_requires_sentence_evidence_and_preserves_numbers(self):
+        script = extractive_script(self.topics)
+        text = 'Trong tình huống hư cấu, 15 người đăng ký hoạt động đọc sách tại thư viện.'
+        script['items'][0]['narration'] = text
+        support = [{'topic_id': 't1', 'claim': text, 'evidence_id': 'P1',
+                    'quote': self.topics[0]['evidence'][0]['text']}]
+        self.assertTrue(check_script(script, self.topics, support)['passed'])
+        script['items'][0]['narration'] = text.replace('15', '100')
+        support[0]['claim'] = script['items'][0]['narration']
+        self.assertFalse(check_script(script, self.topics, support)['passed'])
+
+    def test_unrelated_or_incomplete_teacher_support_is_rejected(self):
+        script = extractive_script(self.topics)
+        text = 'Thư viện đã tổ chức hoạt động đọc sách cho người đăng ký. Khu vườn bị đóng cửa.'
+        script['items'][0]['narration'] = text
+        support = [{'topic_id': 't1', 'claim': text.split('. ')[0] + '.', 'evidence_id': 'P1',
+                    'quote': self.topics[0]['evidence'][0]['text']}]
+        self.assertFalse(check_script(script, self.topics, support)['passed'])
 
     def test_model_cannot_self_approve_or_add_claims_in_intro(self):
         script = extractive_script(self.topics)

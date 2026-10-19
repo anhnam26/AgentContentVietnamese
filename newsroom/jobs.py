@@ -29,6 +29,7 @@ class Jobs:
             raise KeyError('Không tìm thấy tác vụ')
         row = rows[0]
         row['result'] = json.loads(row['result']) if row['result'] else None
+        row['events'] = self.store.query('SELECT stage,progress,created_at FROM job_events WHERE job_id=? ORDER BY id', (identifier,))
         return row
 
     def list(self):
@@ -44,16 +45,23 @@ class Jobs:
             self.store.execute('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?)',
                                (identifier, kind, 'queued', 'Chờ xử lý', 0, None,
                                 encoded({'request_key': key}), stamp, stamp))
+            self.store.execute('INSERT INTO job_events(job_id,stage,progress,created_at) VALUES(?,?,?,?)',
+                               (identifier, 'Chờ xử lý', 0, stamp))
             self.executor.submit(self._run, identifier, function)
             return {'job_id': identifier, 'status': 'queued'}
 
     def _run(self, identifier, function):
         def progress(stage, percent):
-            self.store.execute('UPDATE jobs SET stage=?,progress=?,updated_at=? WHERE id=?',
-                               (str(stage)[:200], max(0, min(100, int(percent))), now(), identifier))
+            stage, percent, stamp = str(stage)[:200], max(0, min(100, int(percent))), now()
+            with self.store.connection() as db:
+                db.execute('UPDATE jobs SET stage=?,progress=?,updated_at=? WHERE id=?',
+                           (stage, percent, stamp, identifier))
+                db.execute('INSERT INTO job_events(job_id,stage,progress,created_at) VALUES(?,?,?,?)',
+                           (identifier, stage, percent, stamp))
         self.store.execute("UPDATE jobs SET status='running',updated_at=? WHERE id=?", (now(), identifier))
         try:
             result = function(progress)
+            progress('Hoàn tất', 100)
             self.store.execute("UPDATE jobs SET status='completed',stage='Hoàn tất',progress=100,result=?,updated_at=? WHERE id=?",
                                (encoded(result), now(), identifier))
         except Exception as exc:

@@ -44,6 +44,26 @@ class ProviderTests(unittest.TestCase):
             self.client().complete([], model='vendor/paid')
         self.assertEqual(self.posts, 0)
 
+    def test_any_nonzero_price_dimension_is_rejected(self):
+        self.assertFalse(is_free_model({'id': 'vendor/model:free', 'pricing': {
+            'prompt': '0', 'completion': '0', 'web_search': '0.01'}}))
+        self.assertFalse(is_free_model({'id': 'vendor/model:free', 'pricing': {
+            'prompt': '0', 'completion': '0', 'audio': None}}))
+
+    def test_only_matching_documented_provider_policy_enters_training_receipt(self):
+        folder = self.root / 'configs'
+        folder.mkdir()
+        policy = {'permission': 'explicit_training_permission', 'reference': 'https://example.org/terms',
+                  'verified_at': '2026-10-20', 'model': self.settings.selected_model,
+                  'provider': 'TestProvider'}
+        (folder / 'provider_policies.json').write_text(json.dumps({self.settings.selected_model: policy}))
+        client = self.client()
+        # No attested provider in the reply: model-level permission must not leak across providers.
+        result = client.complete([{'role': 'user', 'content': 'policy fixture'}])
+        self.assertNotIn('training_terms', result)
+        self.assertEqual(client.training_terms(self.settings.selected_model, 'TestProvider'), policy)
+        self.assertIsNone(client.training_terms(self.settings.selected_model, 'OtherProvider'))
+
     def test_cache_prevents_duplicate_post_and_contains_no_secret(self):
         client = self.client()
         first = client.complete([{'role': 'user', 'content': 'Xin chào'}])

@@ -22,7 +22,7 @@ def is_free_model(model):
     prices = model.get('pricing', {})
     try:
         return all(Decimal(str(prices.get(k, '1'))) == 0 for k in ('prompt', 'completion')) and all(
-            Decimal(str(v)) == 0 for k, v in prices.items() if k in ('image', 'request', 'internal_reasoning'))
+            Decimal(str(v)) == 0 for v in prices.values())
     except (InvalidOperation, TypeError, ValueError):
         return False
 
@@ -43,6 +43,17 @@ class FreeOpenRouter:
         self.client = client or httpx.Client(base_url='https://openrouter.ai/api/v1',
                                             timeout=httpx.Timeout(150, connect=20), trust_env=False)
         self.lock = threading.Lock()
+
+    def training_terms(self, model, provider):
+        path = self.settings.root / 'configs/provider_policies.json'
+        if not path.is_file() or not provider:
+            return None
+        policy = json.loads(path.read_text(encoding='utf-8-sig')).get(model, {})
+        if (policy.get('permission') == 'explicit_training_permission'
+                and policy.get('model') == model and policy.get('provider') == provider
+                and policy.get('reference') and policy.get('verified_at')):
+            return policy
+        return None
 
     def catalog(self):
         try:
@@ -119,7 +130,12 @@ class FreeOpenRouter:
                 result = {'id': raw.get('id'), 'model': model, 'actual_model': actual,
                           'usage': raw.get('usage', {}), 'text': text, 'cached': False,
                           'request_id': request_id, 'price_verified_zero': True,
+                          'cost_receipt_verified_zero': raw.get('usage', {}).get('cost') is not None,
                           'catalog_check': {'id': model, 'pricing': catalog[model]['pricing'], 'checked_at': stamp}}
+                result['provider'] = raw.get('provider')
+                terms = self.training_terms(model, raw.get('provider'))
+                if terms:
+                    result['training_terms'] = terms
                 self._finish(request_id, 'completed', result)
                 return result
             except (KeyError, IndexError, TypeError, ValueError, InvalidOperation) as exc:

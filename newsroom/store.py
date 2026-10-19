@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS provider_requests(id TEXT PRIMARY KEY, cache_key TEXT
     error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS provider_cache ON provider_requests(cache_key,created_at);
 CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS job_events(id INTEGER PRIMARY KEY, job_id TEXT NOT NULL,
+    stage TEXT NOT NULL, progress INTEGER NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS job_events_job ON job_events(job_id,id);
 '''
 
 
@@ -87,7 +90,7 @@ class Store:
         identifier = data['id']
         with self.connection() as db:
             old = db.execute('SELECT revision,status FROM topics WHERE id=?', (identifier,)).fetchone()
-            status = old['status'] if old and old['revision'] == revision else 'needs_review'
+            status = old['status'] if old and old['revision'] == revision else 'available'
             db.execute('INSERT INTO topics VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET '
                        'query=excluded.query,revision=excluded.revision,data=excluded.data,'
                        'status=excluded.status,updated_at=excluded.updated_at',
@@ -167,7 +170,7 @@ class Store:
         revision = digest(obj.get('assets') if stage == 'video' else obj.get('script'))
         return bool(rows and rows[-1]['decision'] == 'approved' and rows[-1]['revision'] == revision)
 
-    def save_briefing(self, obj, status='needs_review'):
+    def save_briefing(self, obj, status='text_ready'):
         stamp = now()
         with self.connection() as db:
             db.execute('INSERT INTO briefings VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET '
@@ -193,7 +196,7 @@ class Store:
             prefix = assets.get('generation', '')
             filename = (prefix + '--' if prefix else '') + assets['video']
             obj['video_url'] = f'/api/assets/{identifier}/{filename}'
-            status = 'sources_changed' if changed else 'video_needs_review'
+            status = 'sources_changed' if changed else 'completed'
             db.execute('UPDATE briefings SET data=?,status=?,updated_at=? WHERE id=?',
                        (encoded(obj), status, now(), identifier))
         return {'briefing_id': identifier, 'video_url': obj['video_url'],
@@ -218,7 +221,7 @@ class Store:
             obj.pop('duration_seconds', None)
             obj['topic_revisions'] = expected_revisions
             db.execute('UPDATE briefings SET data=?,status=?,updated_at=? WHERE id=?',
-                       (encoded(obj), 'needs_review', now(), identifier))
+                       (encoded(obj), 'text_ready', now(), identifier))
             db.execute('INSERT INTO reviews(entity_type,entity_id,stage,decision,notes,revision,created_at) VALUES(?,?,?,?,?,?,?)',
                        ('briefing', identifier, 'script', 'changes_requested', 'Biên tập viên cập nhật kịch bản; thu hồi duyệt/video cũ', digest(script), now()))
         return self.briefing(identifier)

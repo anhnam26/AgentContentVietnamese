@@ -33,7 +33,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/backup', headers={'origin': 'https://evil.invalid'}).status_code, 403)
         self.assertEqual(self.client.get('/api/status').json()['provider']['configured'], False)
 
-    def test_extractive_job_finishes_and_approval_is_not_automatic(self):
+    def test_extractive_job_returns_text_without_manual_approval(self):
         response = self.client.post('/api/briefings', json={'topic_ids': ['t0', 't1', 't2'], 'mode': 'extractive'})
         self.assertEqual(response.status_code, 202)
         identifier = response.json()['job_id']
@@ -45,7 +45,8 @@ class APITests(unittest.TestCase):
         self.assertEqual(job['status'], 'completed', job)
         bid = job['result']['briefing_id']
         brief = self.client.get('/api/briefings/' + bid).json()
-        self.assertEqual(brief['status'], 'needs_review')
+        self.assertEqual(brief['status'], 'text_ready')
+        self.assertFalse(brief['quality']['human_review_required'])
         self.assertEqual(brief['review_history'], [])
         self.assertEqual(self.client.post(f'/api/briefings/{bid}/review', json={'decision': 'approved'}).status_code, 400)
         for n in range(3):
@@ -56,7 +57,7 @@ class APITests(unittest.TestCase):
         script['title'] = 'Bản tin đã biên tập'
         response = self.client.put(f'/api/briefings/{bid}/script', json={'script': script})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()['status'], 'needs_review')
+        self.assertEqual(response.json()['status'], 'text_ready')
         self.assertFalse(self.app.state.store.has_approval(bid, 'script'))
 
     def test_invalid_inputs_do_not_start_jobs(self):
@@ -64,7 +65,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/briefings', json={'topic_ids': ['unknown']}).status_code, 404)
         self.assertEqual(self.client.put('/api/scheduler', json={'enabled': True, 'hour': 25}).status_code, 422)
         self.assertEqual(self.client.get('/api/scheduler').json()['enabled'], False)
-        self.assertEqual(self.client.post('/api/prepare', json={'max_topics': 2}).status_code, 422)
+        self.assertEqual(self.client.post('/api/prepare', json={'max_topics': 0}).status_code, 422)
 
     def test_asset_generation_and_checksum_are_enforced(self):
         bid, generation = 'asset-test', 'a' * 32

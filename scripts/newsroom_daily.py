@@ -25,8 +25,11 @@ def main():
                 print(message, flush=True)
                 previous = message
             if job['status'] == 'completed':
-                print('Bản xem trước:', 'http://127.0.0.1:8765' + job['result']['video_url'])
-                print('Mở ứng dụng để đối chiếu nguồn và duyệt. Không có thao tác đăng bài.')
+                result = job['result']
+                print('Kết quả:', 'http://127.0.0.1:8765' + result.get('video_url', '/'))
+                if result.get('media_error'):
+                    print('Văn bản đã lưu; video chưa tạo được:', result['media_error'])
+                print('Mở ứng dụng để xem văn bản và tải tệp.')
                 return 0
             if job['status'] in ('failed', 'interrupted'):
                 print(job['error'], file=sys.stderr)

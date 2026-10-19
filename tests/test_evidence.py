@@ -1,4 +1,6 @@
 from pathlib import Path
+from contextlib import closing
+from datetime import datetime, timezone, timedelta
 import json
 import tempfile
 import unittest
@@ -23,7 +25,7 @@ class EvidenceTests(unittest.TestCase):
         self.store.review('briefing', 'b1', 'approved', stage='script')
         self.topic['evidence'][0]['text'] = 'Dữ kiện đã thay đổi.'
         self.store.put_topic(self.topic)
-        self.assertEqual(self.store.topic('one')['status'], 'needs_review')
+        self.assertEqual(self.store.topic('one')['status'], 'available')
         self.assertEqual(self.store.briefing('b1')['status'], 'sources_changed')
         with self.assertRaises(ValueError):
             self.store.review('briefing', 'b1', 'approved', stage='script')
@@ -101,13 +103,17 @@ class EvidenceTests(unittest.TestCase):
         (directory/'article_reports/latest.json').write_text(json.dumps(report), encoding='utf-8')
         source = {'sources': [{'url': url, 'discoveries': [{'context': {'query': 'thư viện'}}]}]}
         (directory/'source_reports/latest.json').write_text(json.dumps(source), encoding='utf-8')
-        feed = directory/'daily/current.json'
-        feed.write_text(json.dumps({'trends': [{'query': 'thư viện', 'related_news': [{'url': url}]}]}), encoding='utf-8')
+        from scripts.trending_store import open_store, save_fetch
+        stamp = datetime.now(timezone.utc)
+        with closing(open_store(directory / 'trends.sqlite')) as db:
+            save_fetch(db, 'VN', stamp, 'https://trends.google.com/trending/rss?geo=VN',
+                       [{'query': 'thư viện', 'normalized_query': 'thư viện', 'news': [{'url': url}]}])
         import_topics(settings, self.store)
         topic = next(t for t in self.store.list_topics() if t['query'] == 'thư viện')
         self.assertTrue(topic['observed_in_latest_feed'])
         self.assertFalse(topic['evidence'][0]['training_eligible'])
-        feed.write_text(json.dumps({'trends': []}), encoding='utf-8')
+        with closing(open_store(directory / 'trends.sqlite')) as db:
+            save_fetch(db, 'VN', stamp + timedelta(seconds=1), 'https://trends.google.com/trending/rss?geo=VN', [])
         import_topics(settings, self.store)
         topic = self.store.topic(topic['id'])
         self.assertFalse(topic['observed_in_latest_feed'])

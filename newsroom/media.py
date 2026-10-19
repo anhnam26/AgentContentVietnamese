@@ -116,7 +116,7 @@ def _speech(text, cache):
         _edge_unavailable = True
         try:
             _google_speech(text, staging)
-            provider, warning = 'google_translate_tts:vi', 'Unofficial free speech endpoint; availability is not guaranteed. Human listening review required.'
+            provider, warning = 'google_translate_tts:vi', 'Giọng đọc từ endpoint miễn phí; tính sẵn sàng phụ thuộc dịch vụ.'
         except Exception as google_error:
             executable = _local_executable()
             if not executable:
@@ -124,7 +124,7 @@ def _speech(text, cache):
             environment = dict(os.environ)
             environment['ESPEAK_DATA_PATH'] = str(Path(executable).parent)
             _run([executable, '-v', 'vi', '-s', '155', '-w', staging, text], env=environment)
-            provider, warning = 'espeak-ng:vi', 'Local synthetic voice is robotic; human listening review required.'
+            provider, warning = 'espeak-ng:vi', 'Giọng đọc tại máy; ngữ điệu còn máy móc.'
     finally:
         temp.unlink(missing_ok=True)
     duration = audio_duration(staging)
@@ -205,7 +205,7 @@ def _card(path, title, headline, index, evidence, preview):
     footer = 'Nguồn: ' + (', '.join(map(str, evidence)) if evidence else 'Xem hồ sơ nguồn trong ứng dụng')
     for i, line in enumerate(_wrap(draw, footer, _font(24), 900)[:2]):
         draw.text((80, 1775+i*32), line, font=_font(24), fill='#a9b9cd')
-    draw.text((80, 1860), 'BẢN XEM TRƯỚC • CHƯA DUYỆT' if preview else 'CẦN KIỂM DUYỆT TRƯỚC KHI SỬ DỤNG', font=_font(25, True), fill='#ffc97a')
+    draw.text((80, 1860), 'BẢN TIN VIỆT • ĐỒ HỌA MINH HỌA', font=_font(25, True), fill='#ffc97a')
     image.save(path)
 
 
@@ -285,7 +285,7 @@ def render_video(script: dict, output_dir: Path, *, preview: bool = True, progre
     for segment in segments:
         segment.unlink()
     assets = [dict(filename=p.name, bytes=p.stat().st_size, sha256=_hash(p)) for p in sorted(output_dir.iterdir()) if p.is_file() and p.name != 'manifest.json']
-    manifest = dict(video='video.mp4', audio='audio.wav', subtitles=['captions.srt','captions.ass'], assets=assets, duration_seconds=decoded_duration, width=1080, height=1920, codec='h264', fps=24, preview=preview, illustration_mode='original_editorial_typography', speech=speech_meta, segments=[dict(start=c['start'],end=c['end'],text=c['text']) for c in cues], quality=dict(audio_decoded=True, video_decoded=True, human_review_required=True, approved=False, caption_timing='word-weighted within exact synthesized segment duration', ai_images_available=False))
+    manifest = dict(video='video.mp4', audio='audio.wav', subtitles=['captions.srt','captions.ass'], assets=assets, duration_seconds=decoded_duration, width=1080, height=1920, codec='h264', fps=24, preview=preview, illustration_mode='original_editorial_typography', speech=speech_meta, segments=[dict(start=c['start'],end=c['end'],text=c['text']) for c in cues], quality=dict(audio_decoded=True, video_decoded=True, human_review_required=False, caption_timing='word-weighted within exact synthesized segment duration', ai_images_available=False))
     (output_dir/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), 'utf-8')
     if progress:
         progress('completed', 1.0)

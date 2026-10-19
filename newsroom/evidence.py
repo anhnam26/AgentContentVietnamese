@@ -94,9 +94,8 @@ def import_topics(settings, store):
     versions = {v['id']: v for v in articles['versions']}
     policies_path = settings.root / 'configs/source_policies.json'
     policies = json.loads(policies_path.read_text(encoding='utf-8')) if policies_path.is_file() else {}
-    daily_paths = list((directory / 'daily').glob('*.json'))
-    latest_feed = (json.loads(max(daily_paths, key=lambda p: p.stat().st_mtime).read_text(encoding='utf-8'))
-                   if daily_paths else {'trends': []})
+    from .trends import latest_trends
+    latest_feed = latest_trends(settings, store)
     observed = {t['query']: {n['url'] for n in t['related_news']} for t in latest_feed['trends']}
     groups = {}
     for source in articles['sources']:
@@ -140,7 +139,7 @@ def import_topics(settings, store):
             if len(hosts) < 2:
                 risks.append('Mới có một nguồn nội dung; chưa có đối chứng độc lập')
             if re.search(r'tử vong|ma túy|truy tố|khởi tố|tử tù|sức khỏe|thuốc|dưới 16', ' '.join(bucket['titles']), re.I):
-                risks.append('Nội dung nhạy cảm: cần người biên tập kiểm chứng kỹ')
+                risks.append('Nội dung nhạy cảm; kết quả chỉ dựa trên các nguồn được dẫn')
             anchor = sorted(e['url'] for e in unique)[0]
             identifier = digest({'query': query, 'anchor': anchor})[:20]
             score = round(min(100, 35 + len(hosts) * 12 + min(15, len(unique) * 2) - len(risks) * 4), 1)
@@ -162,7 +161,7 @@ def topic_is_fresh(topic, maximum_hours):
         and vietnamese_text(e['text']) for e in topic['evidence'])
 
 
-def collect_fresh(settings, store, max_urls=12, progress=None):
+def collect_fresh(settings, store, max_urls=12, progress=None, *, queries=None, refresh=True):
     # Existing stdlib collectors retain their own locking, robots and pinned-IP safeguards.
     import sys
     scripts = str(settings.root / 'scripts')
@@ -175,11 +174,17 @@ def collect_fresh(settings, store, max_urls=12, progress=None):
     progress = progress or (lambda *_: None)
     with run_lock(settings.collector):
         progress('Đọc Google Trends Việt Nam', 10)
-        collected = collect(trends_config(settings.root / 'configs/trending_daily.json'), settings.collector)
-        exported = export_daily(trends_config(settings.root / 'configs/trending_daily.json'), settings.collector)
+        collected = collect(trends_config(settings.root / 'configs/trending_daily.json'), settings.collector) if refresh else {}
+        from .trends import latest_trends
+        snapshot = latest_trends(settings, store)
         progress('Tải nguồn bài viết theo robots.txt', 30)
         config = sources_config(settings.root / 'configs/trend_sources.json') | {'max_urls': max_urls}
-        entries = input_entries(report=Path(exported['json']))
+        entries = [{'url': n['url'], 'input_sha256': digest(snapshot),
+                    'context': {'kind': 'trends_rss', 'query': t['query'], 'title': n.get('title', ''),
+                                'source': n.get('source'), 'geo': 'VN',
+                                'report_generated_at': snapshot['updated_at'], 'metadata_verified': False}}
+                   for t in snapshot['trends'] if queries is None or t['query'] in queries
+                   for n in t['related_news']]
         # Spread the bounded retrieval budget over different trends, rather than exhausting it on one query.
         entries.sort(key=lambda e: (e['context'].get('query', ''), e['url']))
         queues = {}
