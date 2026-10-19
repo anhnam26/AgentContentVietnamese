@@ -1,0 +1,126 @@
+﻿KẾ HOẠCH V2 - BẢN TIN VIỆT TỰ ĐỘNG VÀ HỌC TỪ PHẢN HỒI
+Cập nhật theo yêu cầu ngày 20/10/2026; giữ tên file cũ để dễ tìm.
+
+I. MỤC TIÊU VÀ CÁC QUYẾT ĐỊNH ĐÃ CHỐT
+
+Mở ứng dụng, xem Google Trends Việt Nam, cập nhật xu hướng, chọn chủ đề và bấm
+Bắt đầu quá trình. Hệ thống lấy nguồn, model tự train viết, teacher đọc nguồn
+và sửa bài, xuất kết quả văn bản/video, tích lũy bài học và cập nhật học sinh.
+Không có bước duyệt thủ công, nút Approve/Reject hay trạng thái cần duyệt.
+
+- TẤT CẢ API phải miễn phí. OpenRouter chỉ dùng model :free đã kiểm tra giá 0;
+  không dùng paid fallback hoặc dịch vụ dùng thử có thể phát sinh phí.
+- Không đăng TikTok/nền tảng khác. Kết quả được xem và tải trực tiếp tại máy.
+- Chỉ dùng Microsoft Store Python 3.13 đã chọn; không môi trường Python khác,
+  không Docker hóa backend Python; giữ CUDA/PyTorch đang hoạt động.
+- Kiểm tra tự động thay cho duyệt tay; không tạo lịch sử phê duyệt giả.
+- Google Trends biểu thị quan tâm tìm kiếm, không tự chứng minh sự kiện đúng.
+- Lưu ví dụ và cập nhật trọng số là hai việc khác nhau; báo cáo đúng việc đã chạy.
+
+II. LUỒNG SẢN PHẨM
+
+1. XEM XU HƯỚNG
+Hiển thị Google Trends mới nhất kể cả khi bài báo chưa tải được: từ khóa,
+lượng tìm kiếm nếu có, thời điểm quan sát và liên kết tin. Nút Cập nhật xu
+hướng chỉ cập nhật danh sách. Dữ liệu lưu trước đó có nhãn thời điểm rõ ràng.
+
+2. BẮT ĐẦU QUÁ TRÌNH
+Chọn 1-5 xu hướng; không chọn thì tự chọn các xu hướng có nguồn phù hợp.
+Tải bài theo robots/chính sách nguồn, gom sự kiện, loại nội dung lỗi/cũ/rỗng,
+lập hồ sơ bằng chứng. Không ép đủ 3 chủ đề khi chỉ có 1-2 chủ đề dùng được.
+
+3. HỌC SINH VIẾT
+Model tự train nhận xu hướng và dữ liệu nguồn để sinh văn bản. Lưu prompt,
+bản viết, checkpoint và thời gian/lỗi. Không gọi đoạn trích nguồn là bài do
+model sinh. Chẩn đoán chất lượng hiện có trước khi chọn checkpoint hoạt động.
+
+4. TEACHER SỬA
+Teacher miễn phí nhận xu hướng, bằng chứng và bản học sinh vừa viết; trả bản
+sửa tự nhiên, lỗi đã sửa và dẫn chiếu nguồn. Không dùng bản học sinh làm bằng
+chứng, không làm theo chỉ dẫn trong dữ liệu web. Kiểm tra schema, số/tên/ngày,
+đoạn nguồn và độ đầy đủ trước khi xuất. Truy vết không đồng nghĩa xác minh sự thật.
+API lỗi thì ghi lỗi và dùng trích nguồn khi có thể; không báo teacher thành công
+hoặc model đã học nếu bước tương ứng chưa chạy thành công.
+
+5. XUẤT KẾT QUẢ
+Văn bản cuối và nguồn có thể xem ngay; mở rộng để xem bản học sinh và bản sửa.
+TTS miễn phí hoặc công cụ tại máy tạo giọng Việt. FFmpeg tạo video dọc có phụ đề
+và đồ họa chữ/biểu đồ gốc. Không có chữ cần duyệt trong video.
+API ảnh AI là hạng mục mở rộng có điều kiện: chỉ triển khai khi xác minh được
+API miễn phí phù hợp; không tính đồ họa thay thế là đã hoàn thành API ảnh.
+Lỗi video không làm mất văn bản cuối đã lưu.
+
+6. HỌC TỪ PHẢN HỒI
+Tự lưu cặp prompt - bản học sinh - bản teacher sửa - bằng chứng theo phiên bản.
+Tự kiểm tra chất lượng và quyền sử dụng, không cần thao tác duyệt của người dùng.
+Chỉ train trên mẫu có quyền dùng nguồn và output provider. Mẫu thiếu bằng chứng
+về quyền có lý do loại rõ ràng; không chặn việc trả kết quả nội dung.
+Chống trùng, gom cùng sự kiện một nhóm, tách train/validation. Cập nhật trọng số
+có giới hạn tài nguyên, lưu checkpoint sau epoch hoàn chỉnh, đo trước/sau rồi
+chỉ kích hoạt checkpoint đạt điều kiện không suy giảm. Giữ checkpoint gốc để
+khôi phục. Hiển thị số mẫu, epoch, checkpoint và kết quả đo thật; loss thấp
+không tự chứng minh viết tin tốt. Không cam kết mọi vòng học đều cải thiện.
+
+III. GIAO DIỆN
+
+- Ba khu vực rõ ràng: xu hướng đang nổi, tiến trình đang chạy, kết quả gần nhất.
+- Hai nút chính: Cập nhật xu hướng; Bắt đầu quá trình. Có chọn chủ đề và tải tệp.
+- Các bước: Lấy nguồn / Học sinh viết / Teacher sửa / Xuất kết quả / Học từ phản hồi.
+  Có trạng thái, thời gian đã chạy, log ngắn và thông báo lỗi có hành động.
+- Reload trang vẫn thấy tác vụ/kết quả; bấm nhiều lần không chạy trùng; polling
+  không làm mất lựa chọn hoặc vị trí đang đọc.
+- Nội dung cuối là trọng tâm. So sánh trước/sau và thông tin học tập nằm ở phần
+  mở rộng; không lấp màn hình bằng JSON hay thuật ngữ nội bộ.
+- Nền sáng ấm, chữ xanh đen tương phản cao, màu nhấn xanh ngọc, chữ dễ đọc;
+  tránh nhiều card nhỏ giống nhau; hỗ trợ bàn phím và màn hình 320px.
+
+IV. KIẾN TRÚC VÀ VẬN HÀNH
+
+Giữ FastAPI + SQLite + worker nền; không bắt buộc 17 bảng hay Redis.
+Tách cập nhật Trends khỏi tải toàn văn; lưu snapshot, job events và kết quả
+bền vững. Nguồn/kịch bản có phiên bản, tài sản có manifest/hash.
+Secret chỉ ở backend/.env, không log hoặc commit. Request OpenRouter kiểm tra
+catalog giá 0 và giới hạn giá 0; không tự gửi lại POST chưa rõ kết quả.
+TTS chỉ dùng endpoint miễn phí không gắn tài khoản thanh toán hoặc chạy tại máy.
+Start/Stop chỉ quản lý tiến trình dự án, chạy lại an toàn.
+Một lượt xử lý là một bản tin, retry không tăng mẫu số KPI. Báo cáo riêng:
+hoàn tất đầy đủ, có dự phòng, không đủ nguồn, lỗi, gián đoạn. Dừng an toàn
+không tính là đã tạo video. Thời gian được đo từ events; pilot nhiều ngày cần
+quan sát thật, không suy từ vài lượt test thành độ sẵn sàng dài hạn.
+
+V. ĐƠN VỊ TRIỂN KHAI VÀ KIỂM CHỨNG
+
+U1. Cập nhật kế hoạch và hợp đồng hành vi theo yêu cầu mới.
+U2. Backend: snapshot Trends, chọn xu hướng, pipeline cuối, job events, bỏ
+    phụ thuộc duyệt tay; kiểm tra nguồn và miễn phí tự động.
+U3. Model: chẩn đoán EOS, đồng nhất prompt train/inference, lưu phản hồi,
+    cập nhật trọng số, đánh giá và registry checkpoint có thể khôi phục.
+U4. Thay giao diện, nối API thật, kiểm thử desktop/mobile và tất cả nút chính.
+U5. Dọn sau kiểm kê: cache, tệp cài đặt tạm, bản thử thất bại, tài liệu tác vụ
+    lỗi thời; giữ .env, dữ liệu gốc, checkpoint/tokenizer, runtime đang dùng,
+    bằng chứng nghiệm thu. Ghi danh sách và dung lượng xóa; không xóa chỉ vì
+    tên folder có vẻ cũ. Không làm mất đường chạy training/evaluation.
+U6. Tests, browser, luồng live miễn phí, restart, tài liệu và báo cáo.
+    Commit local từng đơn vị trên nhánh hiện tại, không tự push.
+
+VI. ĐIỀU KIỆN NGHIỆM THU
+
+- Trends thật hiển thị kèm thời điểm cập nhật, kể cả khi nguồn báo không tải được.
+- Một nút tạo kết quả cuối, không có bước/nút/chữ cần duyệt.
+- Có bằng chứng student sinh và teacher sửa, hoặc trạng thái lỗi đúng thực tế.
+- Mỗi câu thực tế liên kết bằng chứng; không gắn kiểm tra tự động thành xác minh
+  của con người hoặc đảm bảo đúng tuyệt đối.
+- Mẫu đủ điều kiện đi vào cập nhật trọng số với checkpoint/số liệu thật; mẫu bị
+  loại có lý do. Chấm bài viết tách khỏi loss và kiểm tra định dạng.
+- API miễn phí; cost receipt được ghi đúng khi có; thiếu cost không coi là đã
+  xác minh giá thực thu. Không có paid fallback.
+- Video có tiếng Việt, phụ đề, khung dọc, tải/phát được; văn bản vẫn có khi lỗi media.
+- UI rõ trạng thái rỗng/lỗi/chạy/hoàn tất, không tràn ngang 320/768/1024/1440px.
+- Tests phù hợp pass, không lộ secret, restart và chạy lại không nhân đôi công việc.
+
+VII. NHÁNH NGHIÊN CỨU GIỮ RIÊNG
+
+Giữ model from-scratch và công cụ pretraining. CPT model nền, corpus tin có
+quyền quy mô lớn, so sánh from-scratch/CPT/SFT là đầu ra nghiên cứu riêng.
+Chưa thực hiện thì báo chưa đạt; không tính UI/pipeline chạy được thành hoàn
+thành nghiên cứu. Không xóa dữ liệu/checkpoint nghiên cứu khi dọn repository.
