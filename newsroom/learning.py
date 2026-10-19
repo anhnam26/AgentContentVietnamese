@@ -23,7 +23,127 @@ def _init(store):
           id TEXT PRIMARY KEY, briefing_id TEXT NOT NULL, data TEXT NOT NULL,
           eligible INTEGER NOT NULL, reasons TEXT NOT NULL, trained_run TEXT, created_at TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS learning_runs(
-          id TEXT PRIMARY KEY, status TEXT NOT NULL, report TEXT NOT NULL, created_at TEXT NOT NULL);''')
+          id TEXT PRIMARY KEY, status TEXT NOT NULL, report TEXT NOT NULL, created_at TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS learning_split_roles(
+          token TEXT PRIMARY KEY, role TEXT NOT NULL);''')
+
+
+def _split_tokens(record):
+    tokens = {'topic:' + str(t) for t in record.get('provenance', {}).get('topic_ids', [])}
+    for source in record.get('evidence', []):
+        for key in ('article_id', 'payload_sha256', 'text_sha256', 'url'):
+            if source.get(key):
+                tokens.add(key + ':' + str(source[key]))
+    if not tokens:
+        tokens.add('group:' + str(record['group_id']))
+    return tokens
+
+
+def _persistent_split(store, records, historical_heldout=()):
+    """Reserve event roles before training; mixed historical roles are quarantined.
+
+    Reservations survive failed runs because an optimizer may already have consumed
+    training rows. Historical trained snapshots seed roles for older databases.
+    """
+    with store.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        roles = {r['token']: r['role'] for r in db.execute('SELECT * FROM learning_split_roles')}
+        historical = [json.loads(r['data']) for r in db.execute(
+            'SELECT data FROM learning_examples WHERE trained_run IS NOT NULL')]
+        all_records = historical + list(historical_heldout) + records
+        components = []
+        for record in all_records:
+            tokens = _split_tokens(record)
+            joined = [c for c in components if c[0] & tokens]
+            members = [record]
+            for component in joined:
+                tokens |= component[0]
+                members += component[1]
+                components.remove(component)
+            components.append((tokens, members))
+        assigned = []
+        historical_ids = {id(r) for r in historical}
+        historical_eval_ids = {id(r) for r in historical_heldout}
+        for tokens, members in components:
+            previous = {roles[t] for t in tokens if t in roles}
+            if any(id(r) in historical_ids for r in members):
+                previous.add('train')
+            if any(id(r) in historical_eval_ids for r in members):
+                previous.add('eval')
+            role = ('blocked' if len(previous) > 1 else next(iter(previous))) if previous else None
+            assigned.append([tokens, members, role])
+        unseen = sorted([c for c in assigned if c[2] is None], key=lambda c: sorted(c[0]))
+        train_present = any(c[2] == 'train' for c in assigned)
+        eval_present = any(c[2] == 'eval' for c in assigned)
+        if unseen:
+            if not eval_present and (train_present or len(unseen) >= 2):
+                unseen[0][2] = 'eval'
+            for component in unseen:
+                if component[2] is None:
+                    component[2] = 'train'
+        current_ids = {id(r) for r in records}
+        train, held = [], []
+        for tokens, members, role in assigned:
+            for token in tokens:
+                db.execute('INSERT INTO learning_split_roles VALUES(?,?) ON CONFLICT(token) DO UPDATE SET role=excluded.role',
+                           (token, role))
+            group = 'events-' + digest(sorted(tokens))[:20]
+            for record in members:
+                if id(record) in current_ids:
+                    record['group_id'] = group
+                    if role == 'train':
+                        train.append(record)
+                    elif role == 'eval':
+                        held.append(record)
+        return (train, held) if train and held else ([], [])
+
+
+def _legacy_heldout(settings, store):
+    """Recover pre-reservation evaluation roles from immutable dataset exports.
+
+    Missing exports cannot safely prove the old evaluation set was untouched.
+    New reports explicitly identify their persistent split policy.
+    """
+    heldout = []
+    for row in store.query("SELECT id,report FROM learning_runs WHERE status IN ('activated','trained_not_activated')"):
+        report = json.loads(row['report'])
+        if report.get('split_policy') == 'persistent_event_roles_v1':
+            continue
+        if Path(row['id']).name != row['id']:
+            raise ValueError('Invalid historical learning run identifier')
+        path = settings.output / 'learning' / row['id'] / 'feedback.jsonl'
+        records = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
+        from .training import split_records
+        _, evaluated = split_records(records)
+        heldout.extend(evaluated)
+    return heldout
+
+
+def _activate_checkpoint(settings, store, candidate):
+    """Roll back both activation surfaces if publishing the registry fails."""
+    registry = settings.output / 'learning/active.json'
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    previous = registry.read_bytes() if registry.exists() else None
+    pending = registry.with_suffix('.tmp')
+    replaced = False
+    try:
+        pending.write_text(encoded(candidate), encoding='utf-8')
+        with store.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('INSERT INTO config VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                       ('active_student_checkpoint', encoded(candidate)))
+            pending.replace(registry)
+            replaced = True
+    except Exception:
+        if replaced:
+            if previous is None:
+                registry.unlink(missing_ok=True)
+            else:
+                pending.write_bytes(previous)
+                pending.replace(registry)
+        raise
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def _config(settings, store):
@@ -69,6 +189,7 @@ def observe_feedback(settings, store, briefing_id):
         structured = (rights.get('permission') in ('first_party_original', 'explicit_training_permission')
                       and rights.get('reference') and rights.get('verified_at'))
         existing = (source.get('training_eligible') is True and source.get('license')
+                    and str(source['license']).strip().lower() not in ('unverified', 'unknown', 'unspecified', 'none')
                     and source.get('rights_evidence'))
         if not (structured or existing):
             reasons.append('source_training_rights_missing:' + str(source.get('id', 'unknown')))
@@ -172,13 +293,25 @@ def run_learning(settings, store, progress=None):
             report.update(status='disabled' if not config['enabled'] else 'insufficient_eligible_data',
                           eligible_examples=len(rows), required_examples=config['minimum_examples'])
             return persist()
-        from scripts.newsroom_feedback import group_related
-        from .training import split_records, export_feedback, tune
-        from .student import load_student, generate_text, sha256, load_adapter, MODEL_SHA
-        records = group_related([json.loads(r['data']) for r in rows])
+        records = [json.loads(r['data']) for r in rows]
         origins = sorted({r['provenance'].get('origin', 'unspecified') for r in records})
         report['dataset_origin'] = origins[0] if len(origins) == 1 else origins
-        train, heldout = split_records(records)
+        try:
+            historical_heldout = _legacy_heldout(settings, store)
+        except (OSError, ValueError, KeyError) as exc:
+            report.update(status='insufficient_independent_data', eligible_examples=len(rows),
+                          reason='Historical evaluation roles could not be recovered safely: ' + str(exc))
+            return persist()
+        train, heldout = _persistent_split(store, records, historical_heldout)
+        if not train or not heldout:
+            report.update(status='insufficient_independent_data', eligible_examples=len(rows),
+                          reason='Need separate persistent training and evaluation event groups; historical role conflicts are quarantined.')
+            return persist()
+        records = train + heldout
+        from .training import split_records, export_feedback, tune
+        from .student import load_student, generate_text, sha256, load_adapter, MODEL_SHA
+        split_records(records)  # Retain eligibility and duplicate-content validation.
+        report['split_policy'] = 'persistent_event_roles_v1'
         output = settings.output / 'learning' / identifier
         output.mkdir(parents=True, exist_ok=False)
         export_feedback(records, output / 'feedback.jsonl')
@@ -204,12 +337,7 @@ def run_learning(settings, store, progress=None):
         activate = (config['auto_activate'] and after_score >= config['minimum_generation_pass_rate']
                     and after_score > before_score and not regression)
         if activate:
-            store.set_config('active_student_checkpoint', candidate)
-            registry = settings.output / 'learning/active.json'
-            registry.parent.mkdir(parents=True, exist_ok=True)
-            pending = registry.with_suffix('.tmp')
-            pending.write_text(encoded(candidate), encoding='utf-8')
-            pending.replace(registry)
+            _activate_checkpoint(settings, store, candidate)
         report.update(status='activated' if activate else 'trained_not_activated', training=trained,
                       checkpoint=candidate, dataset_sha256=sha256(output / 'feedback.jsonl'),
                       generation=dict(before=before, after=after, before_text=before_text, after_text=after_text,
