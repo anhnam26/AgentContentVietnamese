@@ -8,7 +8,7 @@ The existing custom 110M model remains immutable. Pinned base, tokenizer, config
 
 Prompt labels are masked, targets shifted once, terminal EOS preserved under truncation. Embeddings stay frozen. Only after a completed epoch are `last.safetensors`, `best.safetensors` and `report.json` saved. These are final-block weights, not standalone models or optimizer resume checkpoints.
 
-Activation requires actual heldout generation improvement, no passing example regression and at least 80% passing bounded generation checks. Loss alone cannot activate. Reports retain actual before/after outputs, numeric support, reference-word precision and repetition checks. These are heuristics, not factual verification or broad instruction competence. Real updates failing the gate report `trained_not_activated`. Passing activation is automatic.
+Activation requires actual heldout generation improvement, no passing example regression and at least 80% passing bounded generation checks. Loss alone cannot activate. Reports retain actual before/after outputs, numeric support, reference-word precision and repetition checks. These are heuristics, not factual verification or broad instruction competence. Real updates failing the gate report `trained_not_activated`. Passing activation is automatic. Train/evaluation assignments persist across runs using event and source aliases; historical conflicts are excluded. Insufficient independent groups return a status without training. Registry publication failures roll back activation; the database is the service's checkpoint authority.
 
 Run an explicit first-party fictional experiment using the permitted Store Python:
 

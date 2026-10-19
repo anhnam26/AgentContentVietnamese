@@ -17,8 +17,8 @@ are recorded. Cache version v2 prevents reuse of older robotic-voice defaults.
 If both remote services fail, the renderer looks for `ESPEAK_NG_EXE`, PATH
 `espeak-ng`, then `tools/**/espeak-ng.exe` and
 uses its Vietnamese voice. Without working speech it raises an actionable
-error; silence is never substituted. The local eSpeak voice is robotic and
-requires a listening review. The optional Windows helper
+error; silence is never substituted. The local eSpeak voice has robotic intonation.
+The optional Windows helper
 `python -m newsroom.media_fallback` downloads the official upstream eSpeak NG
 1.52 MSI and extracts its cabinet using Windows read APIs, without running an
 installer. Its download receipt records the URL and artifact SHA-256. Use the
@@ -39,9 +39,9 @@ script evidence IDs; full source URLs remain in the application evidence view.
 
 The illustrations are original editorial typography, never purported field
 photographs or AI-generated images. Current free OpenRouter models provide no
-eligible image output. Preview graphics are visibly marked unapproved;
-rendering never grants script, source or video approval. Human source checks,
-listening, caption review and visual review remain required.
+eligible image output in the catalog checked on 2026-10-20. Graphics are marked
+as editorial illustrations, with no approval watermark or manual workflow step.
+Automatic decode/source checks do not establish factual truth or natural voice quality.
 
 Unit checks: `python -m unittest discover -s tests -p test_media.py -v`.
 Actual speech/video smoke artifacts belong under `runs/media_smoke` and remain

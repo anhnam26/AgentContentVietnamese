@@ -1,110 +1,110 @@
-# Vận hành Bàn Tin tại máy
+﻿# Vận hành Bàn Tin
 
-## Mở và chạy
+## Sử dụng
 
-1. Chạy `START.cmd`, mở http://127.0.0.1:8765.
-2. Bấm **Tạo bản tin tự động** để lấy Trends Việt Nam, tải nguồn theo robots,
-   trích xuất, chọn ba chủ đề mới có nội dung tiếng Việt, gọi học sinh/giáo viên
-   và dựng bản xem trước. Có thể chạy `RUN_DAILY.cmd` với cùng chức năng.
-3. Hoặc chọn 3–5 chủ đề, đọc từng đoạn nguồn, ghi nhận quyết định duyệt, tạo bản
-   nháp, sửa lời đọc và dựng video. Mở phần phản biện để xem giáo viên đã trả lời
-   hay hệ thống đang dùng phương án trích nguồn.
-4. Duyệt kịch bản và video riêng. Sửa kịch bản hoặc thay đổi nguồn thu hồi hiệu
-   lực duyệt cũ. Mỗi lần dựng tạo một thư mục phiên bản mới; không ghi đè video cũ.
-5. `STOP.cmd` dừng đúng tiến trình đã ghi nhận của dự án và các tiến trình con.
-   Lệnh không dừng theo tên chương trình/cổng. Chạy START/STOP nhiều lần an toàn.
+Chạy `START.cmd`, mở http://127.0.0.1:8765. Bấm **Cập nhật xu hướng**, chọn
+1–5 mục rồi bấm **Bắt đầu quá trình**. Nút cập nhật chỉ lấy RSS Google Trends;
+nút bắt đầu mới tải bài, cho học sinh viết, teacher sửa và dựng kết quả.
+Không chọn mục nào thì hệ thống thử các xu hướng đầu và chọn tối đa ba chủ đề
+có nguồn tiếng Việt mới. Có thể tạo bản ngắn một chủ đề.
 
-Không có thao tác đăng TikTok hoặc nền tảng khác. Lịch trong ứng dụng chỉ chuẩn
-bị bản nháp, mặc định tắt. Khi bật, ứng dụng phải đang chạy và máy không ngủ.
-Múi giờ lịch là UTC+7; khung giờ mặc định 19:00. Không tự bù nhiều ngày đã bỏ lỡ.
-`RUN_DAILY.cmd --reuse-sources` dùng dữ liệu hiện có nhưng vẫn kiểm tra độ mới.
+Tiến trình hiển thị bước, phần trăm, thời gian và các sự kiện gần nhất. Reload
+trang vẫn xem được tác vụ đã lưu. Bấm lặp không tạo hai tác vụ giống nhau đang
+chạy. Kết quả gồm văn bản cuối, video, nguồn, so sánh bản học sinh/teacher và
+nút tải. Không có bước duyệt thủ công, cũng không có tính năng đăng nền tảng.
 
-## Model và giới hạn miễn phí
+`RUN_DAILY.cmd` gọi cùng pipeline. `STOP.cmd` dừng tiến trình dự án được xác
+thực bằng PID, thời điểm khởi động, executable và command line; không dừng
+chương trình khác theo cổng/tên. Lịch nền mặc định tắt, có thể cấu hình qua
+`/docs` → `PUT /api/scheduler`; máy phải mở và ứng dụng chạy tại giờ đã đặt.
 
-Khóa lấy từ `.env`: ưu tiên `OPENROUTER_API_KEY`, hỗ trợ tên `API` đang có trên
-máy này. Không đưa khóa vào giao diện, log request hoặc Git. Không cần sửa `.env`
-để chạy. Model mặc định nằm trong `configs/newsroom.json`:
-`nvidia/nemotron-3.5-lightning:free`. Mỗi request kiểm tra danh mục live, giá
-prompt/completion bằng 0 và đặt `provider.max_price` bằng 0. Không có fallback
-sang model trả phí. Tối đa 30 request/ngày theo ngân sách nội bộ mặc định.
+## API miễn phí
 
-Model miễn phí có thể bị giới hạn hoặc ngừng cung cấp. Nếu bị từ chối, ứng dụng
-giữ bản nháp trích nguồn và hiển thị lỗi giáo viên. Khi timeout/5xx hoặc process
-dừng giữa request, nhật ký đánh dấu `ambiguous`; cùng request không được tự gửi
-lại. Xem `provider_requests` trong `runs/newsroom/newsroom.sqlite` để đối soát ID,
-intent và trạng thái trước khi quyết định thao tác tiếp. Không sửa DB chỉ để né
-chặn gửi lặp. Response thành công được cache theo nội dung và cấu hình request.
+`.env` dùng `OPENROUTER_API_KEY` (hỗ trợ tên cũ `API`). Key chỉ ở backend,
+không hiển thị trên UI hoặc commit. Không cần sửa key để dùng giao diện mới.
 
-Học sinh dùng bản export 110M đã kiểm chứng SHA-256, ưu tiên CUDA nếu có. Đây là
-base model chưa đạt instruction; bản nháp không phải bằng chứng. Giáo viên chỉ
-đề xuất/nhận xét, không cấp quyền duyệt. Lời đọc tự động hiện phải là trích đoạn
-liên tục có mã đoạn nguồn; tiêu đề giữ theo nguồn, lời dẫn/kết dùng mẫu trung
-tính. Kiểm tra này chứng minh liên kết văn bản, không chứng minh bài báo đúng.
+`configs/newsroom.json` chọn `nvidia/nemotron-3-super-120b-a12b:free`.
+Mỗi POST mới kiểm tra catalog live: ID phải có `:free`, prompt/completion và
+mọi chiều giá được công bố đều bằng 0. Request đặt `provider.max_price=0`.
+Không có trả phí dự phòng; giới hạn nội bộ mặc định 30 request/ngày UTC+7.
+Catalog không xác minh được thì dừng gọi API. Receipt phân biệt giá catalog
+và chi phí response; thiếu trường cost không được coi là đã đo chi phí 0.
 
-## Nguồn, dữ liệu và quyền training
+Teacher đọc nguồn và bản viết học sinh, trả các câu sửa gắn với trích dẫn.
+Kiểm tra tự động đối chiếu câu, ID nguồn, số và tên; một phản hồi hoàn tất nhưng
+sai có thể được yêu cầu sửa thêm một lượt. Timeout/5xx/process chết giữa request
+được đánh dấu `ambiguous`, không tự gửi lại. Request hoàn tất được cache.
+Lỗi HTTP/JSON/kiểm tra nguồn có trạng thái riêng; bản tin dùng nguồn dự phòng
+được ghi nhãn trên UI. Kiểm tra này không bảo đảm bài báo là đúng tuyệt đối.
 
-Google Trends chỉ là tín hiệu quan tâm. Collector không vượt robots, paywall,
-CAPTCHA hoặc trang đăng nhập. Các nguồn bị chặn vẫn được ghi trạng thái. Bài có
-ngày mâu thuẫn/không có múi giờ, nội dung cũ hoặc thiếu đối chứng được cảnh báo.
-Luồng tự động chỉ chọn bài có ngày đăng/lần tải trong 72 giờ và nội dung tiếng Việt.
-Nguồn tiếng nước ngoài cần bản dịch được duyệt; không đem nguyên văn đọc bằng giọng Việt.
+TTS chỉ dùng Edge/Google endpoint miễn phí không gắn tài khoản thanh toán,
+hoặc eSpeak NG tại máy. Ảnh là đồ họa biên tập gốc, FFmpeg chạy tại máy.
+Không gọi API ảnh trả phí. Dịch vụ miễn phí không có cam kết sẵn sàng liên tục.
 
-`configs/source_policies.json` mặc định rỗng: mọi nguồn báo chưa đủ điều kiện
-training. Chỉ gắn `training_eligible:true` khi có giấy phép/điều khoản cụ thể và
-`rights_evidence`. Duyệt tin để biên tập không tự cấp quyền training. Đầu ra giáo
-viên cũng chưa mặc định có quyền dùng để train. Công cụ supervised tuning mặc
-định chỉ dùng dữ liệu hư cấu do dự án tạo; xem `docs/training.md`.
+## Model và vòng học
 
-Corpus cũ có train/validation, chưa có test chia theo thời gian/sự kiện và chưa
-có hồ sơ quyền từng bài như kế hoạch đầy đủ. Không tự đưa corpus đó vào thí
-nghiệm mới. Nhánh CPT model nền chưa được thực hiện.
+Model 110M/tokenizer gốc được kiểm SHA-256, không ghi đè. Prompt training và
+inference đã được thống nhất. Bản viết học sinh có thể lặp/sai; teacher sửa
+trên nguồn chứ không dựa vào bản học sinh làm bằng chứng.
 
-## Giọng đọc, hình và tệp xuất
+Sau mỗi lần tạo kết quả, hệ thống tự lưu các cặp viết/sửa và kiểm tra điều kiện
+training. Xem **Học sinh học được gì?** để biết số mẫu đã lưu, phù hợp, đã học,
+lý do loại, epoch và kết quả trước/sau. Lưu mẫu không có nghĩa là đã train.
 
-Chuỗi giọng miễn phí: Edge HoaiMy → Google tiếng Việt → eSpeak NG tiếng Việt
-tại máy. Manifest ghi provider thực sự được dùng. Dịch vụ ngoài có thể lỗi;
-eSpeak vẫn chạy khi mất mạng nhưng giọng máy cần nghe duyệt. Không thay bằng
-âm thanh im lặng. Phụ đề bám thời lượng đo của từng đoạn và chia theo số từ,
-chưa phải forced alignment từng từ. Xem `docs/media.md`.
+`configs/source_policies.json`: chính sách theo host, gồm `training_eligible`,
+`license`, `rights_evidence`. `configs/provider_policies.json`: chính sách theo
+model ID, gồm `permission`, `model`, `provider`, `reference`, `verified_at`;
+permission phải là `explicit_training_permission`, provider phải khớp response.
+Chỉ ghi cho phép khi có tài liệu quyền tương ứng. Cả hai mặc định rỗng; không
+suy giấy phép output API từ giấy phép weights. Thiếu quyền không chặn video,
+nhưng không đưa mẫu tin đó vào trọng số. Không có nút yêu cầu duyệt tin.
 
-Danh mục OpenRouter miễn phí hiện chỉ có đầu ra văn bản. Video dùng đồ họa chữ
-gốc, ghi rõ minh họa và bản chưa duyệt; chưa tạo ảnh AI qua API. Video H.264
-1080×1920, audio AAC; đi kèm WAV, PNG, SRT/ASS và manifest SHA-256. Các tệp nằm
-trong `runs/newsroom/assets/<briefing_id>/<generation>/`. Tệp đã sai checksum
-sẽ không được API phục vụ. URL/tệp nguồn đầy đủ xem trong hồ sơ ứng dụng.
+`configs/learning.json` giới hạn 10–64 mẫu, hai epoch mặc định và kiểm tra sinh
+văn bản trước/sau. Nhóm sự kiện/nguồn được gán train hoặc evaluation bền vững
+qua các vòng; không trộn lại để lấy điểm cao. Adapter mới chỉ kích hoạt nếu
+vượt kiểm tra cải thiện/không suy giảm; loss một mình không đủ. Giữ model gốc
+và các adapter có hash. Xem `docs/training.md` cho cách chạy nghiên cứu riêng.
 
-## Trạng thái và xử lý lỗi
+## Dữ liệu và kết quả
 
-- **Không đủ ba chủ đề mới:** xem báo cáo `runs/trending_daily/source_reports`
-  và `article_reports`, thử thu thập lại ở lượt sau hoặc chọn nguồn hợp lệ khác.
-  Không dùng tin cũ để giả lập bản tin mới.
-- **Giáo viên lỗi/rate limit:** xem phần phản biện, tiếp tục kiểm tra bản trích
-  nguồn; request không rõ kết quả bị khóa gửi lặp.
-- **Dựng lỗi:** video cũ vẫn giữ nguyên; xem lỗi tác vụ. Kiểm tra speech provider,
-  dung lượng ổ đĩa và manifest; chạy lại tạo một generation mới.
-- **Tác vụ interrupted sau restart:** không tự chạy lại API. Kiểm tra kết quả
-  cũ trước, rồi tạo tác vụ mới có chủ đích.
-- **Cổng 8765 đang được chương trình khác dùng:** xem `service.log`; không kill
-  chương trình đó theo cổng. Chỉ STOP phiên đã xác thực của dự án.
+- `runs/trending_daily/`: RSS, nguồn, bài trích xuất và SQLite collector.
+- `runs/newsroom/newsroom.sqlite`: chủ đề, bản tin, job/events, API receipt, học tập.
+- `runs/newsroom/assets/<briefing>/<generation>/`: MP4/WAV/SRT/ASS/PNG và manifest.
+- `runs/newsroom/learning/`: dataset và adapter của vòng học tự động.
+- `runs/newsroom/verification/`: kiểm thử, screenshot và receipt.
 
-Sao lưu online SQLite qua nút **Sao lưu dữ liệu**, receipt có SHA-256. Sao lưu
-cả `runs/newsroom` và `runs/trending_daily` khi cần giữ assets/HTML/lịch sử;
-backup SQLite riêng không bao gồm video hoặc corpus. `runs/`, `artifacts/`,
-runtime tải về và `.env` không được commit.
+Nguồn phải có ngày đăng/lần tải trong 72 giờ và nội dung tiếng Việt. Không vượt
+robots/paywall/CAPTCHA. Xu hướng có tin tiếng nước ngoài vẫn xuất hiện trong
+Google Trends; bước sản xuất chỉ dùng nguồn đủ điều kiện. Các bài báo trùng
+không tự được tính là đối chứng độc lập. Subtitle hiện chia theo thời lượng
+âm thanh từng đoạn/số từ, chưa có forced alignment từng từ.
 
-## Kiểm tra lại
+## Khi gặp lỗi
 
-Chạy `CHECK.cmd` để kiểm tra nghiệp vụ mới và regression cũ. Browser:
+- Không có nguồn phù hợp: chọn xu hướng khác hoặc cập nhật lại; không dùng tin cũ giả mới.
+- Teacher giới hạn tần suất: đọc trạng thái phản biện; bản trích nguồn vẫn có thể xuất.
+- Video lỗi: văn bản vẫn lưu; kiểm tra lỗi tác vụ, dung lượng và TTS.
+- Vòng học lỗi: video/văn bản vẫn trả; lỗi nằm ở phần học tập, không mất kết quả.
+- Restart: tác vụ cũ gián đoạn được ghi đúng; không giả hoàn tất hay tự gọi lặp API.
+- Cổng 8765 bị chương trình khác dùng: xem `runs/newsroom/service.log`; không kill theo cổng.
+
+Backup online SQLite qua `POST /api/backup` trong `/docs`; trả checksum. Sao lưu
+cả `runs/newsroom` và `runs/trending_daily` nếu cần giữ video/HTML/lịch sử.
+Không chia sẻ `.env`, API intent, corpus hoặc checkpoint nếu chưa kiểm tra quyền.
+
+## Kiểm thử
+
+`CHECK.cmd` chạy toàn bộ unit/integration. Browser UI mô phỏng API (không gọi model):
+
+```powershell
+& 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -B -X utf8 tests/browser_workflow.py
+```
+
+Browser với API thật khi ứng dụng đang mở (không tự tạo bản tin):
 
 ```powershell
 & 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -B -X utf8 tests/browser_newsroom.py --url http://127.0.0.1:8765
 ```
 
-Tất cả lệnh dùng đúng Microsoft Store Python 3.13 hiện có, không tạo môi trường
-mới. Dependency tại `scripts/requirements-newsroom.txt`; chỉ cài bằng executable
-trên khi thiếu thư viện, không cài lại PyTorch/CUDA. `GET /docs` có OpenAPI,
-`POST /api/student/generate` chạy thử học sinh; training/benchmark là lệnh riêng.
-
-Kiểm thử kỹ thuật, một lượt end-to-end và benchmark tổng hợp không thay cho
-pilot nhiều ngày hay duyệt biên tập của người dùng. Phần chưa đạt được ghi trong
-`docs/ACCEPTANCE.md`; không có tuyên bố đã hoàn tất toàn bộ đề án nghiên cứu.
+Mọi lệnh dùng đúng Store Python 3.13; không tạo venv/interpreter khác, không
+cài lại CUDA/PyTorch. Bằng chứng và phần chưa đạt nằm ở `docs/ACCEPTANCE.md`.
