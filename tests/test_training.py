@@ -4,6 +4,9 @@ import unittest
 from newsroom.training import synthetic_records, split_records, encode_record, eligible, tune, benchmark_records
 from scripts.pretrain_model import CausalLM
 import torch
+from pathlib import Path
+import tempfile
+from newsroom import student
 
 
 class Tokenizer:
@@ -14,6 +17,26 @@ class Tokenizer:
 
 
 class TrainingTests(unittest.TestCase):
+    def test_feedback_encoder_uses_inference_prompt_and_keeps_eos(self):
+        row = synthetic_records(1)[0]
+        row['original'] = student.build_prompt(row['evidence'])
+        x, y = encode_record(row, Tokenizer(), 96)
+        self.assertEqual(int(y[-1]), 2)
+        prompt = Tokenizer().encode(student.build_prompt(row['evidence']), out_type=int)
+        self.assertEqual(x[:8].tolist(), prompt[-49:][:8])
+
+    def test_bad_adapter_hash_does_not_change_weights(self):
+        model = CausalLM(dict(vocab_size=24, hidden_size=16, num_heads=2, num_layers=1,
+                             intermediate_size=32, context_length=96, rope_theta=10000.,
+                             rms_norm_eps=1e-5, gradient_checkpointing=False))
+        before = model.blocks[0].down.weight.detach().clone()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'adapter.safetensors'
+            path.write_bytes(b'wrong bytes')
+            with self.assertRaisesRegex(RuntimeError, 'checksum'):
+                student.load_adapter(model, {'path': 'adapter.safetensors', 'sha256': '0' * 64,
+                                            'base_model_sha256': student.MODEL_SHA}, directory)
+        self.assertTrue(torch.equal(before, model.blocks[0].down.weight))
     def test_benchmark_distinct_unicode_and_disjoint(self):
         rows = benchmark_records()
         self.assertGreaterEqual(len(rows), 100)

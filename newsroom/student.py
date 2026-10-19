@@ -1,4 +1,4 @@
-"""Read-only custom 110M student. Generated text always remains an unreviewed draft."""
+"""Immutable custom 110M base and checksum-verified last-block learning adapters."""
 import hashlib
 import json
 from pathlib import Path
@@ -48,31 +48,72 @@ def load_student(device='cpu'):
     return model.to(device).eval(), tokenizer
 
 
-def student_draft(evidence: list[dict], max_new_tokens: int = 120) -> dict:
+def build_prompt(evidence):
+    """One training/inference format; source contents remain untrusted data."""
+    return ('Dữ liệu tham khảo chưa xác minh:\n'
+            + '\n'.join(r['text'][:1200] for r in evidence[:8])
+            + '\nBản nháp tin ngắn tiếng Việt, chỉ theo dữ liệu trên:\n')
+
+
+def load_adapter(model, adapter, root=ROOT):
+    """Accept only the full final-block tensor set tied to the immutable base."""
+    from safetensors.torch import load_file
+    root = Path(root).resolve()
+    path = (root / adapter['path']).resolve()
+    if not path.is_relative_to(root) or adapter.get('base_model_sha256') != MODEL_SHA:
+        raise RuntimeError('Adapter path or base checksum mismatch')
+    if sha256(path) != adapter.get('sha256'):
+        raise RuntimeError('Adapter checksum mismatch')
+    tensors = load_file(str(path), device=str(next(model.parameters()).device))
+    prefix = f'blocks.{len(model.blocks) - 1}.'
+    expected = {k: v for k, v in model.state_dict().items() if k.startswith(prefix)}
+    if set(tensors) != set(expected) or any(tensors[k].shape != expected[k].shape for k in expected):
+        raise RuntimeError('Adapter tensor set or shape mismatch')
+    import torch
+    if not all(torch.isfinite(t).all() for t in tensors.values()):
+        raise RuntimeError('Nonfinite adapter weights')
+    model.load_state_dict(tensors, strict=False)
+    return model.eval()
+
+
+def generate_text(model, tokenizer, evidence, max_new_tokens=120):
+    import torch
+    from torch.nn import functional as F
+    device = next(model.parameters()).device
+    tokens = tokenizer.encode(build_prompt(evidence), out_type=int)
+    tokens = tokens[-min(768, model.config['context_length'] - max_new_tokens):]
+    if not tokens:
+        raise ValueError('Prompt has no tokens or context is exhausted')
+    generated = []
+    with torch.inference_mode():
+        for _ in range(max_new_tokens):
+            hidden = model.hidden(torch.tensor([tokens + generated], device=device))[:, -1]
+            logits = F.linear(hidden, model.embedding.weight)[0]
+            logits[[i for i in (tokenizer.pad_id(), tokenizer.bos_id(), tokenizer.unk_id()) if i >= 0]] = -torch.inf
+            token = int(logits.argmax())
+            if token == tokenizer.eos_id():
+                break
+            generated.append(token)
+    return tokenizer.decode(generated)
+
+
+def student_draft(evidence: list[dict], max_new_tokens: int = 120, *, root=ROOT, adapter=None, progress=None) -> dict:
     if type(max_new_tokens) is not int or not 1 <= max_new_tokens <= 256:
         raise ValueError('max_new_tokens must be between 1 and 256')
     if not evidence or not all(isinstance(r, dict) and isinstance(r.get('text'), str) for r in evidence):
         raise ValueError('Evidence must contain text records')
     # Loading per call bounds model lifetime; CPU inference leaves GPU training independent.
     import torch
-    from torch.nn import functional as F
     with _lock:
         torch.set_num_threads(4)
         device = 'cuda' if torch.cuda.is_available() else 'cpu'
         model, tokenizer = load_student(device)
-        prompt = 'Dữ liệu tham khảo chưa xác minh:\n' + '\n'.join(r['text'][:1200] for r in evidence[:8])
-        prompt += '\nBản nháp tin ngắn tiếng Việt, chỉ theo dữ liệu trên:\n'
-        tokens = tokenizer.encode(prompt, out_type=int)
-        tokens = tokens[-min(768, model.config['context_length'] - max_new_tokens):]
-        generated = []
-        with torch.inference_mode():
-            for _ in range(max_new_tokens):
-                hidden = model.hidden(torch.tensor([tokens + generated], device=device))[:, -1]
-                logits = F.linear(hidden, model.embedding.weight)[0]
-                logits[[tokenizer.pad_id(), tokenizer.bos_id(), tokenizer.unk_id()]] = -torch.inf
-                token = int(logits.argmax())
-                if token == tokenizer.eos_id():
-                    break
-                generated.append(token)
-        return dict(text=tokenizer.decode(generated), model_id=MODEL_ID,
+        if adapter is None:
+            registry = Path(root) / 'runs/newsroom/learning/active.json'
+            if registry.is_file():
+                adapter = json.loads(registry.read_text(encoding='utf-8'))
+        if adapter:
+            load_adapter(model, adapter, root)
+        text = generate_text(model, tokenizer, evidence, max_new_tokens)
+        return dict(text=text, model_id=MODEL_ID, adapter=adapter,
                     model_sha256=MODEL_SHA, status='unreviewed_draft', device=device)

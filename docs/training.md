@@ -1,83 +1,32 @@
-# Local student and supervised tuning
+# Local student learning
 
-`newsroom.student.student_draft(evidence, max_new_tokens=120)` reads the existing
-110M safetensors export on CUDA when available (CPU fallback), verifies pinned model/tokenizer/config checksums
-and the reviewed local model source, and returns `text`, `model_id`,
-`model_sha256`, `status=unreviewed_draft`. It does not execute downloaded Python,
-download weights, grant source approval or assert factual verification. The base
-model is a small pretrained continuation model; expect weak instruction following.
-The existing export is never modified. Evidence is untrusted input, not proof.
+The existing custom 110M model remains immutable. Pinned base, tokenizer, config and model-source hashes are checked before loading. Training and inference share the same Vietnamese source-to-draft prompt. Activated adapters are read from `runs/newsroom/learning/active.json`; explicit adapters support isolated experiments. Each adapter must match its checksum, immutable base, exact final-block tensor set, shapes and finite weights.
 
-Approved feedback can be exported with `scripts/newsroom_feedback.py`: require
-current source/script approval, per-source training rights and an explicit
-provider terms evidence JSON. The default news sources remain ineligible.
-Examples sharing a source event are grouped together before train/heldout
-splitting. `scripts/newsroom_train.py --dataset <feedback.jsonl> --output
-runs/newsroom_training/<new-run>` runs the same masked supervised trainer on
-that explicit dataset. It never automatically retrains from daily news.
+`observe_feedback(settings, store, briefing_id)` automatically collects each teacher corrected story with source snippets, raw student output, source revision hashes and teacher request/model. No human approval is required. Source grounding, a completed teacher receipt, source training rights and provider training permission are required. Supported source metadata is structured `training_rights` or verified `training_eligible`, `license` and `rights_evidence`. Provider `training_terms` must contain `permission=explicit_training_permission`, `reference`, `verified_at` and exact `model`. Public availability or model-weight licensing alone does not establish hosted API output rights. Current empty source policies leave live news ineligible. Exact missing conditions appear in Vietnamese through `learning_status`.
 
-Actual 120-prompt benchmark runs are in `runs/newsroom_benchmark/base_v1` and
-`synthetic_v2`: both produced immediate EOS on all prompts under greedy decoding,
-with 0/60 format/number/abstention heuristic checks passed. This is evidence that
-the tiny synthetic loss gain did not establish useful instruction behavior.
-It is not a factual-accuracy measurement. Use `scripts/newsroom_benchmark.py`
-to reproduce the fixed protocol; base weights remain unchanged.
+`run_learning(settings, store, progress=None)` rechecks source snapshots, groups connected topics to prevent leakage, splits eligible data, writes dataset hashes and trains a bounded final-block adapter. Configuration is `configs/learning.json`, overridable through Store config `learning` within checked bounds. Defaults: 10 minimum/64 maximum examples, two epochs, context 512, 96 generated tokens, learning rate 0.0001. Collected examples are never called trained; only the training split counts as trained. Simultaneous runs are rejected. Call `recover_learning(settings, store)` once at service startup to release interrupted run records.
 
-Training is separate from daily execution. `export_feedback` rejects records
-unless all of `original`, `revised`, `evidence`, `provenance`, `group_id`,
-`training_eligible=true`, `api_terms` and `source_rights` are present. The accepted
-terms are `first_party_no_api` / `explicit_training_permission`, and rights are
-`first_party_original` / `explicit_training_permission`. These flags must be set
-after a real rights review. Collection, public accessibility, human editing and
-teacher generation do not establish training rights. No news or teacher response
-was used in this experiment.
+Prompt labels are masked, targets shifted once, terminal EOS preserved under truncation. Embeddings stay frozen. Only after a completed epoch are `last.safetensors`, `best.safetensors` and `report.json` saved. These are final-block weights, not standalone models or optimizer resume checkpoints.
 
-`synthetic_records` authors fictional Vietnamese fixtures directly in project
-code, with explicit first-party provenance. `split_records` deterministically
-splits by `group_id`, rejects duplicate full examples and prevents group leakage.
-The benchmark contains 120 distinct Vietnamese prompts covering grounding,
-numbers, abstention, formatting, instruction following and malicious embedded
-instructions. It is benchmark-only and disjoint from tuning prompts; there is no
-fabricated benchmark accuracy score. Because scenarios share templates, this is
-not an independent real-news distribution evaluation.
+Activation requires actual heldout generation improvement, no passing example regression and at least 80% passing bounded generation checks. Loss alone cannot activate. Reports retain actual before/after outputs, numeric support, reference-word precision and repetition checks. These are heuristics, not factual verification or broad instruction competence. Real updates failing the gate report `trained_not_activated`. Passing activation is automatic.
 
-Run explicitly from the repository root with the selected Store interpreter:
+Run an explicit first-party fictional experiment using the permitted Store Python:
 
 ```powershell
-& 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -X utf8 scripts/newsroom_train.py --output runs/newsroom_training/new_experiment --records 30 --epochs 2 --device cuda
+& 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -X utf8 scripts/newsroom_train.py --output runs/newsroom_training/new_experiment --records 40 --epochs 3 --context 256 --device cuda
 ```
 
-Outputs must be a new directory under `runs/newsroom_training`. The trainer uses
-batch size one, context 128, seed 42, AdamW learning rate 0.0001 and tunes only
-the final transformer block (7,079,424 of 109,529,856 parameters). This is
-last-block tuning, not LoRA, not full-model training. Vocabulary embeddings stay
-frozen, including their tied output projection. Prompt labels are masked and
-targets are shifted exactly once. The bounded encoder reserves half the context
-for the answer and truncates longer answers/prompts; this intentionally small
-experiment is unsuitable for long-form feedback without raising the context.
+`--dataset` accepts eligible feedback JSONL instead. Use a new output directory. The command records first-token diagnostics, actual heldout generation, model/dataset/benchmark hashes and interpreter/CUDA identity. It does not activate synthetic weights in the main service.
 
-Only after each completed epoch are `last.safetensors`, improved
-`best.safetensors` and `report.json` written. These contain the trained block,
-not a standalone model or optimizer resume state. They are experimental and
-are deliberately not loaded by normal student inference. An interrupted epoch
-does not produce new weights. Use a fresh output directory for every run.
+The actual RTX 4060 Laptop run `runs/newsroom_training/u3_synthetic_v1` trained 32 fictional examples with eight heldout for three epochs. Heldout loss changed 2.0698068589 → 0.0013032387. Generation checks improved 0/8 → 8/8, all exactly matching references. This is an easy templated task, not licensed news or broad generalization.
 
-The real RTX 4060 Laptop GPU run in `runs/newsroom_training/synthetic_v2` completed
-two epochs on 24 training and six held-out synthetic examples. Mean per-example
-held-out target cross-entropy changed from **1.9972835581** to **0.0510572947**
-after epoch one and **0.0150880029** after epoch two. This is a deliberately easy
-templated smoke experiment: the very low loss demonstrates a functioning update,
-not generalization, factual accuracy, licensed news readiness or production
-instruction quality. Report metadata contains immutable base, dataset, benchmark
-and adapter hashes, split IDs, interpreter identity and CUDA/PyTorch versions.
-The original base checksum was verified again after tuning.
+The unchanged 120-prompt instruction benchmark was rerun at `runs/newsroom_benchmark/u3_base_v1` and `u3_synthetic_v1`: both still produced 120 empty outputs and 0/60 applicable checks passed. The base produces nonempty but repetitive/hallucinated text under the newsroom prompt. This demonstrates prompt-distribution sensitivity; no forced EOS suppression was used.
 
-The earlier `synthetic_v1` artifact is retained as an execution receipt; its
-benchmark snapshot was malformed by a PowerShell encoding path. `synthetic_v2`
-is the corrected benchmark-hash report and reproduced the same training metrics.
-CPU tiny-model tests validate masking, shifted labels, rights defaults, split
-reproducibility, benchmark uniqueness and a real finite weight update:
+An isolated real automatic-loop execution at `runs/newsroom_training/u3_automatic_fixture_loop` exercised durable records → CUDA training → generation evaluation → automatic activation, using its own SQLite DB and registry. It reported activated, 32 trained/eight heldout, 0/8 → 8/8 passing generation checks. Its dataset origin is explicitly `project_authored_synthetic_v1`. Main newsroom DB and active model were untouched. This proves the mechanism, not completed live-news learning.
+
+Focused verification:
 
 ```powershell
-& 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -m unittest discover -s tests -p test_training.py
+& 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -X utf8 -m unittest discover -s tests -p test_learning.py
+& 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -X utf8 -m unittest discover -s tests -p test_training.py
 ```

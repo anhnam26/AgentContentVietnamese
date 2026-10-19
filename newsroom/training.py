@@ -1,4 +1,4 @@
-"""Rights-gated supervised tuning; never invoked by the daily newsroom pipeline."""
+"""Rights-gated supervised tuning with completed-epoch checkpoints."""
 import hashlib
 import json
 import math
@@ -88,17 +88,18 @@ def split_records(records, seed=42):
 def encode_record(row, tokenizer, context):
     if not eligible(row) or context < 8:
         raise ValueError('Invalid training record or context')
-    prompt = tokenizer.encode(row['original'] + '\nBản sửa: ', out_type=int)
-    answer = tokenizer.encode(row['revised'], out_type=int) + [tokenizer.eos_id()]
-    # Reserve answer space while retaining a prompt prefix. Targets are already shifted.
-    answer = answer[:max(2, context // 2)]
-    prompt = prompt[:context + 1 - len(answer)]
+    from .student import build_prompt
+    prompt = tokenizer.encode(build_prompt(row['evidence']), out_type=int)
+    answer = tokenizer.encode(row['revised'], out_type=int)
+    # Preserve the same trailing instruction as inference; targets are shifted once.
+    answer = answer[:max(1, context // 2 - 1)] + [tokenizer.eos_id()]
+    prompt = prompt[-(context + 1 - len(answer)):]
     ids = prompt + answer
     labels = [-100] * len(prompt) + answer
     return torch.tensor(ids[:-1]), torch.tensor(labels[1:])
 
 
-def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, output=None, seed=42):
+def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, output=None, seed=42, progress=None):
     if epochs < 1 or not train or not heldout:
         raise ValueError('Require positive epochs and disjoint nonempty splits')
     if {r['group_id'] for r in train} & {r['group_id'] for r in heldout}:
@@ -124,7 +125,7 @@ def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, outpu
             values = [float(loss(r)) for r in heldout]
         return sum(values) / len(values)
     before = evaluate()
-    report = dict(scope='synthetic_last_transformer_block_only', seed=seed, device=str(device),
+    report = dict(scope='last_transformer_block_only', seed=seed, device=str(device),
                   train_count=len(train), heldout_count=len(heldout), context=context, learning_rate=lr,
                   batch_size=1, completed_epochs=0, heldout_before=before, epochs=[],
                   trainable_parameters=sum(p.numel() for p in model.parameters() if p.requires_grad),
@@ -167,4 +168,6 @@ def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, outpu
             report['artifacts'] = {name: sha256(directory / name) for name in ('last.safetensors', 'best.safetensors')}
             (directory / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
         print(json.dumps(report['epochs'][-1]), flush=True)
+        if progress:
+            progress(f'Hoàn tất epoch {epoch + 1}/{epochs}', 10 + int(70 * (epoch + 1) / epochs))
     return report
