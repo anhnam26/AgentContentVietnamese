@@ -15,6 +15,8 @@ def main():
     calls = []
     job = {"id": "job-1", "kind": "process", "status": "running", "stage": "student", "progress": 35, "events": []}
     briefing = {"id": "b1", "title": "Bản tin kiểm thử", "script": {"intro": "Lời mở bản tin", "items": [{"headline": "Tin đã chọn", "narration": "Nội dung cuối cùng có nguồn."}], "outro": "Kết thúc"}, "student_draft": {"text": "Bản nháp học sinh"}, "teacher_review": {"critique": {"summary": "Nhận xét giáo viên", "issues": ["Cần rõ nguồn"]}, "proposed_script": {"items": [{"narration": "Lời dẫn giáo viên đề xuất"}]}, "internal_metadata": "SECRET_METADATA"}, "sources": [{"title": "Bài nguồn", "url": "https://example.org/source", "host": "example.org"}], "video_url": "/api/assets/b1/video.mp4"}
+    briefing['assets'] = {'assets': [{'filename': name} for name in
+                                   ('video.mp4', 'audio.wav', 'captions.srt', 'speech_01.wav', 'speech_02.wav')]}
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page()
@@ -44,11 +46,13 @@ def main():
         job.update(status="completed", stage="completed", progress=100, result={"briefing_id": "b1"})
         page.get_by_text("Nội dung cuối cùng có nguồn.", exact=True).wait_for(timeout=6000)
         assert page.locator("video").count() == 1
+        assert page.locator('audio').count() == 1
+        assert page.locator('a[href$="audio.wav"]').count() == 1
         assert "SECRET_METADATA" not in page.locator("#output").text_content()
         assert page.locator('a[href="https://example.org/source"]').count() == 1
         page.get_by_text("Xem phản biện của giáo viên", exact=True).click()
         page.get_by_text("Lời dẫn giáo viên đề xuất", exact=True).wait_for()
-        assert page.get_by_role("link", name="Tải video").count() == 1
+        assert page.get_by_role("link", name="Tải video").count() >= 1
         assert "cần duyệt" not in page.locator("body").inner_text().lower()
         for width in [320, 768, 1024, 1440]:
             page.set_viewport_size({"width": width, "height": 1000})

@@ -270,6 +270,7 @@ function videoPane(briefing) {
 }
 function assetDownloads(box, briefing) {
   const downloads = el("div", null, "downloads");
+  let audioRendered = false;
   const manifest = briefing.assets || {};
   const assets = Array.isArray(manifest.assets) ? manifest.assets : Array.isArray(manifest) ? manifest
     : Object.entries(manifest).map(([name, value]) => typeof value === "object" ? {name, ...value} : {name, filename: value});
@@ -281,13 +282,14 @@ function assetDownloads(box, briefing) {
     const url = typeof asset === "object" && asset.url ? asset.url
       : `/api/assets/${encodeURIComponent(briefing.id)}/${encodeURIComponent(generation + basename)}`;
     downloads.append(link(`Tải ${basename}`, url, true));
-    if (/\.(mp3|wav|m4a)$/i.test(name) && safeURL(url, true)) {
+    if (!audioRendered && /\.(mp3|wav|m4a)$/i.test(name) && safeURL(url, true)) {
       const audio = el("audio");
       audio.controls = true;
       audio.preload = "none";
       audio.src = safeURL(url, true);
       audio.setAttribute("aria-label", "Âm thanh bản tin");
       box.append(audio);
+      audioRendered = true;
     }
   }
   box.append(downloads);
