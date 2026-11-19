@@ -69,7 +69,7 @@ nhưng không đưa mẫu tin đó vào trọng số. Không có nút yêu cầu
 văn bản trước/sau. Nhóm sự kiện/nguồn được gán train hoặc evaluation bền vững
 qua các vòng; không trộn lại để lấy điểm cao. Adapter mới chỉ kích hoạt nếu
 vượt kiểm tra cải thiện/không suy giảm; loss một mình không đủ. Giữ model gốc
-và các adapter có hash. Xem `docs/training.md` cho cách chạy nghiên cứu riêng.
+Va cac adapter co hash. Xem `docs/DISTILLATION.md` de chay teacher distillation.
 
 ## Dữ liệu và kết quả
 
@@ -113,4 +113,4 @@ Browser với API thật khi ứng dụng đang mở (không tự tạo bản ti
 ```
 
 Mọi lệnh dùng đúng Store Python 3.13; không tạo venv/interpreter khác, không
-cài lại CUDA/PyTorch. Bằng chứng và phần chưa đạt nằm ở `docs/ACCEPTANCE.md`.
+Ket qua va gioi han cua tung run nam trong `runs/newsroom/`.
