@@ -107,54 +107,65 @@ def collect(rank, trend):
     anchor = related[0]["title"] if related else ""
     terms = set(tokens(trend.query)) - STOPWORDS
     anchor_terms = set(tokens(anchor)) - terms - STOPWORDS
-    expanded = " ".join(word for word in re.findall(r"[^\W_]+", anchor)
-                        if set(tokens(word)) & anchor_terms)
-    expanded = " ".join(expanded.split()[:5])
-    searches = [f'"{trend.query}"', f'"{trend.query}" {expanded}' if expanded else trend.query]
-    found = []
-    for query in dict.fromkeys(searches):
+    def search(query):
         try:
             results = search_news(web, trend, query)
             trace.append({"search": query, "results": len(results)})
-            found.extend(results)
-            if len(found) >= 3:
-                break
+            return sorted(results, key=lambda item: (
+                len(set(tokens(item["title"])) & anchor_terms), item["search_date"]
+            ), reverse=True)
         except (WebError, ValueError) as exc:
             trace.append({"search": query, "error": str(exc)})
-    found.sort(key=lambda item: (
-        len(set(tokens(item["title"])) & anchor_terms), item["search_date"]
-    ), reverse=True)
+            return []
+
+    found = search(f'"{trend.query}"')
     articles, seen_urls, seen_hosts, seen_texts = [], set(), set(), set()
-    candidates = [*related[:2], *found[:3], *related[2:], *found[3:]]
-    for item in candidates[:11]:
-        url = item["url"]
-        if url in seen_urls:
-            continue
-        seen_urls.add(url)
-        try:
-            article = web.article(url)
-            host = urlsplit(article["url"]).hostname.removeprefix("www.")
-            footprint = " ".join(tokens(" ".join(article["paragraphs"][:2])))
-            if host in seen_hosts or footprint in seen_texts:
+
+    def fetch(candidates):
+        for item in candidates:
+            url = item["url"]
+            if url in seen_urls:
                 continue
-            if "search_date" in item and terms:
-                article_words = set(tokens(article["title"] + " " + " ".join(article["paragraphs"][:4])))
-                if len(terms & article_words) < (len(terms) + 1) // 2:
-                    raise WebError("Search result does not match the topic")
-            if not article["published"]:
-                article["published"] = item.get("search_date")
-            articles.append(article)
-            seen_hosts.add(host)
-            seen_texts.add(footprint)
-            trace.append({"url": article["url"], "status": "read", "paragraphs": len(article["paragraphs"])})
-            if len(articles) == 3:
+            seen_urls.add(url)
+            try:
+                article = web.article(url)
+                host = urlsplit(article["url"]).hostname.removeprefix("www.")
+                footprint = " ".join(tokens(" ".join(article["paragraphs"][:2])))
+                if host in seen_hosts or footprint in seen_texts:
+                    continue
+                if "search_date" in item and terms:
+                    article_words = set(tokens(article["title"] + " " + " ".join(article["paragraphs"][:4])))
+                    if len(terms & article_words) < (len(terms) + 1) // 2:
+                        raise WebError("Search result does not match the topic")
+                if not article["published"]:
+                    article["published"] = item.get("search_date")
+                articles.append(article)
+                seen_hosts.add(host)
+                seen_texts.add(footprint)
+                trace.append({"url": article["url"], "status": "read", "paragraphs": len(article["paragraphs"])})
+                if len(articles) == 3:
+                    return
+            except (WebError, ValueError) as exc:
+                trace.append({"url": url, "error": str(exc)})
+
+    fetch([*related[:2], *found[:3], *related[2:], *found[3:]][:10])
+    if len(articles) < 2:
+        leads = [item["title"] for item in related[:3]] or [item["title"] for item in found[:2]]
+        expansions = []
+        for headline in leads:
+            words = re.findall(r"[^\W_]+(?:[.,][0-9]+)*", headline)
+            keywords = [word for word in words if set(tokens(word)) - terms - STOPWORDS]
+            capitalized = [word for word in keywords if word[:1].isupper() or word[:1].isdigit()]
+            expansions.append(" ".join(capitalized[:3] if len(capitalized) >= 3 else keywords[:5]))
+        for expansion in dict.fromkeys(filter(None, expansions)):
+            fetch(search(f'"{trend.query}" {expansion}')[:4])
+            if len(articles) >= 2:
                 break
-        except (WebError, ValueError) as exc:
-            trace.append({"url": url, "error": str(exc)})
+    headline = articles[0]["title"] if articles else anchor
     return {
         "rank": rank, "topic": trend.query, "traffic": trend.traffic,
         "observed": trend.observed.isoformat() if trend.observed else None,
-        "evidence": rank_passages(articles, trend.query, anchor, rank), "trace": trace,
+        "evidence": rank_passages(articles, trend.query, headline, rank), "trace": trace,
     }
 
 
