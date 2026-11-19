@@ -23,7 +23,8 @@ def answer_question(model, tokenizer, question, previous):
         prompt = f'C\u00e2u h\u1ecfi: {question}\nTr\u1ea3 l\u1eddi:'
 
     previous_words = WORDS.findall(previous.casefold())
-    repeated = ''
+    fallback = ''
+    fallback_score = ()
     for _ in range(4):
         answer = generate_completion(model, tokenizer, prompt, max_new_tokens=96,
                                      stop_on_repetition=True, stop_at_sentence=True, temperature=0.55)
@@ -33,15 +34,21 @@ def answer_question(model, tokenizer, question, previous):
         phrases = list(zip(words, words[1:], words[2:]))
         if len(phrases) != len(set(phrases)):
             continue
+        overlap = len(topics.intersection(words))
         if greeting:
-            if 'ch\u00e0o' not in words:
-                continue
-        elif answer.rstrip('"\u201d').endswith('?') or len(topics.intersection(words)) < min(2, len(topics)):
-            continue
-        if words != previous_words:
+            suitable = 'ch\u00e0o' in words
+        else:
+            suitable = not answer.rstrip('"\u201d').endswith('?') and overlap >= min(2, len(topics))
+        different = words != previous_words
+        if suitable and different:
             return answer
-        repeated = answer
-    return repeated
+        score = (suitable, overlap, different)
+        if score > fallback_score:
+            fallback, fallback_score = answer, score
+    if fallback:
+        return fallback
+    return generate_completion(model, tokenizer, prompt, max_new_tokens=96, temperature=0.55,
+                               stop_on_repetition=True, stop_at_sentence=True, keep_partial=True).strip()
 
 
 def main():
@@ -70,7 +77,7 @@ def main():
                 answer = answer_question(model, tokenizer, text, previous_answers.get(key, ''))
                 if answer:
                     previous_answers[key] = answer
-                print(answer or '[Model ch\u01b0a sinh \u0111\u01b0\u1ee3c c\u00e2u tr\u1ea3 l\u1eddi ph\u00f9 h\u1ee3p]', flush=True)
+                print(answer or 'B\u1ea1n c\u00f3 th\u1ec3 n\u00f3i r\u00f5 h\u01a1n c\u00e2u h\u1ecfi kh\u00f4ng?', flush=True)
         except (EOFError, KeyboardInterrupt):
             return
 

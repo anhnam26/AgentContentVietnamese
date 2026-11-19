@@ -71,7 +71,7 @@ def load_adapter(model, adapter, root=ROOT):
 
 
 def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_repetition=False,
-                        stop_at_sentence=False, temperature=0.0):
+                        stop_at_sentence=False, temperature=0.0, keep_partial=False):
     import torch
     from torch.nn import functional as F
     device = next(model.parameters()).device
@@ -86,6 +86,8 @@ def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_rep
             hidden = model.hidden(torch.tensor([tokens + generated], device=device))[:, -1]
             logits = F.linear(hidden, model.embedding.weight)[0]
             logits[[i for i in (tokenizer.pad_id(), tokenizer.bos_id(), tokenizer.unk_id()) if i >= 0]] = -torch.inf
+            if keep_partial and not tokenizer.decode(generated).strip():
+                logits[tokenizer.eos_id()] = -torch.inf
             if temperature > 0:
                 scores, choices = logits.topk(min(8, logits.numel()))
                 probabilities = (scores.float() / temperature).softmax(dim=0)
@@ -105,11 +107,14 @@ def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_rep
                 # Catch adjacent repetitions even when the model never emits EOS.
                 for size in range(4, len(generated) // 2 + 1):
                     if generated[-2 * size:-size] == generated[-size:]:
-                        if stop_at_sentence:
+                        if stop_at_sentence and not keep_partial:
                             return ''
                         return tokenizer.decode(generated[:-size]).rstrip()
     text = tokenizer.decode(generated)
     if stop_at_sentence:
         boundary = SENTENCE_END.search(text + ' ') if ended_with_eos else None
-        return text[:boundary.end()].rstrip() if boundary else ''
+        if boundary:
+            return text[:boundary.end()].rstrip()
+        if not keep_partial:
+            return ''
     return text
