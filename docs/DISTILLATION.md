@@ -1,4 +1,22 @@
-# Distillation tu Google Trends
+# Chưng cất model
+
+## Dạy bằng prompt
+
+Chạy `RUN_DISTILL.cmd` và nhập một prompt tại `Prompt>`. Mỗi lượt gọi teacher
+miễn phí đã cấu hình, sau đó dùng câu trả lời để fine-tune khối cuối của model
+110M. Terminal in đáp án teacher, câu trả lời trước khi học, loss từng epoch
+và câu trả lời sau khi học. Nhập prompt tiếp theo để tiếp tục dạy.
+
+Nhập `/ask CÂU HỎI` để gọi riêng model 110M. Nhập `/exit` để kết thúc.
+Các cặp prompt–đáp án, báo cáo và adapter nằm trong
+`runs/newsroom/prompt_distillation/`. Lượt mới nạp adapter hoàn tất gần nhất và
+học lại tối đa 16 prompt khác nhau gần đây. Adapter tương tác có đường dẫn
+riêng, còn newsroom tiếp tục chọn checkpoint bằng luồng đánh giá Google Trends.
+
+Phần trăm đo độ giống văn bản trên chính prompt vừa học. Để thử khả năng viết
+với đề chưa học, nhập đề mới qua `/ask`.
+
+## Dạy từ Google Trends
 
 He thong distillation chay theo chuoi sau:
 
@@ -17,7 +35,7 @@ Mo `START.cmd`, cap nhat Google Trends, chon xu huong neu muon, sau do bam
 ## Chay bang command line
 
 ```powershell
-& 'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe' -B -X utf8 scripts/distill_newsroom.py --max-topics 3
+.\RUN_DISTILL.cmd --trends --max-topics 3
 ```
 
 Them `--no-train` neu chi muon tao mau teacher. Dung `--trend-id` nhieu lan

@@ -14,7 +14,7 @@ OpenRouter kiểm tra giá 0 trước khi gọi, không chuyển sang model tr�
 | --- | --- |
 | START.cmd | Khởi động ứng dụng |
 | RUN_DAILY.cmd | Tạo bản tin bằng cùng pipeline |
-| RUN_DISTILL.cmd | Tạo dữ liệu teacher từ Google Trends và huấn luyện adapter |
+| RUN_DISTILL.cmd | Nhập prompt, xem teacher trả lời và cho model 110M học ngay |
 | STOP.cmd | Dừng đúng tiến trình dự án |
 | CHECK.cmd | Kiểm thử ứng dụng và công cụ dữ liệu/model |
 
@@ -29,7 +29,7 @@ vòng học. Đã kiểm chứng cập nhật/đánh giá/kích hoạt adapter b
 chưa có bằng chứng chất lượng model tin tức tốt hoặc học từ báo thật khi thiếu quyền.
 
 - [Operations and configuration](docs/OPERATING.md)
-- [Distillation from Google Trends](docs/DISTILLATION.md)
+- [Chưng cất từ prompt và Google Trends](docs/DISTILLATION.md)
 - [Media and audio/video](docs/media.md)
 
 ## Structure

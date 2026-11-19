@@ -43,7 +43,7 @@ Không gọi API ảnh trả phí. Dịch vụ miễn phí không có cam kết 
 
 ## Model và vòng học
 
-Để tạo dữ liệu teacher trực tiếp từ Google Trends, chạy `RUN_DISTILL.cmd` hoặc
+Để tạo dữ liệu teacher trực tiếp từ Google Trends, chạy `RUN_DISTILL.cmd --trends` hoặc
 gọi `POST /api/distill`. Endpoint dùng cùng job queue, receipt OpenRouter và
 model miễn phí đã cấu hình. Kết quả được ghi riêng trong
 `runs/newsroom/distillation/`; nó không trộn vào bản tin production cho tới khi

@@ -91,18 +91,24 @@ def encode_record(row, tokenizer, context):
     if not eligible(row) or context < 8:
         raise ValueError('Invalid training record or context')
     from .student import build_prompt
-    prompt = tokenizer.encode(build_prompt(row['evidence']), out_type=int)
-    answer = tokenizer.encode(row['revised'], out_type=int)
-    # Preserve the same trailing instruction as inference; targets are shifted once.
-    answer = answer[:max(1, context // 2 - 1)] + [tokenizer.eos_id()]
-    prompt = prompt[-(context + 1 - len(answer)):]
+    prompt_text = row.get('prompt') or build_prompt(row['evidence'])
+    prompt = tokenizer.encode(prompt_text, out_type=int)
+    answer = tokenizer.encode(row['revised'], out_type=int) + [tokenizer.eos_id()]
+    if row.get('prompt'):
+        if len(prompt) + len(answer) - 1 > context:
+            raise ValueError('Prompt and teacher answer exceed the training context')
+    else:
+        # Retain the trailing RAG instruction and EOS when clipping source samples.
+        answer = answer[:max(1, context // 2 - 1)] + [tokenizer.eos_id()]
+        prompt = prompt[-(context + 1 - len(answer)):]
     ids = prompt + answer
     labels = [-100] * len(prompt) + answer
     return torch.tensor(ids[:-1]), torch.tensor(labels[1:])
 
 
-def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, output=None, seed=42, progress=None):
-    if epochs < 1 or not train or not heldout:
+def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, output=None, seed=42, progress=None,
+         *, allow_no_heldout=False):
+    if epochs < 1 or not train or (not heldout and not allow_no_heldout):
         raise ValueError('Require positive epochs and disjoint nonempty splits')
     if {r['group_id'] for r in train} & {r['group_id'] for r in heldout}:
         raise ValueError('Training and heldout groups overlap')
@@ -122,6 +128,8 @@ def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, outpu
         x, y = encoded[id(row)]
         return model.loss_sum(x[None], y[None], chunk_size=64) / (y != -100).sum()
     def evaluate():
+        if not heldout:
+            return None
         model.eval()
         with torch.no_grad():
             values = [float(loss(r)) for r in heldout]
@@ -149,7 +157,7 @@ def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, outpu
             optimizer.step()
             values.append(float(value.detach()))
         validation = evaluate()
-        if not math.isfinite(validation):
+        if validation is not None and not math.isfinite(validation):
             raise RuntimeError('Nonfinite heldout loss')
         report['completed_epochs'] = epoch + 1
         report['heldout_after'] = validation
@@ -162,12 +170,13 @@ def tune(model, tokenizer, train, heldout, epochs=2, context=128, lr=1e-4, outpu
             directory.mkdir(parents=True, exist_ok=True)
             tensors = {name: p.detach().cpu().contiguous() for name, p in model.named_parameters() if p.requires_grad}
             save_file(tensors, str(directory / 'last.safetensors'))
-            if validation < best:
+            if validation is not None and validation < best:
                 save_file(tensors, str(directory / 'best.safetensors'))
                 report['best_epoch'] = epoch + 1
                 best = validation
             report['base_model_sha256'] = MODEL_SHA
-            report['artifacts'] = {name: sha256(directory / name) for name in ('last.safetensors', 'best.safetensors')}
+            names = ('last.safetensors', 'best.safetensors') if heldout else ('last.safetensors',)
+            report['artifacts'] = {name: sha256(directory / name) for name in names}
             (directory / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
         print(json.dumps(report['epochs'][-1]), flush=True)
         if progress:

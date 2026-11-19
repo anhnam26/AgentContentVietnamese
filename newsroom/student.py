@@ -78,10 +78,14 @@ def load_adapter(model, adapter, root=ROOT):
 
 
 def generate_text(model, tokenizer, evidence, max_new_tokens=120):
+    return generate_completion(model, tokenizer, build_prompt(evidence), max_new_tokens)
+
+
+def generate_completion(model, tokenizer, prompt, max_new_tokens):
     import torch
     from torch.nn import functional as F
     device = next(model.parameters()).device
-    tokens = tokenizer.encode(build_prompt(evidence), out_type=int)
+    tokens = tokenizer.encode(prompt, out_type=int)
     tokens = tokens[-min(768, model.config['context_length'] - max_new_tokens):]
     if not tokens:
         raise ValueError('Prompt has no tokens or context is exhausted')

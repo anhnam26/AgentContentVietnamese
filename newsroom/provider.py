@@ -129,6 +129,7 @@ class FreeOpenRouter:
                 text = raw['choices'][0]['message']['content']
                 result = {'id': raw.get('id'), 'model': model, 'actual_model': actual,
                           'usage': raw.get('usage', {}), 'text': text, 'cached': False,
+                          'finish_reason': raw['choices'][0].get('finish_reason'),
                           'request_id': request_id, 'price_verified_zero': True,
                           'cost_receipt_verified_zero': raw.get('usage', {}).get('cost') is not None,
                           'catalog_check': {'id': model, 'pricing': catalog[model]['pricing'], 'checked_at': stamp}}
