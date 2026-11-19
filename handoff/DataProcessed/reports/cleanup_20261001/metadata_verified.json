@@ -1,0 +1,410 @@
+{
+  "passed": true,
+  "files": [
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\manifests\\shards.json",
+      "sha256": "8775847c394a02c6afb77e47a1761e14a84bbf1230b57667b49996530eeca76e",
+      "size": 317612
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\ABANDONED.json",
+      "sha256": "14eca6e9cfb517db01141f77a3c1b3b1d88ac2dd9ccd4d8ab184c196c44d581c",
+      "size": 207
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\config.json",
+      "sha256": "1d1bf9f136284c6216bc116ede72d4a2d3bbc585641ff3026c1de27a5137ab89",
+      "size": 536
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\reports\\inventory_report.json",
+      "sha256": "71c0b6476f2b6c76e3c60b06ddb4ee11050e195be1dd0e430c1817ed49fc1889",
+      "size": 141304
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\assets\\benchmark-3.json",
+      "sha256": "f619a1eb11fb42d3ab0834259e488a65f585447ef6154437bfb7199d85161a04",
+      "size": 911401
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\assets\\benchmarks.json",
+      "sha256": "5d56f17b8f4df73a6baeae6be537001754e4d8d160a80f97cda248002548f5c9",
+      "size": 1373
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\assets\\benchmark_exact.json",
+      "sha256": "952a2c90446fa499247ea7fa100b5574b38b9f394bb66cc249db2f1515a700df",
+      "size": 863507
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\assets\\profile.json",
+      "sha256": "3a87f1b62f57e276c486ded92372010b5fd73a310904f0d1c49136251e5a86a3",
+      "size": 8394
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\reports\\filter.json",
+      "sha256": "7b1c140082339d4a860ef6e02c6269f867c9118eec62794d8313ff4da48603f9",
+      "size": 369
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000000.parquet.json",
+      "sha256": "4375a9999066728c6fb9d1831329db3eacd1e598691504ca41ba2409289f3a00",
+      "size": 550
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000001.parquet.json",
+      "sha256": "87ef9c143e54842788e865e015dbbd36db959c1451ba3e0559f8926e34d5410b",
+      "size": 462
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000002.parquet.json",
+      "sha256": "7a8fbd3a8e76190c1151ef160d44fd44684b114408d7ab99d0fec2bc2d825b71",
+      "size": 544
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000003.parquet.json",
+      "sha256": "b8d9603ef02dc62772b3035b6783f108789896c91ac881e84d7436f1383a9544",
+      "size": 457
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000004.parquet.json",
+      "sha256": "81a7592e62e3b40b50d3766a92eaa4cfc7f0089581ae9ae55c02dd70343ae050",
+      "size": 465
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000005.parquet.json",
+      "sha256": "2705cedf0809068992b59ef58f5d3893edaee59234390bbc7dad8e074a062e39",
+      "size": 383
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000006.parquet.json",
+      "sha256": "d7ba5b9a64b5ab8bf53112dc00db76cb816d073ec819c3a287583064b1a2dc50",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000007.parquet.json",
+      "sha256": "f43dd2d4cc1c620d35438be836bf7c0639002b69f94aad18e76f3af91439b50f",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000008.parquet.json",
+      "sha256": "259c50f3b63d747485c258e898045a73f0292676f0bb0692a5966ba79cea92d8",
+      "size": 384
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000009.parquet.json",
+      "sha256": "445fb8f75bc895918eefba749e806f9a1855a1b67e5820f5a45a472f2209cc55",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000010.parquet.json",
+      "sha256": "920ae0c116777beebda78856d6d1b99eac77117f1c3dabba7f248ac8c05d26e9",
+      "size": 433
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000011.parquet.json",
+      "sha256": "eeda3cbe3d4649aebfd0e4f0c401e8759201c3f6f2e8315a86b5db4bb34327a0",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000012.parquet.json",
+      "sha256": "236ab6711170d484ac68db05c76fbb9e4e696cde94c7b266799bc14a56f2b31f",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000013.parquet.json",
+      "sha256": "7ceb8e624055cb9fd2c54d93031dcba7adc8f83a569b17472dc15c074efff24e",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000014.parquet.json",
+      "sha256": "7b38b553be8e0ef5245c0a4e30de40dc652f9c401845a2ddf6d541ba98a70683",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000015.parquet.json",
+      "sha256": "f0a89571e2ca0fefb306a0de44e9da1ac463560f3e87d55bc2fbb95142cfa8c2",
+      "size": 433
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000016.parquet.json",
+      "sha256": "d63ab1a728b07c9274aff190af85790fd02a524eff8e833e1ae55f3acf5e635e",
+      "size": 433
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000017.parquet.json",
+      "sha256": "4055fdc674a6e8e1694f06a3e102a4630be17adbe5cfb67839b96dc7abd988f3",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000018.parquet.json",
+      "sha256": "ce51c95bea530fecab5654ca1e60a5ec9c8e4db883ac30e361198784d0bd45df",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000019.parquet.json",
+      "sha256": "1b12d7e128b3a9f77a296e9dc2a23ea9fd0dd56722bb150f5d6e58dfca82f9e2",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000020.parquet.json",
+      "sha256": "321fdfc6e7c56b87017674852a7be1fd272f822883ab4d1117efb3f7b148ab83",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000021.parquet.json",
+      "sha256": "79fcdba5f3e7e060857bc5479b6d6b1b30ed5ba471995f859ec055c798e03383",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000022.parquet.json",
+      "sha256": "68ffa6072ce35fac99cdbca63c5e974d407a5b6a9c07504e5ca1f7af36d96cdc",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000023.parquet.json",
+      "sha256": "2b5451617d89e6343ceda1c31696fd6e9d22d9997c26cd0dabee102e9f4b043c",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000024.parquet.json",
+      "sha256": "48bac12f16e389737d8cb8b40f32c220f29d878019b91ac957a8e94acdbce829",
+      "size": 424
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000025.parquet.json",
+      "sha256": "ed49c59d97dbcda594ef65879530d8ae217000355de442b5cd36fb7126f1406a",
+      "size": 427
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000026.parquet.json",
+      "sha256": "6c35b457c51bd738fce6eed0851cd9ab38deb87d3340e62668d61b931b4891ed",
+      "size": 426
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000027.parquet.json",
+      "sha256": "ddb84a2c5395cf88668051bd2dc812ffd372c75e03eee95b55f91af716dacfc8",
+      "size": 427
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000028.parquet.json",
+      "sha256": "d74f4bd46717c638e24393e5588b17f067624caeec2611e996687d30bc1a879b",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000029.parquet.json",
+      "sha256": "73892e0d733d9382219257b09f86065c9393e0ce34e8547d515c2c121831e904",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000030.parquet.json",
+      "sha256": "f8955edddbec08371cddb55deefad7eecf27e3d752ed9b5a128f92bde13f4dc9",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000031.parquet.json",
+      "sha256": "63d0f648c15d2c064fbe3cae42a7084ae6da07931ec58381b4947e8be0957ab1",
+      "size": 426
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000032.parquet.json",
+      "sha256": "31bc0928d83248b4da8f0fa6e048d17006066407a9ceebe02a8a523ea7c0ce04",
+      "size": 383
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000033.parquet.json",
+      "sha256": "a27c1bb480bcfdc5238f2c270e7c3a2f4ba27b25961ed5670a6dbfffac8d0f7d",
+      "size": 426
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000034.parquet.json",
+      "sha256": "cfa8f95b5be56003ba1606a866dc102d781662ea80e907779bc4ceb124f34ac5",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000035.parquet.json",
+      "sha256": "7eeb20087f2bf92c2ff98d629a6493445c2e63b6fa05019a3ceb16552e967108",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000036.parquet.json",
+      "sha256": "5301491dc8fbc01bb136e1bcb73d550167ae2338e5a67e17e9ec914b80619d8e",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000037.parquet.json",
+      "sha256": "a2be54806760c9de7c02cf837cad83711bfcbea61ab5eab158364f2d587f9551",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000038.parquet.json",
+      "sha256": "85ea69e8ab92df0a8d38584a08fde6da9b275470d634bbc422a664c75fd51fa5",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000039.parquet.json",
+      "sha256": "698df3a63d23edaf4f52261960b6f30dba291f3a81721894dabe69c8a05af1d2",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000040.parquet.json",
+      "sha256": "c9806c9168ae6671cb5f75b535a18516d4e8095ea9b27666f8f17fcc7afb0745",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000041.parquet.json",
+      "sha256": "62ced0b826f902cd877ea917b3bde909764042ce2bd57da1bce5ee358f28967b",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000042.parquet.json",
+      "sha256": "41bd872db603d4e707958a9d4d36aefb9f1acf8d2d988741a5ce85fc6e053bec",
+      "size": 433
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000043.parquet.json",
+      "sha256": "34f69baede02df715b20a4a9c41d7728dfa3da16ca5b7bab3f9622be74261151",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000044.parquet.json",
+      "sha256": "4712ffdd32f197dce6af39244a9affecdb4450bdccae4fbddd4eeee6dea5c22c",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000045.parquet.json",
+      "sha256": "b910c6c5c121e51df06ba39dbb2b7aaeb8b0f9da12af54a40e004f538881b318",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000046.parquet.json",
+      "sha256": "20daf1b5cdbc6c1de473e774a8c99f7563400a27c1c1160768997f3d49abecb1",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000047.parquet.json",
+      "sha256": "867e7e0a7b23de178eab176f8467a25a7813cec031164713a2055a86a8a24987",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000048.parquet.json",
+      "sha256": "c934dbbfcfaf98024e3c46ff905d1d75b9aa2bd2ef945f7080d4a629783aa340",
+      "size": 383
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000049.parquet.json",
+      "sha256": "6c81d6ae06b944a0dc9fddec25fe2b70e21c45f54a793f09762dde41ecac1089",
+      "size": 433
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000050.parquet.json",
+      "sha256": "21c93f0180f4e14b15e8cd4ef23b9101a08e5236c2682daafae128b19623b996",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000051.parquet.json",
+      "sha256": "e0a7b7fc293a15aafbb5d5be8d21cc46e4ddb361a01fd35388407ad70249e76e",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000052.parquet.json",
+      "sha256": "aac990b56ec0162fae81ae4b170285d9aae7bdabdde867d7ab76608b748d5056",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000053.parquet.json",
+      "sha256": "a126fede6b3c4387f02f8c74e06a9791d0853fcfbcaed7bf62f1e0731c1057c9",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000054.parquet.json",
+      "sha256": "693074d317a26c43534b5bd0032a3ba15b0556ef20ab4f1fbd0031bae2844c41",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000055.parquet.json",
+      "sha256": "0e31002b7dc7b05a2409bcc1fa09f523430ffd1fcee658406f3c2ddb5e214737",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000056.parquet.json",
+      "sha256": "b5bc71db5529b01df383267de09cad5b01fb3d41295bd928c551c771a160d52c",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000057.parquet.json",
+      "sha256": "af113f51bb83cebf67117f14e1ccb3afa9e1e9d662c17a0f7044856b21e9c4d2",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000058.parquet.json",
+      "sha256": "dc1dee08c4c3f099824ca0be2c1374798382553cd45c7299986f838defd74480",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000059.parquet.json",
+      "sha256": "9caef3c47fc9cc16cdee795f46ef6f6fd7d56efff2a07f21e9517e6a6fc7622d",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000060.parquet.json",
+      "sha256": "ccc0620bbe2cf8e833f8bc15e04fb8d7afb8c1acc0a28960027fc19a727f6f97",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000061.parquet.json",
+      "sha256": "b02efa55f34ff5b0d6e88a4ea32e229658a2f79c67eb5686096b52bcd6f7afdd",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000062.parquet.json",
+      "sha256": "e7c74e4e3e7661a8a064ef3e5904cf1d024c13c5b5399333f5bda6f92bed8afc",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000063.parquet.json",
+      "sha256": "c968bc2ca0e409ed25884af1511c99545e1113df14920db17e3bbd184ceebf9d",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000064.parquet.json",
+      "sha256": "d1a361f0681b51a6a7b62447c9905a457dcd0cd6ccdb28ca802181ff1aef610b",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000065.parquet.json",
+      "sha256": "7df7efa0b2e98bf7aae1e4a08aa76cc33a0d138876dc2b5fcb9c9069e603b715",
+      "size": 382
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000066.parquet.json",
+      "sha256": "cfce7df40d1a03371af5dbbd32f89022dd7d3bb57f7c50f9fcee42520f7e0ecf",
+      "size": 383
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-000067.parquet.json",
+      "sha256": "1dc5be2e6b0d75486fb403e9bc951df35ff30e6b93af330794a74dc6d0eef01b",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\pretrain\\checkpoints\\filter\\part-002140.parquet.json",
+      "sha256": "14e0745353b1c4fdc77e630919e0542f4388c61db7efc4b173dd196aed3d43fb",
+      "size": 381
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\normalized\\manifests\\normalize.sqlite",
+      "sha256": "602b770caee08793db057fd5cc74a52d848ad4b4dec8dbac3fd8ed0f9bfc47b0",
+      "size": 1544192
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\normalized\\manifests\\shards.json",
+      "sha256": "bf41647ef4cd0cff1524e1b13af44be30a7ae4b35cbf94c4bde1416191493aec",
+      "size": 317612
+    },
+    {
+      "path": "D:\\AgentContentVietnamese\\DataProcessed\\reports\\cleanup_20261001\\metadata\\normalized\\reports\\normalization_report.json",
+      "sha256": "cc38189a8abba822d2d15997232a55f96d41fe069a60874c7132d07cd2e0a2b8",
+      "size": 796
+    }
+  ]
+}

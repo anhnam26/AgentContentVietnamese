@@ -1,0 +1,17 @@
+01/16 [XONG] Chính trị           | Hoàn tất 50778 bài. Đã lưu 50661 tệp, bỏ qua 0 tệp có sẵn, lỗi 117 bài, lỗi quét 0 trang.
+02/16 [XONG] Thời sự             | Hoàn tất 129243 bài. Đã lưu 129232 tệp, bỏ qua 0 tệp có sẵn, lỗi 11 bài, lỗi quét 1 trang.
+03/16 [XONG] Kinh doanh          | Hoàn tất 135841 bài. Đã lưu 135792 tệp, bỏ qua 0 tệp có sẵn, lỗi 49 bài, lỗi quét 0 trang.
+04/16 [XONG] Dân tộc và Tôn giáo | Hoàn tất 7266 bài. Đã lưu 7263 tệp, bỏ qua 0 tệp có sẵn, lỗi 3 bài, lỗi quét 0 trang.
+05/16 [XONG] Giáo dục            | Hoàn tất 98687 bài. Đã lưu 98686 tệp, bỏ qua 0 tệp có sẵn, lỗi 1 bài, lỗi quét 0 trang.
+06/16 [XONG] Thế giới            | Hoàn tất 33902 bài. Đã lưu 33896 tệp, bỏ qua 0 tệp có sẵn, lỗi 6 bài, lỗi quét 0 trang.
+07/16 [XONG] Thể thao            | Hoàn tất 190826 bài. Đã lưu 190804 tệp, bỏ qua 0 tệp có sẵn, lỗi 22 bài, lỗi quét 0 trang.
+08/16 [XONG] Văn hóa - Giải trí  | Hoàn tất 121525 bài. Đã lưu 121507 tệp, bỏ qua 0 tệp có sẵn, lỗi 18 bài, lỗi quét 1 trang.
+09/16 [XONG] Đời sống            | Hoàn tất 107376 bài. Đã lưu 107357 tệp, bỏ qua 0 tệp có sẵn, lỗi 19 bài, lỗi quét 0 trang.
+10/16 [XONG] Tuần Việt Nam       | Hoàn tất 11278 bài. Đã lưu 11270 tệp, bỏ qua 0 tệp có sẵn, lỗi 8 bài, lỗi quét 0 trang.
+11/16 [XONG] Sức khỏe            | Hoàn tất 64887 bài. Đã lưu 64873 tệp, bỏ qua 0 tệp có sẵn, lỗi 14 bài, lỗi quét 0 trang.
+12/16 [XONG] Công nghệ           | Hoàn tất 23759 bài. Đã lưu 23759 tệp, bỏ qua 0 tệp có sẵn, lỗi 0 bài, lỗi quét 0 trang.
+13/16 [XONG] Xe                  | Hoàn tất 56847 bài. Đã lưu 56838 tệp, bỏ qua 0 tệp có sẵn, lỗi 9 bài, lỗi quét 0 trang.
+14/16 [XONG] Bất động sản        | Hoàn tất 48319 bài. Đã lưu 48299 tệp, bỏ qua 0 tệp có sẵn, lỗi 20 bài, lỗi quét 0 trang.
+15/16 [XONG] Du lịch             | Hoàn tất 15033 bài. Đã lưu 15031 tệp, bỏ qua 0 tệp có sẵn, lỗi 2 bài, lỗi quét 0 trang.
+16/16 [XONG] Bạn đọc             | Hoàn tất 25124 bài. Đã lưu 25124 tệp, bỏ qua 0 tệp có sẵn, lỗi 0 bài, lỗi quét 1 trang.
+Hoàn tất sau 467.8 phút: xong 16/16, lỗi 0.

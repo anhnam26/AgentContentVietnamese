@@ -1,0 +1,6 @@
+{
+  "complete": false,
+  "use_for_training": false,
+  "superseded_by": "../pretrain_ready",
+  "reason": "Initial pilot before preserving meaningful captions and sources; includes profiling artifacts."
+}

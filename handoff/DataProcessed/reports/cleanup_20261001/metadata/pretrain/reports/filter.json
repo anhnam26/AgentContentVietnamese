@@ -1,0 +1,18 @@
+{
+  "complete": false,
+  "shards": 2,
+  "counts": {
+    "input": 4000,
+    "kept": 3975,
+    "benchmark_overlap": 0,
+    "pii_email": 3,
+    "pii_identifier": 0,
+    "pii_phone": 17,
+    "rejected": 25,
+    "low_token_diversity": 9,
+    "excess_repetition": 9,
+    "low_alphabetic_ratio": 1,
+    "uncertain_language": 6,
+    "non_vietnamese": 3
+  }
+}

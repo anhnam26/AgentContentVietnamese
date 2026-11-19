@@ -1,0 +1,343 @@
+{
+  "passed": true,
+  "deleted": {
+    "raw_deleted": 2442473,
+    "bytes_deleted": 24049017188,
+    "old_deleted": 6671,
+    "seconds": 3018.9994156999746,
+    "plan": {
+      "keep_files": 56,
+      "keep_bytes": 1938284,
+      "scanned": 2442529,
+      "delete_files": 2442473,
+      "delete_bytes": 7906021699,
+      "old_output_files": 6671,
+      "old_output_bytes": 16142995489
+    },
+    "free_bytes": 40589103104
+  },
+  "protected_files": 9227,
+  "protected_bytes": 34275986645,
+  "net_free_bytes_increase": 29975420928,
+  "net_free_gib_increase": 27.916786193847656,
+  "retained_raw": [
+    [
+      "Báo Văn Hóa/_crawl_errors/07_gia-dinh.txt",
+      240216,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo Văn Hóa/_crawl_errors/15_ban-doc.txt",
+      45418,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo Văn Hóa/_crawl_errors/17_xe.txt",
+      150516,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo Văn Hóa/_crawl_errors/19_multimedia.txt",
+      711291,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo Văn Hóa/Pháp luật/Tất cả/.dot-kich-quan-karaoke-luc-rang-sang-phat-hien-25-nam-nu-phe-ma-tuy-40670.txt.51544.26280.tmp",
+      1093,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo Văn Hóa/Pháp luật/Tất cả/.ha-tinh-tiep-tuc-pha-chuyen-an-thu-nhieu-ma-tuy-va-vu-khi-nong-76881.txt.51544.68328.tmp",
+      0,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo Văn Hóa/Pháp luật/Tất cả/.khoi-to-bi-can-bat-tam-giam-hai-nghi-pham-sat-hai-tai-xe-grab-74133.txt.51544.74996.tmp",
+      0,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo Văn Hóa/Pháp luật/Tất cả/.nghe-an-phat-tien-va-tuoc-bang-lai-2-thang-tai-xe-xe-lexus-khong-nhuong-duong-cho-xe-cuu-hoa-45199.txt.51544.24280.tmp",
+      2252,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/01_thoi-su.txt",
+      8623,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/02_vtc-news-tv.txt",
+      30252,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/03_kinh-te.txt",
+      5896,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/04_the-thao.txt",
+      6215,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/05_the-gioi.txt",
+      6182,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/06_giao-duc.txt",
+      5392,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/07_phap-luat.txt",
+      4581,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/08_van-hoa-giai-tri.txt",
+      5688,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/09_suc-khoe.txt",
+      6349,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/10_doi-song.txt",
+      6118,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/11_xe.txt",
+      5875,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/12_khoa-hoc-cong-nghe.txt",
+      6165,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VTC News/_crawl_errors/13_chuyen-doi-xanh.txt",
+      7553,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/01_chinh-tri.txt",
+      51961,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/02_xa-hoi.txt",
+      36728,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/03_the-gioi.txt",
+      46462,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/04_multimedia.txt",
+      211075,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/05_kinh-te.txt",
+      24943,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/06_thi-truong.txt",
+      1449,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/07_phap-luat.txt",
+      2741,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/08_the-thao.txt",
+      50859,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/09_o-to---xe-may.txt",
+      6837,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/11_cong-nghe.txt",
+      1948,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/12_suc-khoe.txt",
+      186,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/13_doi-song.txt",
+      71441,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/14_van-hoa.txt",
+      23083,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/15_giai-tri.txt",
+      48427,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/16_du-lich.txt",
+      2808,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/17_quan-su---quoc-phong.txt",
+      15217,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/_crawl_errors/18_nguoi-viet.txt",
+      531,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VOV/Xã hội/Tất cả/_tp-hcm-uu-tien-cao-nhat-giai-ngan-dau-tu-cong-trong-quy-iv-1127077.txt",
+      8529,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo vnexpress/_crawl_errors.txt",
+      7225,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/01_chinh-tri.txt",
+      25964,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/02_thoi-su.txt",
+      2445,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/03_kinh-doanh.txt",
+      11396,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/04_dan-toc-va-ton-giao.txt",
+      651,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/05_giao-duc.txt",
+      247,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/06_the-gioi.txt",
+      1204,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/07_the-thao.txt",
+      4975,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/08_van-hoa-giai-tri.txt",
+      4128,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/09_doi-song.txt",
+      4069,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/10_tuan-viet-nam.txt",
+      1896,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/11_suc-khoe.txt",
+      3231,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/13_xe.txt",
+      2188,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/14_bat-dong-san.txt",
+      4670,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/15_du-lich.txt",
+      485,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/16_ban-doc.txt",
+      151,
+      "not_in_snapshot"
+    ],
+    [
+      "Báo VietnamNet/_crawl_errors/infor.txt",
+      2459,
+      "not_in_snapshot"
+    ]
+  ],
+  "training_identity": {
+    "manifest_sha256": "41b917d620635ec27c5a1f725c69c96d9687b77248dc29cadbf9e0b45171b45d",
+    "tokenizer_sha256": "863945d0e4b656eee448fe84fc622e416677a378c6ab88e2153edd7611ab0355"
+  },
+  "audit": {
+    "passed": true,
+    "scope": "complete_dataset",
+    "checked_at": "2026-10-01T02:55:56.135727+00:00",
+    "binary_shards_checked": 128,
+    "expected_shards": 128,
+    "roundtrip_documents": 768,
+    "totals": {
+      "train_documents": 2957076,
+      "train_tokens": 1888682483,
+      "validation_documents": 14872,
+      "validation_tokens": 9533045
+    },
+    "dataloader": {
+      "train": {
+        "sequences": 461136,
+        "checked_sequences": 192,
+        "batch_shape": [
+          2,
+          4096
+        ],
+        "dtype": "torch.int64"
+      },
+      "validation": {
+        "sequences": 2361,
+        "checked_sequences": 192,
+        "batch_shape": [
+          2,
+          4096
+        ],
+        "dtype": "torch.int64"
+      }
+    }
+  }
+}

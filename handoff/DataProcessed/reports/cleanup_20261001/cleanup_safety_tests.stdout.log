@@ -1,0 +1,23 @@
+{'changed_raw_kept': 1, 'bytes_deleted': 0}
+{'raw_deleted': 1, 'bytes_deleted': 5}
+{
+  "raw_deleted": 1,
+  "bytes_deleted": 8,
+  "old_deleted": 1
+}
+{'keep_files': 1, 'keep_bytes': 3, 'scanned': 2, 'delete_files': 1, 'delete_bytes': 5}
+{
+  "keep_files": 1,
+  "keep_bytes": 3,
+  "scanned": 2,
+  "delete_files": 1,
+  "delete_bytes": 5,
+  "old_output_files": 7,
+  "old_output_bytes": 12427
+}
+{'raw_deleted': 1, 'bytes_deleted': 5}
+{
+  "raw_deleted": 1,
+  "bytes_deleted": 12432,
+  "old_deleted": 7
+}

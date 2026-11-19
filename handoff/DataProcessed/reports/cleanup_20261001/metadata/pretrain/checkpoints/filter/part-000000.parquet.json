@@ -1,0 +1,20 @@
+{
+  "name": "part-000000.parquet",
+  "rows": 1984,
+  "sha256": "fcd5ad3809ae564c9ab71566c8cdaf32de9b662c9a90bd3af34e601692269370",
+  "reject_sha256": "8f3c81cbfbbb9be54688c85049b4a5ad7fe3b7b20951d8d18e99745da78a141f",
+  "counts": {
+    "input": 2000,
+    "kept": 1984,
+    "benchmark_overlap": 0,
+    "pii_email": 0,
+    "pii_identifier": 0,
+    "pii_phone": 7,
+    "rejected": 16,
+    "excess_repetition": 1,
+    "low_token_diversity": 5,
+    "low_alphabetic_ratio": 1,
+    "uncertain_language": 6,
+    "non_vietnamese": 3
+  }
+}

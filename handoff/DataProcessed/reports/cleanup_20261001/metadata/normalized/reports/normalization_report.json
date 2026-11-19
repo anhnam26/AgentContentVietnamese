@@ -1,0 +1,32 @@
+{
+  "version": "news-normalize-v1",
+  "updated_at": "2026-09-09T08:04:24.292959+00:00",
+  "completed_shards": 2146,
+  "total_shards": 2146,
+  "complete": true,
+  "stats": {
+    "rows": 4290118,
+    "changed": 4290118,
+    "removed_items": 41450,
+    "empty": 0,
+    "input_chars": 10899005154,
+    "output_chars": 10881827702
+  },
+  "rule_counts": {
+    "layout_or_removed_lines": 4290114,
+    "invisible_characters": 110889,
+    "html_tags": 10282,
+    "html_comment": 578,
+    "html_nav": 34,
+    "ui_line": 29489,
+    "unicode_nfc": 167459,
+    "explicit_byline": 1660,
+    "html_entities": 9153,
+    "explicit_caption": 9689,
+    "control_characters": 5273
+  },
+  "flags": {
+    "large_text_reduction_review": 14,
+    "replacement_character_present": 16
+  }
+}

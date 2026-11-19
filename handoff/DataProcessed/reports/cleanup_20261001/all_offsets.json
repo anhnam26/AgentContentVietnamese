@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "shards": 128,
+  "documents": 2971948,
+  "checks": [
+    "all document IDs and order",
+    "all offsets contiguous and bounded",
+    "all EOS boundaries",
+    "all trailing padding"
+  ]
+}

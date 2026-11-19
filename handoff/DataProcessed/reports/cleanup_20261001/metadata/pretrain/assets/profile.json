@@ -1,0 +1,158 @@
+{
+  "sample_size": 2160,
+  "percentiles": {
+    "chars": {
+      "p1": 149.59,
+      "p5": 212.0,
+      "p50": 2013.0,
+      "p95": 6130.499999999986,
+      "p99": 10581.23999999999
+    },
+    "tokens": {
+      "p1": 31.0,
+      "p5": 46.0,
+      "p50": 441.0,
+      "p95": 1324.0,
+      "p99": 2330.7099999999955
+    },
+    "alpha": {
+      "p1": 0.5889339196605109,
+      "p5": 0.6826512575291286,
+      "p50": 0.7400089249384375,
+      "p95": 0.7637861928691074,
+      "p99": 0.7736860215053762
+    },
+    "score": {
+      "p1": 0.9585517358779907,
+      "p5": 0.9991712778806686,
+      "p50": 1.0,
+      "p95": 1.0,
+      "p99": 1.0
+    }
+  },
+  "non_vi": [
+    {
+      "id": "5edecf12bbcbdbc4267ddc4769d5788c09f7ee2e81efbd5b2155cd21fa220325",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 1562,
+      "tokens": 279,
+      "alpha": 0.48655569782330343,
+      "language": "en",
+      "score": 0.3292801082134247,
+      "preview": "Lịch thi đấu bóng đá hôm nay 20/8: Chờ Messi đá trận ra mắt\nLịch thi đấu bóng đá hôm nay 20/8 - Cập nhật lịch thi đấu bóng đá quốc tế với vòng 3 Ligue 1, vòng 2 La Liga, vòng 2 Bundesliga và Europa Conference League 2021/22.\nLịch thi đấu play-off Europa League 2021/22:\n18/08 - 02:00: Crvena Zvezda 4"
+    },
+    {
+      "id": "56c917da18151713db19e101a961b56055e904dc6a5343e7a28d4fc083e30856",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 1613,
+      "tokens": 307,
+      "alpha": 0.5406075635461872,
+      "language": "en",
+      "score": 0.23029056191444397,
+      "preview": "Lịch thi đấu bóng đá hôm nay 3/2\nLịch thi đấu bóng đá hôm nay 3/2/2025 - Cung cấp lịch thi đấu bóng đá trong nước và quốc tế hấp dẫn đêm nay, rạng sáng mai.\nLịch thi đấu bóng đá hôm nay\nNGÀY GIỜ\nTRẬN ĐẤU\nTRỰC TIẾP\nNGOẠI HẠNG ANH 2024/25 – VÒNG 24\n04/02 03:00\nChelsea 2-1 West Ham\nK+SPORT 1\nVĐQG ITALI"
+    }
+  ],
+  "low_score": [
+    {
+      "id": "38c356acb3d0c3ad22824008d91c0b15b90dcacec67905f0c7d445abfa0bff1d",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 1985,
+      "tokens": 375,
+      "alpha": 0.565743073047859,
+      "language": "vi",
+      "score": 0.3873012661933899,
+      "preview": "Lịch thi đấu bóng đá hôm nay 20/1: U23 Việt Nam đá bán kết\nLịch thi đấu bóng đá hôm nay 20/1/2026 - Cung cấp lịch thi đấu bóng đá trong nước và quốc tế hấp dẫn đêm nay, rạng sáng mai.\nLịch thi đấu bóng đá hôm nay\nNGÀY GIỜ\nTRẬN ĐẤU\nTRỰC TIẾP\nVCK U23 CHÂU Á 2026 - VÒNG BÁN KẾT\n20/01\n18:30\nU23 Nhật Bản"
+    },
+    {
+      "id": "5edecf12bbcbdbc4267ddc4769d5788c09f7ee2e81efbd5b2155cd21fa220325",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 1562,
+      "tokens": 279,
+      "alpha": 0.48655569782330343,
+      "language": "en",
+      "score": 0.3292801082134247,
+      "preview": "Lịch thi đấu bóng đá hôm nay 20/8: Chờ Messi đá trận ra mắt\nLịch thi đấu bóng đá hôm nay 20/8 - Cập nhật lịch thi đấu bóng đá quốc tế với vòng 3 Ligue 1, vòng 2 La Liga, vòng 2 Bundesliga và Europa Conference League 2021/22.\nLịch thi đấu play-off Europa League 2021/22:\n18/08 - 02:00: Crvena Zvezda 4"
+    },
+    {
+      "id": "56c917da18151713db19e101a961b56055e904dc6a5343e7a28d4fc083e30856",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 1613,
+      "tokens": 307,
+      "alpha": 0.5406075635461872,
+      "language": "en",
+      "score": 0.23029056191444397,
+      "preview": "Lịch thi đấu bóng đá hôm nay 3/2\nLịch thi đấu bóng đá hôm nay 3/2/2025 - Cung cấp lịch thi đấu bóng đá trong nước và quốc tế hấp dẫn đêm nay, rạng sáng mai.\nLịch thi đấu bóng đá hôm nay\nNGÀY GIỜ\nTRẬN ĐẤU\nTRỰC TIẾP\nNGOẠI HẠNG ANH 2024/25 – VÒNG 24\n04/02 03:00\nChelsea 2-1 West Ham\nK+SPORT 1\nVĐQG ITALI"
+    },
+    {
+      "id": "686e38465be361351645d6cfa1285be51c433fbb4fefe3c5eff5a43f62dabff9",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 1641,
+      "tokens": 290,
+      "alpha": 0.5118829981718465,
+      "language": "vi",
+      "score": 0.39517322182655334,
+      "preview": "Lịch thi đấu bóng đá hôm nay 4/11\nLịch thi đấu bóng đá hôm nay 4/11 - Cập nhật lịch thi đấu bóng đá vòng bảng Europa League, Europa Conference League.\nLịch thi đấu vòng bảng Europa League 2021/22:\n05/11 - 00:45: Lyon 2-0 Sparta Praha 05/11 - 00:45: Brondby 1-1 Rangers 05/11 - 00:45: Monaco 0-0 PSV 0"
+    },
+    {
+      "id": "b61a8de53cdee33d58b7296c3e9fca3204b715577469ae93d1f2b3e0844771fe",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 1384,
+      "tokens": 257,
+      "alpha": 0.5614161849710982,
+      "language": "vi",
+      "score": 0.4211995303630829,
+      "preview": "Kết quả bóng đá hôm nay 15/2: Liverpool, Man City đi tiếp\nKết quả bóng đá hôm nay 15/2/2026 - Cập nhật kết quả các trận đấu bóng đá trong nước và quốc tế diễn ra đêm qua và rạng sáng nay.\nKết quả bóng đá hôm nay\nNGÀY GIỜ\nTRẬN ĐẤU\nTRỰC TIẾP\nCÚP FA ANH 2025/26 – VÒNG 1/16\n14/02\n19:15\nBurton 0-1 West H"
+    },
+    {
+      "id": "a79878118e19d7e8417dc080b103576264840e34e8c846e5e2ddd55e1ff826bb",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 2398,
+      "tokens": 422,
+      "alpha": 0.4691409507923269,
+      "language": "vi",
+      "score": 0.35816243290901184,
+      "preview": "Kết quả bóng đá hôm nay 18/3\nVietNamNet cập nhật lịch thi đấu và kết quả bóng đá đêm qua, rạng sáng nay nhanh và chính xác nhất.\n- VietNamNet cập nhật lịch thi đấu và kết quả bóng đá đêm qua, rạng sáng nay nhanh và chính xác nhất.\nVòng 2 V-League 2018:\nVòng 31 Premier League 2017/18 (Ngoại hạng Anh)"
+    },
+    {
+      "id": "246cf51434b5aa140831fcab8079eb9ad5c3ca99c787dbee9fa058e35da1b85e",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 2135,
+      "tokens": 387,
+      "alpha": 0.4955503512880562,
+      "language": "vi",
+      "score": 0.3645298182964325,
+      "preview": "Kết quả bóng đá hôm nay 20/9\nVietNamNet cập nhật kết quả bóng đá đêm qua và rạng sáng nay nhanh và chính xác nhất.\n- VietNamNet cập nhật kết quả bóng đá đêm qua và rạng sáng nay nhanh và chính xác nhất.\nVòng loại U16 châu Á 2018:\nCúp Liên đoàn Anh (League Cup):\n01:45 - 21/9: Arsenal 1-0 Doncaster\n01"
+    },
+    {
+      "id": "27dde049370662de38cb36b5b05221d8193642c35fe0c567d844072df27eb4dd",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 2245,
+      "tokens": 399,
+      "alpha": 0.5403118040089087,
+      "language": "vi",
+      "score": 0.42961233854293823,
+      "preview": "Kết quả bóng đá hôm nay 24/7/2024: U19 Việt Nam thắng đậm Lào\nKết quả bóng đá hôm nay 24/7/2024, với các trận đấu trong nước và các giải tại châu Âu, châu Mỹ và châu Á đêm nay, rạng sáng mai.\nKết quả bóng đá hôm nay\nNGÀY GIỜ\nTRẬN ĐẤU\nTRỰC TIẾP\nU19 ĐÔNG NAM Á 2024\n23/07\n19:30\nIndonesia 6-2 Timor Lest"
+    },
+    {
+      "id": "84cf2b777a14a0919f93bfac64494f064f3fe764fcc7e3dcf9134f752a5a3ba8",
+      "source": "vietnamnet",
+      "normalization_flags": [],
+      "chars": 2502,
+      "tokens": 477,
+      "alpha": 0.5499600319744204,
+      "language": "vi",
+      "score": 0.3713003098964691,
+      "preview": "Kết quả bóng đá hôm nay 27/10: Nam Định thoát thua phút chót\nKết quả bóng đá hôm nay 27/10/2025 - Cập nhật kết quả các trận đấu bóng đá trong nước và quốc tế diễn ra đêm qua và rạng sáng nay.\nKết quả bóng đá hôm nay\nNGÀY GIỜ\nTRẬN ĐẤU\nTRỰC TIẾP\nV-LEAGUE 2025/26 - VÒNG 8\n27/10\n17:00\nHoàng Anh Gia Lai "
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+Khôi phục 0/2 shard; lượt này xử lý 2 shard.
+Khôi phục 0/2 shard; lượt này xử lý 2 shard.
+Khôi phục 0/2 shard; lượt này xử lý 2 shard.
+[1/2] part-000000.parquet | bài 1 | đổi 1 | bỏ 1 mục thừa | checkpoint đã lưu
+[2/2] part-000001.parquet | bài 1 | đổi 0 | bỏ 0 mục thừa | checkpoint đã lưu
+Kết quả: D:\Temp\anhna\normalize-news-test-bavfvgdk\normalized
+Khôi phục 0/2 shard; lượt này xử lý 1 shard.
+[1/2] part-000000.parquet | bài 1 | đổi 1 | bỏ 1 mục thừa | checkpoint đã lưu
+Kết quả: D:\Temp\anhna\normalize-news-test-cu9yleov\normalized
+Khôi phục 1/2 shard; lượt này xử lý 1 shard.
+[2/2] part-000001.parquet | bài 1 | đổi 0 | bỏ 0 mục thừa | checkpoint đã lưu
+Kết quả: D:\Temp\anhna\normalize-news-test-cu9yleov\normalized
+Khôi phục 0/2 shard; lượt này xử lý 2 shard.
+[1/2] part-000001.parquet | bài 1 | đổi 0 | bỏ 0 mục thừa | checkpoint đã lưu
+[2/2] part-000000.parquet | bài 1 | đổi 1 | bỏ 1 mục thừa | checkpoint đã lưu
+Kết quả: D:\Temp\anhna\normalize-news-test-0fm71u9a\normalized
+Đã dọn: baotintuc_to_txt.py
+Đã dọn: baotintuc_workers
+Bản phục hồi crawler: D:\Temp\anhna\news-inventory-test-mhmco640\.crawler_trash\20261001-095745-175161
+Kiểm kê Báo Tin Tức...
+Danh sách snapshot: 1 file.
+Nhập 1/1 file | 1 shard | checkpoint đã lưu
+Kiểm kê Báo Tin Tức...
+Danh sách snapshot: 1 file.
+Nhập 1/1 file | 1 shard | checkpoint đã lưu
+Kiểm kê Báo Tin Tức...
+Danh sách snapshot: 2 file.
+Nhập 1/2 file | 0 shard | checkpoint đã lưu
+Nhập 2/2 file | 0 shard | checkpoint đã lưu
+Kết quả: 0 bài đã nhập; 2 lỗi.
+Báo cáo: D:\Temp\anhna\news-inventory-test-xc_5wmzb\DataProcessed\reports\inventory_report.json
+Kiểm kê Báo Tin Tức...
+Danh sách snapshot: 1 file.
+Nhập 1/1 file | 1 shard | checkpoint đã lưu
+09:57:50 Exact dedup: {'input': 6, 'retained': 5, 'duplicates': 1}
+09:57:52 LSH band 1/16: comparisons=2, unions=2
+09:57:52 LSH band 2/16: comparisons=2, unions=2
+09:57:52 LSH band 3/16: comparisons=2, unions=2
+09:57:52 LSH band 4/16: comparisons=2, unions=2
+09:57:52 LSH band 5/16: comparisons=2, unions=2
+09:57:52 LSH band 6/16: comparisons=2, unions=2
+09:57:52 LSH band 7/16: comparisons=2, unions=2
+09:57:52 LSH band 8/16: comparisons=2, unions=2
+09:57:52 LSH band 9/16: comparisons=2, unions=2
+09:57:52 LSH band 10/16: comparisons=2, unions=2
+09:57:52 LSH band 11/16: comparisons=2, unions=2
+09:57:52 LSH band 12/16: comparisons=2, unions=2
+09:57:52 LSH band 13/16: comparisons=2, unions=2
+09:57:52 LSH band 14/16: comparisons=2, unions=2
+09:57:52 LSH band 15/16: comparisons=2, unions=2
+09:57:52 LSH band 16/16: comparisons=2, unions=2
+09:57:52 Clean corpus: 2 documents, 2 files
+09:57:52 Training SentencePiece BPE 320
+09:57:52 BPE 320: 1.21429 tokens/character
+09:57:52 Training SentencePiece BPE 384
+09:57:52 BPE 384: 1.21429 tokens/character
+09:57:52 Training SentencePiece BPE 448
+09:57:52 BPE 448: 1.02381 tokens/character
+09:57:53 Tokenization 1/2: 203 tokens
+09:57:53 Tokenization 2/2: 201 tokens
+09:57:53 PRETRAIN DATA READY: {'passed': True, 'checks': ['selected and serialized counts', 'detected cluster split isolation', 'all token ID ranges', 'all document boundaries and EOS', 'all shard lengths and padding'], 'documents': 2, 'tokens': 404, 'sequences': 26}
+Checkpoint saved: D:\Temp\anhna\tmp5c8j8bn9\step-000000001-1790823473984730000.pt
+WARNING: skipping invalid checkpoint: step-000000001-1790823473984730000.json: Checksum or filename mismatch
+Checkpoint saved: D:\Temp\anhna\tmp0ux2e3br\step-000000001-1790823474050300400.pt
+Checkpoint saved: D:\Temp\anhna\tmp0ux2e3br\step-000000002-1790823474079677700.pt
+WARNING: skipping invalid checkpoint: step-000000002-1790823474079677700.json: Checksum or filename mismatch
+Resuming checkpoint: D:\Temp\anhna\tmp0ux2e3br\step-000000001-1790823474050300400.pt
+WARNING: skipping invalid checkpoint: step-000000002-1790823474079677700.json: Checksum or filename mismatch
+Checkpoint saved: D:\Temp\anhna\tmp0pn_ayeh\step-000000001-1790823474149725100.pt
+Resuming checkpoint: D:\Temp\anhna\tmp0pn_ayeh\step-000000001-1790823474149725100.pt
+Checkpoint saved: D:\Temp\anhna\tmpjsg1mkn_\step-000000001-1790823474184741000.pt
+Checkpoint saved: D:\Temp\anhna\tmpjsg1mkn_\step-000000002-1790823474213358500.pt
+Checkpoint saved: D:\Temp\anhna\tmpjsg1mkn_\step-000000003-1790823474245742200.pt
+Checkpoint saved: D:\Temp\anhna\tmpjsg1mkn_\step-000000004-1790823474284042400.pt
+Checkpoint saved: D:\Temp\anhna\tmpjsg1mkn_\step-000000005-1790823474307506600.pt
+Resuming checkpoint: D:\Temp\anhna\tmpgvz32re3\run\checkpoints\step-000000006-1790823501076400500.pt
+Resuming checkpoint: D:\Temp\anhna\tmpgvz32re3\run\checkpoints\step-000000006-1790823501076400500.pt
+Checkpoint saved: D:\Temp\anhna\tmp0dok28pn\step-000000002-1790823515854412600.pt
+Resuming checkpoint: D:\Temp\anhna\tmp0dok28pn\step-000000002-1790823515854412600.pt
+
+Stop requested: finish current optimizer step, save checkpoint, then exit. Please wait.
+Checked train-00000: checksums and 2 document round-trips
+Checked train-00001: checksums and 2 document round-trips
+Checked train-00002: checksums and 2 document round-trips
+Checked validation-00003: checksums and 2 document round-trips
+Checked train-00000: checksums and 2 document round-trips
+Checked train-00001: checksums and 2 document round-trips
+Checked train-00002: checksums and 2 document round-trips
+Checked validation-00003: checksums and 2 document round-trips

@@ -1,0 +1,45 @@
+{
+  "phase": "before",
+  "passed": true,
+  "protected_files": 9227,
+  "protected_bytes": 34275986645,
+  "identity": {
+    "manifest_sha256": "41b917d620635ec27c5a1f725c69c96d9687b77248dc29cadbf9e0b45171b45d",
+    "tokenizer_sha256": "863945d0e4b656eee448fe84fc622e416677a378c6ab88e2153edd7611ab0355"
+  },
+  "free_bytes": 10595323904,
+  "audit": {
+    "passed": true,
+    "scope": "complete_dataset",
+    "checked_at": "2026-10-01T01:04:52.261738+00:00",
+    "binary_shards_checked": 128,
+    "expected_shards": 128,
+    "roundtrip_documents": 768,
+    "totals": {
+      "train_documents": 2957076,
+      "train_tokens": 1888682483,
+      "validation_documents": 14872,
+      "validation_tokens": 9533045
+    },
+    "dataloader": {
+      "train": {
+        "sequences": 461136,
+        "checked_sequences": 192,
+        "batch_shape": [
+          2,
+          4096
+        ],
+        "dtype": "torch.int64"
+      },
+      "validation": {
+        "sequences": 2361,
+        "checked_sequences": 192,
+        "batch_shape": [
+          2,
+          4096
+        ],
+        "dtype": "torch.int64"
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "scope": "complete_dataset",
+  "checked_at": "2026-10-01T02:55:56.135727+00:00",
+  "binary_shards_checked": 128,
+  "expected_shards": 128,
+  "roundtrip_documents": 768,
+  "totals": {
+    "train_documents": 2957076,
+    "train_tokens": 1888682483,
+    "validation_documents": 14872,
+    "validation_tokens": 9533045
+  },
+  "dataloader": {
+    "train": {
+      "sequences": 461136,
+      "checked_sequences": 192,
+      "batch_shape": [
+        2,
+        4096
+      ],
+      "dtype": "torch.int64"
+    },
+    "validation": {
+      "sequences": 2361,
+      "checked_sequences": 192,
+      "batch_shape": [
+        2,
+        4096
+      ],
+      "dtype": "torch.int64"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "sources": [
+    {
+      "url": "https://huggingface.co/datasets/ura-hcmut/vmlu_vi/resolve/c13b946c3b8a1c41368346bcbd9a811ccebac8cc/dev.jsonl",
+      "sha256": "e4eb5a51a75639bdcc080c96556b09fcfb875033aec867844c15d308ed3c1f0b",
+      "file": "benchmark-0.jsonl"
+    },
+    {
+      "url": "https://huggingface.co/datasets/ura-hcmut/vmlu_vi/resolve/c13b946c3b8a1c41368346bcbd9a811ccebac8cc/valid.jsonl",
+      "sha256": "02082d081e8e57b5a1c4c91b11e3caefea2f0f92937d649f5cc61b065bae5e8c",
+      "file": "benchmark-1.jsonl"
+    },
+    {
+      "url": "https://huggingface.co/datasets/ura-hcmut/vmlu_vi/resolve/c13b946c3b8a1c41368346bcbd9a811ccebac8cc/test.jsonl",
+      "sha256": "f625e503b6e6713759d8f9ae259724a0b0ce2261fb1e0e0428724d52e184aa3e",
+      "file": "benchmark-2.jsonl"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google-deepmind/xquad/master/xquad.vi.json",
+      "sha256": "f619a1eb11fb42d3ab0834259e488a65f585447ef6154437bfb7199d85161a04",
+      "file": "benchmark-3.json"
+    }
+  ],
+  "texts": 12185,
+  "ngrams": 174216,
+  "ngram_words": 13,
+  "method": "Exact normalized document/line matches (minimum 5 whitespace tokens), or any shared 13-word n-gram; punctuation-insensitive Unicode word hashing.",
+  "limitations": "Heuristic lexical overlap; no claim of semantic or universal benchmark decontamination."
+}

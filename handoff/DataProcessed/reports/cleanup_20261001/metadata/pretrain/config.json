@@ -1,0 +1,11 @@
+{
+  "version": "pretrain-v1",
+  "input": "D:\\AgentContentVietnamese\\DataProcessed\\normalized",
+  "snapshot_sha256": "bf41647ef4cd0cff1524e1b13af44be30a7ae4b35cbf94c4bde1416191493aec",
+  "core_sha256": "a5ba84e26972fcc88de212f3929f233461cb31f0ad27332853dafc7854bd3a4a",
+  "benchmark_sha256": "941f6c2f0531686f215f7fc02a35f0d2d0ff88f2add8d741f4490c9db9ce0386",
+  "lid_sha256": "7e69ec5451bc261cc7844e49e4792a85d7f09c06789ec800fc4a44aec362764e",
+  "seed": 20260929,
+  "context_length": 4096,
+  "validation_fraction": 0.005
+}

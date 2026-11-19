@@ -15,3 +15,6 @@ venv/
 __pycache__/
 *.py[cod]
 .cache/
+
+# Large pretraining data: store outside GitHub (HF Hub / S3 / Drive)
+handoff/DataProcessed/pretrain_ready/

@@ -1,0 +1,14 @@
+{
+  "name": "part-000052.parquet",
+  "rows": 2000,
+  "sha256": "f9e471e90ffac49150ff715ab24baf1dfe8b50e44270618da0a29715699588b5",
+  "reject_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "counts": {
+    "input": 2000,
+    "kept": 2000,
+    "benchmark_overlap": 2,
+    "pii_email": 4,
+    "pii_identifier": 0,
+    "pii_phone": 2
+  }
+}
