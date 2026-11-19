@@ -1,9 +1,10 @@
-# D?n d?p
+# Cleanup
 
-Runtime ch? gi? source collector, pipeline newsroom, model export ?? ghim,
-`configs/`, `data/`, `tests/` v? t?i li?u v?n h?nh. D? li?u runtime n?m d??i
-`runs/` v? b? Git b? qua.
+Runtime keeps the source collector, newsroom pipeline, pinned model export,
+`configs/`, `tests/` and operational documentation. Runtime data stays under
+`runs/` and is ignored by Git.
 
-Kh?ng x?a `.env`, model export, adapter ?ang k?ch ho?t, SQLite, ngu?n ?? l?u,
-ho?c manifest c?a run. C? th? x?a cache Python, log t?m v? run distillation
-kh?ng c?n c?n sau khi ki?m tra report v? checkpoint.
+The cleanup removed editor settings, the unused synthetic benchmark dataset,
+legacy training script, Hugging Face caches and Python bytecode caches. It keeps
+`.env`, model weights, tokenizer, export manifest, SQLite state and active
+adapters.
