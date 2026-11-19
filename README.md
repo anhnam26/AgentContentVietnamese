@@ -30,6 +30,7 @@ chưa có bằng chứng chất lượng model tin tức tốt hoặc học từ
 - [Vận hành và cấu hình](docs/OPERATING.md)
 - [Bằng chứng và giới hạn](docs/ACCEPTANCE.md)
 - [Training và checkpoint](docs/training.md)
+- [Distillation từ Google Trends](docs/DISTILLATION.md)
 - [Âm thanh/video](docs/media.md)
 - [Dọn dẹp](docs/CLEANUP.md)
 - Kế hoạch chính: `Ke_hoach_AI_Tieng_Viet_Google_Trends_TikTok_07-09_den_14-12-2026.txt`
@@ -55,3 +56,8 @@ Snapshot bàn giao lịch sử `handoff-20261002` tại dataset
 và công cụ `scripts/hf_handoff.py`. Không cần tải lại để chạy ứng dụng trên máy này.
 Dữ liệu công khai không tự đồng nghĩa được quyền tái huấn luyện; nghiên cứu
 CPT/SFT tin tức quy mô lớn được nghiệm thu riêng.
+
+Đường distillation mới dùng retriever RAG giới hạn, teacher
+`nvidia/nemotron-3-super-120b-a12b:free` và adapter final-block cho model 110M.
+Chạy `RUN_DISTILL.cmd` hoặc nút `Dạy từ Google Trends` sau khi cấu hình
+`OPENROUTER_API_KEY` trong `.env`.

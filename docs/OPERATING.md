@@ -43,6 +43,12 @@ Không gọi API ảnh trả phí. Dịch vụ miễn phí không có cam kết 
 
 ## Model và vòng học
 
+Để tạo dữ liệu teacher trực tiếp từ Google Trends, chạy `RUN_DISTILL.cmd` hoặc
+gọi `POST /api/distill`. Endpoint dùng cùng job queue, receipt OpenRouter và
+model miễn phí đã cấu hình. Kết quả được ghi riêng trong
+`runs/newsroom/distillation/`; nó không trộn vào bản tin production cho tới khi
+được kiểm tra nguồn.
+
 Model 110M/tokenizer gốc được kiểm SHA-256, không ghi đè. Prompt training và
 inference đã được thống nhất. Bản viết học sinh có thể lặp/sai; teacher sửa
 trên nguồn chứ không dựa vào bản học sinh làm bằng chứng.

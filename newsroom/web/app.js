@@ -16,6 +16,7 @@ const labels = {
   student: "Học sinh viết bản nháp", student_draft: "Học sinh viết bản nháp",
   teacher: "Giáo viên phản biện", teacher_review: "Giáo viên phản biện",
   render: "Dựng video", rendering: "Dựng video", finalize: "Hoàn thiện bản tin",
+  distillation: "Teacher d?y model", distill: "Teacher d?y model",
   idle: "Sẵn sàng", unavailable: "Chưa khả dụng", invalid_format: "Phản hồi chưa hợp lệ",
   unreviewed_draft: "Đã sinh bản viết", generated: "Đã sinh bản viết",
   insufficient_eligible_data: "Chưa đủ mẫu phù hợp để học",
@@ -100,7 +101,7 @@ function link(text, url, local = false) {
 function syncActions() {
   // A single worker owns these operations. Disable all entry points until it is free.
   const busy = state.pending.size > 0 || [...state.jobs.values()].some(job => !terminal(job.status));
-  for (const id of ["start", "refresh", "train"]) $(id).disabled = busy;
+  for (const id of ["start", "refresh", "train", "distill"]) $(id).disabled = busy;
 }
 function selection() {
   $("selection").textContent = state.selected.size
@@ -400,6 +401,16 @@ async function learning() {
     }
     box.append(run);
   }
+  try {
+    const distillation = await api("/distillation");
+    const latest = distillation.latest;
+    if (latest) {
+      const run = disclosure("Distillation Google Trends gần nhất");
+      run.append(el("p", `${label(latest.status)} · ${latest.records || 0} mẫu teacher · ${latest.eligible_records || 0} mẫu đủ điều kiện`));
+      if (latest.error) run.append(el("p", latest.error, "caption"));
+      box.append(run);
+    }
+  } catch { /* Distillation history is optional for the learning panel. */ }
   if (data.ineligible_reasons?.length) {
     const reasons = disclosure("Chi tiết dữ liệu học");
     for (const group of data.ineligible_reasons) {
@@ -452,6 +463,9 @@ $("start").onclick = () => action($("start"), async () => {
 });
 $("refresh").onclick = () => action($("refresh"), async () => track(await api("/trends/refresh", {}), "trends"));
 $("train").onclick = () => action($("train"), async () => track(await api("/learning/train", {}), "learning"));
+$("distill").onclick = () => action($("distill"), async () => track(await api("/distill", {
+  trend_ids: [...state.selected], max_topics: state.selected.size || 3, refresh: true, train: true
+}), "distillation"));
 $("briefings").onchange = event => {
   if (event.target.value) openBriefing(event.target.value).catch(error => show(`Bản tin: ${error.message}`, true));
 };
