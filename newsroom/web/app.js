@@ -16,7 +16,7 @@ const labels = {
   student: "Học sinh viết bản nháp", student_draft: "Học sinh viết bản nháp",
   teacher: "Giáo viên phản biện", teacher_review: "Giáo viên phản biện",
   render: "Dựng video", rendering: "Dựng video", finalize: "Hoàn thiện bản tin",
-  distillation: "Teacher d?y model", distill: "Teacher d?y model",
+  distillation: "Teacher distillation", distill: "Teacher distillation",
   idle: "Sẵn sàng", unavailable: "Chưa khả dụng", invalid_format: "Phản hồi chưa hợp lệ",
   unreviewed_draft: "Đã sinh bản viết", generated: "Đã sinh bản viết",
   insufficient_eligible_data: "Chưa đủ mẫu phù hợp để học",
