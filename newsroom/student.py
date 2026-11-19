@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPORT = ROOT / 'runs/hf_model_eval/AgentContentVietnamese-110m'
@@ -10,6 +11,9 @@ SOURCE_SHA = 'b174f36a9f1ddba2c8e34d24227caeca5917be1bc2c09bd37bbe7978c662bac5'
 PINNED = {'model.safetensors': MODEL_SHA,
           'tokenizer.model': '863945d0e4b656eee448fe84fc622e416677a378c6ab88e2153edd7611ab0355',
           'config.json': 'a61edf52416b017bde3384c95cefaab3b95ee548c2601036512a82a1b0efdc44'}
+
+# Wait for whitespace after number + period so a decimal can finish decoding.
+SENTENCE_END = re.compile(r'(?:[!?]+|\u2026|\.{2,}|(?<!\d)\.|\.(?=\s))["\'\u201d\u2019)]*(?=\s|$)')
 
 
 def sha256(path):
@@ -66,7 +70,8 @@ def load_adapter(model, adapter, root=ROOT):
     return model.eval()
 
 
-def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_repetition=False):
+def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_repetition=False,
+                        stop_at_sentence=False):
     import torch
     from torch.nn import functional as F
     device = next(model.parameters()).device
@@ -75,6 +80,7 @@ def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_rep
     if not tokens:
         raise ValueError('Prompt has no tokens or context is exhausted')
     generated = []
+    ended_with_eos = False
     with torch.inference_mode():
         for _ in range(max_new_tokens):
             hidden = model.hidden(torch.tensor([tokens + generated], device=device))[:, -1]
@@ -82,11 +88,23 @@ def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_rep
             logits[[i for i in (tokenizer.pad_id(), tokenizer.bos_id(), tokenizer.unk_id()) if i >= 0]] = -torch.inf
             token = int(logits.argmax())
             if token == tokenizer.eos_id():
+                ended_with_eos = True
                 break
             generated.append(token)
+            if stop_at_sentence:
+                text = tokenizer.decode(generated)
+                boundary = SENTENCE_END.search(text)
+                if boundary:
+                    return text[:boundary.end()].rstrip()
             if stop_on_repetition:
                 # Catch adjacent repetitions even when the model never emits EOS.
                 for size in range(4, len(generated) // 2 + 1):
                     if generated[-2 * size:-size] == generated[-size:]:
+                        if stop_at_sentence:
+                            return ''
                         return tokenizer.decode(generated[:-size]).rstrip()
-    return tokenizer.decode(generated)
+    text = tokenizer.decode(generated)
+    if stop_at_sentence:
+        boundary = SENTENCE_END.search(text + ' ') if ended_with_eos else None
+        return text[:boundary.end()].rstrip() if boundary else ''
+    return text

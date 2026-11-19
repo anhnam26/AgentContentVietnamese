@@ -27,8 +27,8 @@ def main():
             if text:
                 prompt = f'C\u00e2u h\u1ecfi: {text}\nTr\u1ea3 l\u1eddi:'
                 answer = generate_completion(model, tokenizer, prompt, max_new_tokens=96,
-                                             stop_on_repetition=True)
-                print(answer or '[Kh\u00f4ng sinh v\u0103n b\u1ea3n]', flush=True)
+                                             stop_on_repetition=True, stop_at_sentence=True)
+                print(answer or '[Model ch\u01b0a sinh \u0111\u01b0\u1ee3c c\u00e2u ho\u00e0n ch\u1ec9nh]', flush=True)
         except (EOFError, KeyboardInterrupt):
             return
 
