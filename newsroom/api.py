@@ -48,6 +48,13 @@ class ProcessBody(StrictBody):
     learn: bool = True
 
 
+class DistillBody(StrictBody):
+    trend_ids: list[str] = Field(default_factory=list, max_length=5)
+    max_topics: int = Field(default=3, ge=1, le=5)
+    refresh: bool = True
+    train: bool = True
+
+
 class ScriptItem(StrictBody):
     topic_id: str = Field(max_length=64)
     headline: str = Field(min_length=1, max_length=400)
@@ -190,6 +197,20 @@ def create_app(settings=None):
     def train():
         from .learning import run_learning
         return jobs.submit('learning', {}, lambda p: run_learning(settings, store, p))
+
+    @app.post('/api/distill', status_code=202)
+    def distill(body: DistillBody):
+        from .distillation import run_distillation
+        return jobs.submit('distillation', body.model_dump(), lambda p: run_distillation(
+            settings, store, provider, body.model_dump(), p))
+
+    @app.get('/api/distillation')
+    def distillation():
+        directory = settings.output / 'distillation'
+        reports = sorted(directory.glob('*/report.json'), key=lambda path: path.stat().st_mtime,
+                         reverse=True) if directory.is_dir() else []
+        latest = json.loads(reports[0].read_text(encoding='utf-8')) if reports else None
+        return {'latest': latest, 'runs': [str(path.parent.name) for path in reports[:20]]}
 
     @app.post('/api/import')
     def import_existing():
