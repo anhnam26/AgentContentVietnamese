@@ -1,11 +1,10 @@
-"""Project-local settings. Credentials are never serialized or returned to browsers."""
+"""Project-local teacher settings and credentials."""
 from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON = Path(r'C:\Users\anhna\AppData\Local\Microsoft\WindowsApps\python3.13.exe')
 
 
 def read_env(path):
@@ -26,14 +25,12 @@ class Settings:
     selected_model: str = 'nvidia/nemotron-3-ultra-550b-a55b:free'
     api_key: str = field(default='', repr=False)
     max_daily_requests: int = 30
-    max_article_age_hours: int = 72
-    max_topics: int = 5
 
     def __post_init__(self):
         self.root = Path(self.root).resolve()
         self.output = Path(self.output or self.root / 'runs/newsroom').resolve()
         if not self.output.is_relative_to(self.root):
-            raise ValueError('Newsroom output must stay inside the project')
+            raise ValueError('Training output must stay inside the project')
         if not self.selected_model.endswith(':free'):
             raise ValueError('Only explicit :free OpenRouter models are allowed')
         if not 1 <= self.max_daily_requests <= 100:
@@ -43,18 +40,14 @@ class Settings:
     def database(self):
         return self.output / 'newsroom.sqlite'
 
-    @property
-    def collector(self):
-        return self.root / 'runs/trending_daily'
-
 
 def load_settings(root=ROOT):
     root = Path(root)
-    path = root / 'configs/newsroom.json'
+    path = root / 'configs/distillation.json'
     values = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
-    allowed = {'selected_model', 'max_daily_requests', 'max_article_age_hours', 'max_topics'}
+    allowed = {'selected_model', 'max_daily_requests'}
     if set(values) - allowed:
-        raise ValueError('Unknown newsroom configuration keys')
+        raise ValueError('Unknown distillation configuration keys')
     env = read_env(root / '.env')
     key = os.environ.get('OPENROUTER_API_KEY') or env.get('OPENROUTER_API_KEY') or env.get('API', '')
     return Settings(root=root, api_key=key, **values)

@@ -1,3 +1,1 @@
-"""Local, source-backed Vietnamese newsroom."""
-
-__version__ = '1.0.0'
+"""Local Vietnamese model distillation."""

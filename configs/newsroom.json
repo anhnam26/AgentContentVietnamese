@@ -1,6 +1,0 @@
-{
-  "selected_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "max_daily_requests": 30,
-  "max_article_age_hours": 72,
-  "max_topics": 5
-}

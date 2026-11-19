@@ -2,7 +2,6 @@
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta, timezone
 import json
-import re
 import threading
 import time
 import uuid
@@ -27,33 +26,12 @@ def is_free_model(model):
         return False
 
 
-def parse_json(text):
-    value = text.strip()
-    if value.startswith('```'):
-        value = re.sub(r'^```(?:json)?\s*|\s*```$', '', value)
-    obj = json.loads(value)
-    if not isinstance(obj, dict):
-        raise ValueError('Model phải trả một JSON object')
-    return obj
-
-
 class FreeOpenRouter:
     def __init__(self, settings, store, client=None):
         self.settings, self.store = settings, store
         self.client = client or httpx.Client(base_url='https://openrouter.ai/api/v1',
                                             timeout=httpx.Timeout(150, connect=20), trust_env=False)
         self.lock = threading.Lock()
-
-    def training_terms(self, model, provider):
-        path = self.settings.root / 'configs/provider_policies.json'
-        if not path.is_file() or not provider:
-            return None
-        policy = json.loads(path.read_text(encoding='utf-8-sig')).get(model, {})
-        if (policy.get('permission') == 'explicit_training_permission'
-                and policy.get('model') == model and policy.get('provider') == provider
-                and policy.get('reference') and policy.get('verified_at')):
-            return policy
-        return None
 
     def catalog(self):
         try:
@@ -103,7 +81,7 @@ class FreeOpenRouter:
                 started = time.monotonic()
                 with self.client.stream('POST', '/chat/completions', json=payload,
                                         headers={'Authorization': 'Bearer ' + self.settings.api_key,
-                                                 'X-Title': 'Vietnamese Local Newsroom'}) as streamed:
+                                                 'X-Title': 'Vietnamese Model Distillation'}) as streamed:
                     chunks, size = [], 0
                     for chunk in streamed.iter_bytes():
                         size += len(chunk)
@@ -134,9 +112,6 @@ class FreeOpenRouter:
                           'cost_receipt_verified_zero': raw.get('usage', {}).get('cost') is not None,
                           'catalog_check': {'id': model, 'pricing': catalog[model]['pricing'], 'checked_at': stamp}}
                 result['provider'] = raw.get('provider')
-                terms = self.training_terms(model, raw.get('provider'))
-                if terms:
-                    result['training_terms'] = terms
                 self._finish(request_id, 'completed', result)
                 return result
             except (KeyError, IndexError, TypeError, ValueError, InvalidOperation) as exc:

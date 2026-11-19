@@ -1,7 +1,6 @@
 """Teach the local model from interactive OpenRouter answers."""
 import argparse
 from datetime import datetime
-import json
 from pathlib import Path
 import sys
 
@@ -19,14 +18,14 @@ def _interactive(settings, provider, device):
     import torch
     from newsroom.distillation import PromptTeacher
     from newsroom.provider import ProviderError
-    from scripts.trending_store import run_lock
+    from newsroom.store import session_lock
 
     if not settings.api_key:
         raise RuntimeError('Thiếu OPENROUTER_API_KEY trong .env')
     torch.set_num_threads(4)
     if device == 'auto':
         device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    with run_lock(settings.output / 'prompt_distillation'):
+    with session_lock(settings.output / 'prompt_distillation'):
         _log(f'Đang nạp model 110M trên {device}…')
         session = PromptTeacher(settings, provider, device)
         _log('Nhập prompt để dạy. Dùng /ask PROMPT để hỏi riêng model 110M, /exit để thoát.')
@@ -51,15 +50,9 @@ def _interactive(settings, provider, device):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--trends', action='store_true', help='Run one Google Trends distillation cycle')
-    parser.add_argument('--trend-id', action='append', dest='trend_ids', default=[])
-    parser.add_argument('--max-topics', type=int)
-    parser.add_argument('--no-refresh', action='store_true')
-    parser.add_argument('--no-train', action='store_true')
     parser.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto',
                         help='Device for interactive teaching')
     args = parser.parse_args()
-    from newsroom.distillation import run_distillation
     from newsroom.provider import FreeOpenRouter
     from newsroom.settings import load_settings
     from newsroom.store import Store
@@ -68,12 +61,7 @@ def main():
     store = Store(settings.database)
     provider = FreeOpenRouter(settings, store)
     try:
-        if not (args.trends or args.trend_ids or args.max_topics is not None or args.no_refresh or args.no_train):
-            return _interactive(settings, provider, args.device)
-        result = run_distillation(settings, store, provider, {
-            'trend_ids': args.trend_ids, 'max_topics': args.max_topics if args.max_topics is not None else 3,
-            'refresh': not args.no_refresh, 'train': not args.no_train,
-        }, lambda stage, progress: print(f'[{progress:3d}%] {stage}', flush=True))
+        return _interactive(settings, provider, args.device)
     except KeyboardInterrupt:
         _log('Đã dừng. Các lượt hoàn tất đã được lưu.')
         return 130
@@ -85,10 +73,6 @@ def main():
         return 1
     finally:
         provider.client.close()
-    print(json.dumps(result, ensure_ascii=False, indent=2))
-    if not args.no_train and result.get('status') not in ('activated', 'trained_not_activated'):
-        return 1
-    return 0
 
 
 if __name__ == '__main__':

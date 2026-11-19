@@ -1,16 +1,4 @@
 {
-  "enabled": true,
-  "teacher_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "max_topics": 3,
-  "evidence_per_topic": 5,
-  "max_context_chars": 9000,
-  "max_teacher_tokens": 1800,
-  "minimum_examples": 2,
-  "maximum_examples": 32,
-  "epochs": 2,
-  "context": 512,
-  "learning_rate": 0.0001,
-  "auto_activate": true,
-  "require_source_training_rights": false,
-  "user_authorized_local_distillation": true
+  "selected_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "max_daily_requests": 30
 }

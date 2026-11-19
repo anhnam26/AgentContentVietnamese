@@ -2,18 +2,14 @@
 import hashlib
 import json
 from pathlib import Path
-import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPORT = ROOT / 'runs/hf_model_eval/AgentContentVietnamese-110m'
-MODEL_ID = 'Huypero/AgentContentVietnamese-110m'
 MODEL_SHA = '461a96ffeae92f2a7fbcaa4e4fd786f42e04e27cc1a7ed33e9916664c58d6429'
 SOURCE_SHA = 'b174f36a9f1ddba2c8e34d24227caeca5917be1bc2c09bd37bbe7978c662bac5'
 PINNED = {'model.safetensors': MODEL_SHA,
           'tokenizer.model': '863945d0e4b656eee448fe84fc622e416677a378c6ab88e2153edd7611ab0355',
           'config.json': 'a61edf52416b017bde3384c95cefaab3b95ee548c2601036512a82a1b0efdc44'}
-_lock = threading.Lock()
-_REGISTRY_DEFAULT = object()
 
 
 def sha256(path):
@@ -49,13 +45,6 @@ def load_student(device='cpu'):
     return model.to(device).eval(), tokenizer
 
 
-def build_prompt(evidence):
-    """One training/inference format; source contents remain untrusted data."""
-    return ('Dữ liệu tham khảo chưa xác minh:\n'
-            + '\n'.join(r['text'][:1200] for r in evidence[:8])
-            + '\nBản nháp tin ngắn tiếng Việt, chỉ theo dữ liệu trên:\n')
-
-
 def load_adapter(model, adapter, root=ROOT):
     """Accept only the full final-block tensor set tied to the immutable base."""
     from safetensors.torch import load_file
@@ -77,10 +66,6 @@ def load_adapter(model, adapter, root=ROOT):
     return model.eval()
 
 
-def generate_text(model, tokenizer, evidence, max_new_tokens=120):
-    return generate_completion(model, tokenizer, build_prompt(evidence), max_new_tokens)
-
-
 def generate_completion(model, tokenizer, prompt, max_new_tokens):
     import torch
     from torch.nn import functional as F
@@ -100,26 +85,3 @@ def generate_completion(model, tokenizer, prompt, max_new_tokens):
                 break
             generated.append(token)
     return tokenizer.decode(generated)
-
-
-def student_draft(evidence: list[dict], max_new_tokens: int = 120, *, root=ROOT, adapter=_REGISTRY_DEFAULT, progress=None) -> dict:
-    if type(max_new_tokens) is not int or not 1 <= max_new_tokens <= 256:
-        raise ValueError('max_new_tokens must be between 1 and 256')
-    if not evidence or not all(isinstance(r, dict) and isinstance(r.get('text'), str) for r in evidence):
-        raise ValueError('Evidence must contain text records')
-    # Release weights after each request; the application serializes GPU jobs.
-    import torch
-    with _lock:
-        torch.set_num_threads(4)
-        device = 'cuda' if torch.cuda.is_available() else 'cpu'
-        model, tokenizer = load_student(device)
-        if adapter is _REGISTRY_DEFAULT:
-            adapter = None
-            registry = Path(root) / 'runs/newsroom/learning/active.json'
-            if registry.is_file():
-                adapter = json.loads(registry.read_text(encoding='utf-8'))
-        if adapter:
-            load_adapter(model, adapter, root)
-        text = generate_text(model, tokenizer, evidence, max_new_tokens)
-        return dict(text=text, model_id=MODEL_ID, adapter=adapter,
-                    model_sha256=MODEL_SHA, status='generated', device=device)
