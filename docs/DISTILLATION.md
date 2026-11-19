@@ -4,7 +4,7 @@ He thong distillation chay theo chuoi sau:
 
 1. Lay snapshot Google Trends Viet Nam va thu thap bai nguon moi.
 2. Xep hang cac doan evidence theo query bang retriever lexical bounded.
-3. Gui evidence da chon cho `nvidia/nemotron-3-super-120b-a12b:free` qua OpenRouter.
+3. Gui evidence da chon cho `nvidia/nemotron-3-ultra-550b-a55b:free` qua OpenRouter.
 4. Chi chap nhan JSON co `content`, `claims`, `evidence_id` va `quote` hop le.
 5. Ghi dataset, receipt request, hash va provenance vao `runs/newsroom/distillation/<run-id>`.
 6. Neu du mau va du dieu kien quyen, huan luyen adapter final-block tren model 110M.

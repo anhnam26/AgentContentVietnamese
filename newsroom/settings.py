@@ -23,7 +23,7 @@ def read_env(path):
 class Settings:
     root: Path = ROOT
     output: Path | None = None
-    selected_model: str = 'nvidia/nemotron-3-super-120b-a12b:free'
+    selected_model: str = 'nvidia/nemotron-3-ultra-550b-a55b:free'
     api_key: str = field(default='', repr=False)
     max_daily_requests: int = 30
     max_article_age_hours: int = 72

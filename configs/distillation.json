@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "teacher_model": "nvidia/nemotron-3-super-120b-a12b:free",
+  "teacher_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
   "max_topics": 3,
   "evidence_per_topic": 5,
   "max_context_chars": 9000,

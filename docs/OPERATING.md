@@ -23,7 +23,7 @@ chương trình khác theo cổng/tên. Lịch nền mặc định tắt, có th
 `.env` dùng `OPENROUTER_API_KEY` (hỗ trợ tên cũ `API`). Key chỉ ở backend,
 không hiển thị trên UI hoặc commit. Không cần sửa key để dùng giao diện mới.
 
-`configs/newsroom.json` chọn `nvidia/nemotron-3-super-120b-a12b:free`.
+`configs/newsroom.json` chọn `nvidia/nemotron-3-ultra-550b-a55b:free`.
 Mỗi POST mới kiểm tra catalog live: ID phải có `:free`, prompt/completion và
 mọi chiều giá được công bố đều bằng 0. Request đặt `provider.max_price=0`.
 Không có trả phí dự phòng; giới hạn nội bộ mặc định 30 request/ngày UTC+7.

@@ -13,7 +13,7 @@ from .provider import ProviderError, parse_json
 
 
 def _config(settings):
-    defaults = dict(enabled=True, teacher_model='nvidia/nemotron-3-super-120b-a12b:free',
+    defaults = dict(enabled=True, teacher_model='nvidia/nemotron-3-ultra-550b-a55b:free',
                     max_topics=3, evidence_per_topic=5, max_context_chars=9000,
                     max_teacher_tokens=1800, minimum_examples=2, maximum_examples=32,
                     epochs=2, context=512, learning_rate=0.0001, auto_activate=True,

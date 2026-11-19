@@ -19,7 +19,7 @@ OpenRouter kiểm tra giá 0 trước khi gọi, không chuyển sang model tr�
 | CHECK.cmd | Kiểm thử ứng dụng và công cụ dữ liệu/model |
 
 Model học sinh là checkpoint tự train 110M hiện có. Teacher mặc định là
-`nvidia/nemotron-3-super-120b-a12b:free`; đã có response thật chi phí 0.
+`nvidia/nemotron-3-ultra-550b-a55b:free`; đã có response thật chi phí 0.
 Kết quả teacher chưa vượt kiểm tra hoặc API lỗi được ghi rõ, có trích nguồn
 làm phương án dự phòng. Dịch vụ miễn phí có thể bị giới hạn tần suất.
 
