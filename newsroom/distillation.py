@@ -134,7 +134,33 @@ def _record(run_id, topic, context, target, response, config):
 
 def _write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(encoded(value), encoding='utf-8')
+    pending = path.with_suffix('.tmp')
+    pending.write_text(encoded(value), encoding='utf-8')
+    pending.replace(path)
+
+
+def _check_output(text, row):
+    from .learning import generation_check
+    check = generation_check(text, row)
+    words = re.findall(r'\w+', text.casefold())
+    phrases = list(zip(words, words[1:], words[2:], words[3:]))
+    check['repetition_rate'] = 1 - len(set(phrases)) / max(1, len(phrases)) if phrases else 0.0
+    check['unexpected_link'] = bool(re.search(r'https?://|\bwww\.', text, re.I))
+    check['complete_sentence'] = text.rstrip().endswith(('.', '!', '?'))
+    check['passed'] = (check['passed'] and check['repetition_rate'] <= 0.15
+                       and not check['unexpected_link'] and check['complete_sentence'])
+    return check
+
+
+def _compare_generations(rows, before, after):
+    samples = []
+    for row, old, new in zip(rows, before, after, strict=True):
+        samples.append(dict(id=row['id'], reference=row['revised'], before=old, after=new,
+                            before_check=_check_output(old, row), after_check=_check_output(new, row)))
+    before_pass = sum(s['before_check']['passed'] for s in samples)
+    after_pass = sum(s['after_check']['passed'] for s in samples)
+    improved = after_pass > before_pass and after_pass == len(samples)
+    return dict(passed=improved, before_passed=before_pass, after_passed=after_pass, samples=samples)
 
 
 def run_distillation(settings, store, provider, request=None, progress=None):
@@ -203,7 +229,7 @@ def run_distillation(settings, store, provider, request=None, progress=None):
             report.update(status='insufficient_eligible_data', required_examples=config['minimum_examples'])
         else:
             from .training import split_records, tune
-            from .student import load_student, sha256, MODEL_SHA
+            from .student import generate_text, load_adapter, load_student, sha256, MODEL_SHA
             train, heldout = split_records(eligible)
             if not train or not heldout:
                 report.update(status='insufficient_independent_data')
@@ -211,15 +237,27 @@ def run_distillation(settings, store, provider, request=None, progress=None):
                 checkpoint_dir = output / 'adapter'
                 device = 'cuda' if __import__('torch').cuda.is_available() else 'cpu'
                 model, tokenizer = load_student(device)
-                progress('Bat dau huan luyen adapter', 70)
+                active = store.config('active_student_checkpoint')
+                if active:
+                    load_adapter(model, active, settings.root)
+                progress('Đọc câu trả lời trước khi huấn luyện', 70)
+                before = [generate_text(model, tokenizer, row['evidence'], 120) for row in heldout]
+                progress('Huấn luyện adapter', 74)
                 training = tune(model, tokenizer, train, heldout, epochs=config['epochs'],
                                 context=config['context'], lr=config['learning_rate'],
-                                output=checkpoint_dir, progress=progress)
+                                output=checkpoint_dir,
+                                progress=lambda stage, value: progress(stage, 74 + value // 5))
                 candidate = {'path': str((checkpoint_dir / 'best.safetensors').relative_to(settings.root)),
                              'sha256': sha256(checkpoint_dir / 'best.safetensors'),
                              'base_model_sha256': MODEL_SHA}
-                report.update(status='trained_not_activated', training=training, checkpoint=candidate)
-                if config['auto_activate']:
+                progress('Kiểm tra câu chữ do adapter sinh', 95)
+                load_adapter(model, candidate, settings.root)
+                after = [generate_text(model, tokenizer, row['evidence'], 120) for row in heldout]
+                generation = _compare_generations(heldout, before, after)
+                report.update(status='trained_not_activated', training=training, checkpoint=candidate,
+                              generation=generation)
+                _write_json(output / 'report.json', report)
+                if config['auto_activate'] and generation['passed']:
                     from .learning import _activate_checkpoint
                     _activate_checkpoint(settings, store, candidate)
                     report['status'] = 'activated'

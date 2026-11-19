@@ -32,6 +32,9 @@ Moi mau van ghi source URL, quote, hash, teacher request ID va provenance de co
 the truy vet. Neu muon bat lai cong tac quyen nguon, dat
 `require_source_training_rights` thanh `true`.
 
-Model goc khong bi ghi de. Adapter duoc luu trong run va chi duoc kich hoat sau
-khi train xong. File `report.json` phan biet `collected`,
-`insufficient_eligible_data`, `trained_not_activated` va `activated`.
+Model goc khong bi ghi de. Sau khi train, he thong nap adapter va cho model
+tra loi lai tren cac mau danh gia. `report.json` luu cau tra loi truoc va sau,
+bai mau cua teacher va ket qua kiem tra so lieu, cau lap, lien ket va cau cut.
+Adapter chi tu kich hoat khi vuot qua tat ca mau danh gia va cai thien so voi
+phien ban dang dung. Doc cau tra loi trong report de danh gia do tu nhien.
+Trang thai `trained_not_activated` cho biet adapter da duoc luu de kiem tra.
