@@ -11,6 +11,6 @@
   "context": 512,
   "learning_rate": 0.0001,
   "auto_activate": true,
-  "require_source_training_rights": true,
+  "require_source_training_rights": false,
   "user_authorized_local_distillation": true
 }

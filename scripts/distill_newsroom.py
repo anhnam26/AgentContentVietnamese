@@ -32,7 +32,10 @@ def main():
     finally:
         provider.client.close()
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if not args.no_train and result.get('status') not in ('activated', 'trained_not_activated'):
+        return 1
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

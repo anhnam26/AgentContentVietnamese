@@ -12,7 +12,8 @@ def eligible(row):
     return (row.get('training_eligible') is True
             and row.get('api_terms') in ('first_party_no_api', 'explicit_training_permission',
                                          'user_authorized_local_distillation')
-            and row.get('source_rights') in ('first_party_original', 'explicit_training_permission')
+            and row.get('source_rights') in ('first_party_original', 'explicit_training_permission',
+                                             'user_authorized_local_distillation')
             and all(row.get(k) for k in ('original', 'revised', 'evidence', 'provenance', 'group_id')))
 
 

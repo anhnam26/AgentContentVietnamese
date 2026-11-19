@@ -35,6 +35,12 @@ class DistillationTests(unittest.TestCase):
                'evidence': [{}], 'provenance': {'origin': 'test'}, 'group_id': 'g'}
         self.assertTrue(eligible(row))
 
+    def test_user_authorized_source_mode_is_trainable_without_rights_metadata(self):
+        row = {'training_eligible': True, 'api_terms': 'user_authorized_local_distillation',
+               'source_rights': 'user_authorized_local_distillation', 'original': 'x', 'revised': 'y',
+               'evidence': [{}], 'provenance': {'origin': 'test'}, 'group_id': 'g'}
+        self.assertTrue(eligible(row))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -26,10 +26,11 @@ de khoa danh sach xu huong.
 ## Gac quyen va artifact
 
 `configs/distillation.json` gioi han so xu huong, so doan context, token teacher,
-so mau va so epoch. `require_source_training_rights` van duoc bat. Mot mau chi
-duoc train khi nguon co `training_rights` hoac metadata rights tuong ung va
-distillation duoc user bat. Teacher receipt khong thay the bang chung quyen
-su dung nguon.
+so mau va so epoch. Che do chay mot file hien bat
+`user_authorized_local_distillation` va cho phep train tu evidence da thu thap.
+Moi mau van ghi source URL, quote, hash, teacher request ID va provenance de co
+the truy vet. Neu muon bat lai cong tac quyen nguon, dat
+`require_source_training_rights` thanh `true`.
 
 Model goc khong bi ghi de. Adapter duoc luu trong run va chi duoc kich hoat sau
 khi train xong. File `report.json` phan biet `collected`,

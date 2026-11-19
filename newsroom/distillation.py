@@ -124,7 +124,9 @@ def _record(run_id, topic, context, target, response, config):
         },
         'training_eligible': eligible,
         'api_terms': 'user_authorized_local_distillation' if eligible else 'missing',
-        'source_rights': 'explicit_training_permission' if rights_ok else 'missing',
+        'source_rights': ('explicit_training_permission' if rights_ok else
+                          'user_authorized_local_distillation' if not config['require_source_training_rights']
+                          else 'missing'),
         'teacher_target': target,
     }
     return record
