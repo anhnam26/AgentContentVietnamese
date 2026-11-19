@@ -28,8 +28,16 @@ def _config(settings):
         raise ValueError('max_topics phai trong khoang 1..5')
     if not 1 <= defaults['evidence_per_topic'] <= 10:
         raise ValueError('evidence_per_topic phai trong khoang 1..10')
+    if not 1000 <= defaults['max_context_chars'] <= 20000:
+        raise ValueError('max_context_chars phai trong khoang 1000..20000')
+    if not 100 <= defaults['max_teacher_tokens'] <= 6000:
+        raise ValueError('max_teacher_tokens phai trong khoang 100..6000')
     if not 1 <= defaults['minimum_examples'] <= defaults['maximum_examples'] <= 128:
         raise ValueError('Gioi han dataset distillation khong hop le')
+    if not 1 <= defaults['epochs'] <= 5 or not 64 <= defaults['context'] <= 1024:
+        raise ValueError('Gioi han epochs/context distillation khong hop le')
+    if not 0 < defaults['learning_rate'] <= 0.001:
+        raise ValueError('learning_rate distillation khong hop le')
     return defaults
 
 
@@ -89,7 +97,8 @@ def _parse_target(response, context):
 def _rights_ok(evidence):
     for item in evidence:
         rights = item.get('training_rights') or {}
-        structured = rights.get('permission') in ('first_party_original', 'explicit_training_permission')
+        structured = (rights.get('permission') in ('first_party_original', 'explicit_training_permission')
+                      and rights.get('reference') and rights.get('verified_at'))
         existing = item.get('training_eligible') is True and item.get('rights_evidence')
         if not (structured or existing):
             return False
@@ -97,7 +106,7 @@ def _rights_ok(evidence):
 
 
 def _record(run_id, topic, context, target, response, config):
-    rights_ok = _rights_ok(context['evidence'])
+    rights_ok = _rights_ok(context['evidence']) if config['require_source_training_rights'] else True
     eligible = bool(config['user_authorized_local_distillation'] and rights_ok)
     record = {
         'id': f'{run_id}:{topic["id"]}',
@@ -136,12 +145,14 @@ def run_distillation(settings, store, provider, request=None, progress=None):
     run_id = uuid.uuid4().hex
     output = settings.output / 'distillation' / run_id
     output.mkdir(parents=True, exist_ok=False)
-    max_topics = min(int(request.get('max_topics', config['max_topics'])), config['max_topics'])
+    max_topics = max(1, min(int(request.get('max_topics', config['max_topics'])), config['max_topics']))
     snapshot = latest_trends(settings, store)
     if request.get('refresh', True) or snapshot.get('stale') or not snapshot.get('trends'):
         refresh_trends(settings, store, lambda stage, value: progress(stage, int(value * .15)))
         snapshot = latest_trends(settings, store)
     selected_ids = request.get('trend_ids') or []
+    if len(selected_ids) != len(set(selected_ids)):
+        raise ValueError('Trend id bi lap')
     trends = snapshot['trends']
     if selected_ids:
         selected = [item for item in trends if item['id'] in selected_ids]

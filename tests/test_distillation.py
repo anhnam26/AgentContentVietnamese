@@ -9,13 +9,13 @@ class DistillationTests(unittest.TestCase):
     def setUp(self):
         self.evidence = [
             {'id': 'e1', 'title': 'Cong nghe', 'url': 'https://example.test/1',
-             'text': 'Cong nghe xanh co 12 du an dang duoc trien khai tai Viet Nam.'},
+             'text': 'C\u00f4ng ngh\u1ec7 xanh co 12 du an dang duoc trien khai tai Viet Nam.'},
             {'id': 'e2', 'title': 'Giao duc', 'url': 'https://example.test/2',
              'text': 'Mot truong hoc mo phong thi nghiem moi cho hoc sinh.'},
         ]
 
     def test_retriever_is_bounded_and_query_relevant(self):
-        selected = rank_evidence('cong nghe', self.evidence, limit=1, max_chars=40)
+        selected = rank_evidence('C\u00f4ng ngh\u1ec7', self.evidence, limit=1, max_chars=40)
         self.assertEqual([row['id'] for row in selected], ['e1'])
         self.assertLessEqual(len(selected[0]['text']), 40)
 

@@ -5,7 +5,7 @@ import unicodedata
 
 def _terms(text):
     normalized = unicodedata.normalize('NFC', text or '').casefold()
-    return set(re.findall(r"[\wÀ-ỹ]+", normalized, flags=re.UNICODE))
+    return set(re.findall(r'\w+', normalized, flags=re.UNICODE))
 
 
 def rank_evidence(query, evidence, limit=5, max_chars=9000):
