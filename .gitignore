@@ -15,6 +15,10 @@ venv/
 __pycache__/
 *.py[cod]
 .cache/
+plan_action/
+/tools/espeak-ng/
+/tools/*.msi
+/artifacts/
 
 # Large pretraining data: store outside GitHub (HF Hub / S3 / Drive)
 handoff/DataProcessed/pretrain_ready/
