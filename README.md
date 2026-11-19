@@ -30,4 +30,14 @@ chưa có bằng chứng chất lượng model tin tức tốt hoặc học từ
 
 - [Operations and configuration](docs/OPERATING.md)
 - [Distillation from Google Trends](docs/DISTILLATION.md)
-- [?m thanh/video](docs/media.md)
+- [Media and audio/video](docs/media.md)
+
+## Structure
+
+`newsroom/` contains the local API, Google Trends workflow, RAG retriever and
+model distillation. `configs/` contains bounded runtime settings. `scripts/`
+contains source collectors and the distillation command. `runs/` contains local
+model, adapters, SQLite state and generated media, and is excluded from Git.
+
+The base model and tokenizer are pinned by the export manifest in
+`runs/hf_model_eval/AgentContentVietnamese-110m`. Keep API keys in `.env` only.
