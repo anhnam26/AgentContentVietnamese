@@ -71,7 +71,7 @@ def load_adapter(model, adapter, root=ROOT):
 
 
 def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_repetition=False,
-                        stop_at_sentence=False):
+                        stop_at_sentence=False, temperature=0.0):
     import torch
     from torch.nn import functional as F
     device = next(model.parameters()).device
@@ -86,7 +86,12 @@ def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_rep
             hidden = model.hidden(torch.tensor([tokens + generated], device=device))[:, -1]
             logits = F.linear(hidden, model.embedding.weight)[0]
             logits[[i for i in (tokenizer.pad_id(), tokenizer.bos_id(), tokenizer.unk_id()) if i >= 0]] = -torch.inf
-            token = int(logits.argmax())
+            if temperature > 0:
+                scores, choices = logits.topk(min(8, logits.numel()))
+                probabilities = (scores.float() / temperature).softmax(dim=0)
+                token = int(choices[torch.multinomial(probabilities, 1).item()])
+            else:
+                token = int(logits.argmax())
             if token == tokenizer.eos_id():
                 ended_with_eos = True
                 break
