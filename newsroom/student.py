@@ -66,7 +66,7 @@ def load_adapter(model, adapter, root=ROOT):
     return model.eval()
 
 
-def generate_completion(model, tokenizer, prompt, max_new_tokens):
+def generate_completion(model, tokenizer, prompt, max_new_tokens, *, stop_on_repetition=False):
     import torch
     from torch.nn import functional as F
     device = next(model.parameters()).device
@@ -84,4 +84,9 @@ def generate_completion(model, tokenizer, prompt, max_new_tokens):
             if token == tokenizer.eos_id():
                 break
             generated.append(token)
+            if stop_on_repetition:
+                # Catch adjacent repetitions even when the model never emits EOS.
+                for size in range(4, len(generated) // 2 + 1):
+                    if generated[-2 * size:-size] == generated[-size:]:
+                        return tokenizer.decode(generated[:-size]).rstrip()
     return tokenizer.decode(generated)
