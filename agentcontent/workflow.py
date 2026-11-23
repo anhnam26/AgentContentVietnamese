@@ -318,8 +318,11 @@ class Workflow:
                 script = best
                 break
             feedback = [f"{p['part']}: {p['reason']}" for p in report["problems"] if p["part"] != "judge"]
-            script, _ = self._write_agent_run(workspace, topic, feedback, script)
-            workspace.write_json("script.json", script)
+            stats = (workspace.read_json("script.json", {}) or {}).get("stats", {})
+            script, extra = self._write_agent_run(workspace, topic, feedback, script)
+            for key in ("steps", "invalid_tool_calls", "prompt_tokens", "completion_tokens", "seconds"):
+                stats[key] = round(stats.get(key, 0) + extra.get(key, 0), 2)  # rewrites count towards Write
+            workspace.write_json("script.json", {**script, "stats": stats})
         seconds = estimate_seconds(spoken_text(script), self.profile.voice.rate)
         if seconds < self.profile.content.min_seconds * MIN_VERIFIED_SHARE:
             raise PhaseFailed(f"Sau kiểm chứng chỉ còn khoảng {seconds:.0f}s nội dung đúng nguồn, quá ngắn")

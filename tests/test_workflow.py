@@ -199,6 +199,8 @@ class WorkflowTests(unittest.TestCase):
         verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
         self.assertEqual(len(verified["script"]["body"]), 3)
         self.assertEqual(len(verified["checks"]), 3)
+        stats = json.loads((topic / "script.json").read_text(encoding="utf-8"))["stats"]
+        self.assertEqual(stats["steps"], 3)  # the draft plus two rewrites
 
 
 if __name__ == "__main__":

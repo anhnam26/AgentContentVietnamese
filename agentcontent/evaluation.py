@@ -195,11 +195,11 @@ def summarize(rows):
         def mean(key, items=group):
             values = [row[key] for row in items if row.get(key) is not None]
             return round(sum(values) / len(values), 3) if values else None
-        calls = sum(row["tool_calls"] for row in group)
         summary.append({
             "model": name, "tasks": len(group), "completed": sum(row["completed"] for row in group),
-            "write_steps": mean("write_steps"), "tool_calls": calls,
-            "invalid_tool_call_rate": round(sum(r["invalid_tool_calls"] for r in group) / calls, 3) if calls else None,
+            # Write is one schema-constrained call per attempt: an attempt that fails schema or validator
+            # counts as an invalid output (the same counter the agent loop uses for bad tool calls).
+            "write_steps": mean("write_steps"), "invalid_outputs": mean("invalid_tool_calls"),
             "tokens": mean("tokens"), "seconds": mean("seconds"), "draft_problems": mean("draft_problems"),
             "lines": mean("lines", scored), "static_supported": mean("static_supported", scored),
             "judged_supported": mean("judged_supported", scored)})
@@ -212,12 +212,12 @@ def markdown(summary, judge_name):
             return "–"
         return f"{value * 100:.0f}%" if percent else f"{value:g}"
     lines = [f"Giám khảo: {judge_name}", "",
-             "| Model | Hoàn thành | Bước (Write) | Tool call sai | Token | Giây | Lỗi bản nháp | Câu có nguồn "
+             "| Model | Hoàn thành | Lượt gọi model (Write) | Output không đạt | Token | Giây | Lỗi bản nháp | Câu có nguồn "
              "| Qua kiểm tra tĩnh | Giám khảo xác nhận |",
              "|---|---|---|---|---|---|---|---|---|---|"]
     for row in summary:
         lines.append(f"| {row['model']} | {row['completed']}/{row['tasks']} | {fmt(row['write_steps'])} | "
-                     f"{fmt(row['invalid_tool_call_rate'], True)} | {fmt(row['tokens'])} | {fmt(row['seconds'])} | "
+                     f"{fmt(row['invalid_outputs'])} | {fmt(row['tokens'])} | {fmt(row['seconds'])} | "
                      f"{fmt(row['draft_problems'])} | {fmt(row['lines'])} | {fmt(row['static_supported'], True)} | "
                      f"{fmt(row['judged_supported'], True)} |")
     return "\n".join(lines)
