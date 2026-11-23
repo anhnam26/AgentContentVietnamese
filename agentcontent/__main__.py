@@ -13,6 +13,7 @@ def main(argv=None):
 
     run = commands.add_parser("run", help="Chạy trọn quy trình: trend → research → viết → kiểm → giọng đọc → video → đăng")
     run.add_argument("--from", dest="start", help="Chạy tiếp từ phase này (dùng lại kết quả trước đó)")
+    run.add_argument("--until", help="Dừng sau phase này, ví dụ verify")
     run.add_argument("--run-id", help="Thư mục run có sẵn để chạy tiếp")
     run.add_argument("--topic", help="Bỏ qua Discover và dùng chủ đề này")
 

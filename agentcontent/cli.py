@@ -19,7 +19,7 @@ def run(args):
         return 1
     print(f"Model: {session.model.name} · Kênh: {session.profile.channel.name} · Run: {session.workspace.dir}")
     try:
-        results = Workflow(session, topic=args.topic).run(args.start)
+        results = Workflow(session, topic=args.topic).run(args.start, args.until)
     except Exception as exc:  # report phase failures plainly instead of a traceback
         session.log("error", message=f"{type(exc).__name__}: {exc}")
         print(f"

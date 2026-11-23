@@ -66,7 +66,7 @@ class WorkflowTests(unittest.TestCase):
                   call("finish", SCRIPT),
                   json.dumps({"supported": [1, 2, 3, 4, 5], "problems": []})]
         session, model = self.session(turns)
-        results = Workflow(session, topic="bão số 3").run()
+        results = Workflow(session, topic="bão số 3").run(until="verify")
         self.assertEqual(results[0]["status"], "ok", results)
         topic = session.workspace.dir / "topic-1"
         self.assertTrue((topic / "research.json").exists())
@@ -79,7 +79,7 @@ class WorkflowTests(unittest.TestCase):
         turns = [call("fetch_url", {"url": URL}), call("finish", {"summary": "Bão số 3 đổ bộ Quảng Ninh hôm nay.",
                                                                     "key_points": ["a", "b"]})]
         session, model = self.session(turns)
-        results = Workflow(session, topic="bão số 3").run()
+        results = Workflow(session, topic="bão số 3").run(until="verify")
         self.assertEqual(results[0]["status"], "failed")
         self.assertIn("ghi chú", model.seen[2]["messages"][-1]["content"])
 
@@ -91,7 +91,7 @@ class WorkflowTests(unittest.TestCase):
             (topic / name).write_text("{}", encoding="utf-8")
         (session.workspace.dir / "topics.json").write_text(json.dumps({"topics": [
             {"query": "x", "angle": "x"}]}), encoding="utf-8")
-        results = Workflow(session).run()
+        results = Workflow(session).run(until="verify")
         self.assertEqual(results[0]["status"], "ok")
 
     def test_unsupported_lines_are_rewritten_then_dropped(self):
@@ -106,7 +106,7 @@ class WorkflowTests(unittest.TestCase):
         ctx = session.context(Workspace(session.workspace.dir, "topic-1"))
         fetch_url(ctx, URL)
         workflow = Workflow(session, topic="bão")
-        workflow.run(start="write")
+        workflow.run(start="write", until="verify")
         verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
         self.assertEqual(len(verified["script"]["body"]), 3)
         self.assertEqual(len(verified["checks"]), 3)

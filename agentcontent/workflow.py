@@ -35,12 +35,14 @@ class Workflow:
         self.workspace = session.workspace
         self.topic = topic
         self.phases = {"discover": self.discover, "research": self.research, "write": self.write,
-                       "verify": self.verify}
+                       "verify": self.verify, "produce": self.produce, "publish": self.publish}
 
     # -- driver --------------------------------------------------------------------------------
-    def run(self, start=None):
-        if start and start not in PHASES:
-            raise ValueError(f"Phase không hợp lệ: {start}. Chọn một trong {PHASES}")
+    def run(self, start=None, until=None):
+        for name in (start, until):
+            if name and name not in PHASES:
+                raise ValueError(f"Phase không hợp lệ: {name}. Chọn một trong {PHASES}")
+        last = PHASES.index(until) if until else len(PHASES) - 1
         forced = set(PHASES[PHASES.index(start):]) if start else set()
         topics = self._phase("discover", self.workspace, forced, lambda: self.discover())["topics"]
         results = []
@@ -49,7 +51,7 @@ class Workflow:
             topic_ws.write_json("topic.json", topic)
             try:
                 for name in TOPIC_PHASES:
-                    if name not in self.phases:
+                    if PHASES.index(name) > last:
                         break
                     self._phase(name, topic_ws, forced, lambda n=name: self.phases[n](topic_ws, topic))
                 results.append({"topic": topic["query"], "status": "ok", "dir": str(topic_ws.dir)})
@@ -228,3 +230,34 @@ class Workflow:
         if "hook" in bad and script["body"]:
             script["hook"] = script["body"].pop(0)
         return script
+
+    # -- phase 5: produce -------------------------------------------------------------------------
+    def produce(self, workspace, topic):
+        from agentcontent.harness import ToolError
+        from agentcontent.tools.produce import produce_media
+        script = workspace.read_json("verified.json")["script"]
+        try:
+            result = produce_media(self.session.context(workspace), script)
+        except ToolError as exc:
+            raise PhaseFailed(str(exc)) from exc
+        content = self.profile.content
+        if not content.min_seconds * 0.7 <= result["seconds"] <= content.max_seconds * 1.25:
+            self.session.log("info", message=f"Video dài {result['seconds']}s, lệch khỏi mục tiêu "
+                                             f"{content.min_seconds}–{content.max_seconds}s")
+        return result
+
+    # -- phase 6: publish -------------------------------------------------------------------------
+    def publish(self, workspace, topic):
+        import os
+        from agentcontent.tools.publish import build_package, publish_package
+        from agentcontent.tools.research import source_store
+        mode = self.profile.publish.mode
+        ctx = self.session.context(workspace)
+        package = build_package(workspace, workspace.read_json("verified.json")["script"], source_store(ctx).all())
+        if mode in {"draft", "auto"}:
+            tool = self.session.registry.get("publish_tiktok")
+            allowed, reason = self.session.permissions.check(tool, {"mode": mode, "title": package["title"]})
+            if not allowed:
+                self.session.log("info", message=reason + " Chỉ xuất file local.")
+                mode = "export"
+        return publish_package(workspace, package, mode, os.environ.get("TIKTOK_ACCESS_TOKEN"))
