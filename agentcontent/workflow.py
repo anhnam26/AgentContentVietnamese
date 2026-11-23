@@ -272,6 +272,10 @@ class Workflow:
             self.session.log("info", message=f"Kiểm chứng lần {attempt + 1}: {len(report['problems'])} câu cần sửa")
             if report["ok"]:
                 break
+            if all(p["part"] == "judge" for p in report["problems"]):
+                # the static check passed but the judge itself failed: rewriting the script cannot fix that
+                self.session.log("info", message="Bước kiểm chứng bằng model lỗi; giữ kết quả kiểm tra tĩnh")
+                break
             if attempt == rounds:
                 script = self._drop_unsupported(script, report["problems"])
                 break

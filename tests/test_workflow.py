@@ -121,6 +121,35 @@ class WorkflowTests(unittest.TestCase):
         results = Workflow(session).run(until="verify")
         self.assertEqual(results[0]["status"], "ok")
 
+    def _ready_for_write(self, session):
+        topic = session.workspace.dir / "topic-1"
+        topic.mkdir(parents=True)
+        (topic / "research.json").write_text('{"summary": "s", "key_points": []}', encoding="utf-8")
+        from agentcontent.harness import Workspace
+        from agentcontent.tools.research import fetch_url
+        fetch_url(session.context(Workspace(session.workspace.dir, "topic-1")), URL)
+        return topic
+
+    def test_judge_retries_truncated_json(self):
+        truncated = '{"supported": [1, 2], "problems": [{"number": 3, "reas'
+        session, model = self.session([json.dumps(SCRIPT), truncated, json.dumps({"supported": [1, 2, 3, 4, 5],
+                                                                                   "problems": []})])
+        topic = self._ready_for_write(session)
+        Workflow(session, topic="bão").run(start="write", until="verify")
+        verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
+        self.assertEqual(verified["checks"], [{"attempt": 0, "problems": []}])
+        self.assertEqual(len(model.seen), 3)
+
+    def test_judge_failure_does_not_trigger_rewrites(self):
+        session, model = self.session([json.dumps(SCRIPT), "{", "{"])
+        topic = self._ready_for_write(session)
+        Workflow(session, topic="bão").run(start="write", until="verify")
+        verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(verified["checks"]), 1)
+        self.assertEqual(verified["checks"][0]["problems"][0]["part"], "judge")
+        self.assertEqual(len(verified["script"]["body"]), 4)
+        self.assertEqual(len(model.seen), 3)  # one write, two judge attempts, no rewrite
+
     def test_unsupported_lines_are_rewritten_then_dropped(self):
         bad = json.dumps({"supported": [1, 2, 3, 4], "problems": [{"number": 5, "reason": "sai"}]})
         session, _ = self.session([json.dumps(SCRIPT), bad, json.dumps(SCRIPT), bad, json.dumps(SCRIPT), bad])
