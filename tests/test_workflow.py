@@ -173,6 +173,16 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(verified["script"]["body"]), 4)
         self.assertEqual(len(model.seen), 11)  # one write, two judge attempts per line, no rewrite
 
+    def test_verify_keeps_the_round_with_most_verified_speech(self):
+        first = [json.dumps(SCRIPT)] + [OK] * 4 + [BAD]
+        worse = [json.dumps(SCRIPT)] + [OK] * 3 + [BAD] * 2  # rewrites broke another line
+        session, _ = self.session(first + worse * 2)
+        topic = self._ready_for_write(session)
+        Workflow(session, topic="bão").run(start="write", until="verify")
+        verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
+        self.assertEqual([line["text"] for line in verified["script"]["body"]],
+                         [line["text"] for line in SCRIPT["body"][:3]])
+
     def test_unsupported_lines_are_rewritten_then_dropped(self):
         round_ = [json.dumps(SCRIPT)] + [OK] * 4 + [BAD]  # the last body line is never supported
         session, _ = self.session(round_ * 3)

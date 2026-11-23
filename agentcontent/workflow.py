@@ -292,7 +292,7 @@ class Workflow:
         from agentcontent.tools.verify import estimate_seconds, spoken_text, verify_claims
         ctx = self.session.context(workspace)
         script = {k: v for k, v in workspace.read_json("script.json").items() if k != "stats"}
-        history = []
+        history, best = [], None
         for attempt in range(rounds + 1):
             report = verify_claims(ctx, script).data
             history.append({"attempt": attempt, "problems": report["problems"]})
@@ -303,8 +303,12 @@ class Workflow:
                 # the static check passed but the judge itself failed: rewriting the script cannot fix that
                 self.session.log("info", message="Bước kiểm chứng bằng model lỗi; giữ kết quả kiểm tra tĩnh")
                 break
+            # A rewrite can break lines that were fine, so keep the round that leaves the most verified speech.
+            kept = self._drop_unsupported(script, report["problems"])
+            if best is None or len(spoken_text(kept).split()) > len(spoken_text(best).split()):
+                best = kept
             if attempt == rounds:
-                script = self._drop_unsupported(script, report["problems"])
+                script = best
                 break
             feedback = [f"{p['part']}: {p['reason']}" for p in report["problems"] if p["part"] != "judge"]
             script, _ = self._write_agent_run(workspace, topic, feedback, script)
