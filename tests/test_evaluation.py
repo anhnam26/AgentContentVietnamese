@@ -40,7 +40,7 @@ class EvaluationTests(unittest.TestCase):
         evaluation.snapshot(self.root / "runs" / "run1", self.root / "tasks")
         tasks = evaluation.load_tasks(self.root / "tasks")
         config = AgentConfig()
-        model = ScriptedModel([call("finish", SCRIPT), ALL_SUPPORTED])
+        model = ScriptedModel([json.dumps(SCRIPT), ALL_SUPPORTED])
         rows = evaluation.run_model("fake", tasks, config, profile(), self.root / "eval", log=lambda _: None,
                                     model=model)
         self.assertTrue(rows[0]["completed"], rows[0])

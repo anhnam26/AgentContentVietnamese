@@ -63,7 +63,7 @@ class WorkflowTests(unittest.TestCase):
         turns += [call("save_note", {"claim": claim, "passage_ids": [pid]}) for claim, pid in NOTES]
         turns += [call("finish", {"summary": "Bão số 3 đổ bộ Quảng Ninh, hàng chục nghìn người sơ tán.",
                                   "key_points": ["đổ bộ", "sơ tán"]}),
-                  call("finish", SCRIPT),
+                  json.dumps(SCRIPT),
                   json.dumps({"supported": [1, 2, 3, 4, 5], "problems": []})]
         session, model = self.session(turns)
         results = Workflow(session, topic="bão số 3").run(until="verify")
@@ -108,7 +108,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_unsupported_lines_are_rewritten_then_dropped(self):
         bad = json.dumps({"supported": [1, 2, 3, 4], "problems": [{"number": 5, "reason": "sai"}]})
-        session, _ = self.session([call("finish", SCRIPT), bad, call("finish", SCRIPT), bad, call("finish", SCRIPT), bad])
+        session, _ = self.session([json.dumps(SCRIPT), bad, json.dumps(SCRIPT), bad, json.dumps(SCRIPT), bad])
         topic = session.workspace.dir / "topic-1"
         topic.mkdir(parents=True)
         (topic / "research.json").write_text('{"summary": "s", "key_points": []}', encoding="utf-8")

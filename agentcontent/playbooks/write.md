@@ -18,4 +18,4 @@ Quy tắc bắt buộc:
 - Viết số theo cách đọc tự nhiên nhưng giữ nguyên chữ số như trong nguồn, ví dụ "50.000 người".
 - Không đưa đường link, emoji hay ký hiệu lạ vào lời đọc.
 
-Có thể gọi `read_notes` để xem lại ghi chú, gọi `fetch_url` để xem lại bài. Viết xong thì gọi `finish` với toàn bộ kịch bản.
+Trả về đúng một đối tượng JSON theo schema (title, hook, body, cta, caption, hashtags), không kèm giải thích.

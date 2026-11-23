@@ -203,10 +203,45 @@ class Workflow:
             lines += ["", "Bản trước:", json.dumps(previous, ensure_ascii=False),
                       "", "Các câu bị đánh giá chưa đúng với nguồn, hãy sửa hoặc bỏ:"] + [f"- {f}" for f in feedback]
         system = playbooks.load("write", self.profile, min_words=min_words, max_words=max_words)
-        agent = self.session.agent(ctx)
-        result = agent.run(system, "\n".join(lines), tools=["read_notes", "fetch_url"], finish_schema=SCRIPT_SCHEMA,
-                           validator=validator, finish_description="Nộp kịch bản hoàn chỉnh.", max_steps=10)
-        return self._require(result, "write"), result.stats()
+        return self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write")
+
+    def _structured(self, system, user, schema, validator, phase, attempts=3):
+        """One-shot JSON generation constrained by `schema` (Ollama `format`), retried with the validator's
+        errors. Used where the evidence is already in the prompt, so no tool loop is needed: small models
+        follow a decoding constraint far more reliably than an instruction to call `finish`."""
+        from agentcontent.harness.loop import text_json
+        from agentcontent.harness.registry import validate
+        from agentcontent.llm import ModelError
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        stats = {"status": "error", "steps": 0, "tool_calls": 0, "invalid_tool_calls": 0, "prompt_tokens": 0,
+                 "completion_tokens": 0, "seconds": 0.0, "error": ""}
+        started = time.monotonic()
+        errors = []
+        for attempt in range(1, attempts + 1):
+            stats["steps"] = attempt
+            try:
+                turn = self.session.model.chat(messages, schema=schema)
+            except ModelError as exc:
+                stats["error"] = str(exc)
+                break
+            stats["prompt_tokens"] += turn.prompt_tokens
+            stats["completion_tokens"] += turn.completion_tokens
+            raw = text_json(turn.content)
+            output, errors = validate(schema, raw) if raw is not None else (None, ["Không phải JSON hợp lệ"])
+            if not errors:
+                errors = list(validator(output) or [])
+            self.session.log("structured_output", phase=phase, attempt=attempt, ok=not errors, errors=errors,
+                             content=(turn.content or "")[:2000], prompt_tokens=turn.prompt_tokens,
+                             completion_tokens=turn.completion_tokens, latency=round(turn.latency, 2))
+            if not errors:
+                stats.update(status="finished", seconds=round(time.monotonic() - started, 2))
+                return output, stats
+            stats["invalid_tool_calls"] += 1
+            messages += [{"role": "assistant", "content": turn.content or ""},
+                         {"role": "user", "content": "Kết quả chưa đạt, sửa và trả lại toàn bộ JSON:\n- "
+                                                     + "\n- ".join(errors)}]
+        stats["seconds"] = round(time.monotonic() - started, 2)
+        raise PhaseFailed(f"{phase} không hoàn thành ({stats['error'] or '; '.join(errors)[:300]})")
 
     def write(self, workspace, topic):
         script, stats = self._write_agent_run(workspace, topic)
