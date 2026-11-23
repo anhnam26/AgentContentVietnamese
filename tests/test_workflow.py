@@ -63,10 +63,10 @@ class WorkflowTests(unittest.TestCase):
     def test_tidy_script_drops_repeated_hook_and_fixes_hashtags(self):
         script = json.loads(json.dumps(SCRIPT))
         script["body"].insert(0, dict(script["hook"]))
-        script["hashtags"] = ["#bao", "bao", "# tin tuc", "#"]
-        tidy = tidy_script(script)
+        script["hashtags"] = ["#bao", "bao", "# quang ninh", "#", "#giahong"]
+        tidy = tidy_script(script, keep_tags=["#tintuc"])
         self.assertEqual(tidy["body"], SCRIPT["body"])
-        self.assertEqual(tidy["hashtags"], ["#bao", "#tintuc"])
+        self.assertEqual(tidy["hashtags"], ["#tintuc", "#bao", "#quangninh"])
         short = dict(script, body=script["body"][:3])
         self.assertEqual(len(tidy_script(short)["body"]), 3)  # never below the minimum
 

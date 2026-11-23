@@ -28,9 +28,10 @@ def banned_hits(text, banned):
     return [item for item in banned if (terms := set(tokens(item))) and terms <= words]
 
 
-def tidy_script(script, min_body=3):
+def tidy_script(script, min_body=3, keep_tags=()):
     """Deterministic clean-up of a drafted script: drop body lines that only repeat the hook (small models
-    often open the body with the hook verbatim) and normalise hashtags."""
+    often open the body with the hook verbatim) and normalise hashtags. A hashtag that is not spelled from
+    words of the script (the 4B model wrote "#giahong" for giá vàng) is dropped, except the channel's own."""
     script = dict(script)
     hook = set(tokens(script["hook"]["text"]))
     body = list(script["body"])
@@ -39,10 +40,16 @@ def tidy_script(script, min_body=3):
         if len(body) > min_body and hook and words and len(hook & words) / len(hook | words) >= 0.8:
             body.remove(line)
     script["body"] = body
+    words = "".join(tokens(" ".join([script.get("title", ""), script["hook"]["text"], script.get("caption", "")]
+                                    + [line["text"] for line in body])))
+    keep = {"".join(tokens(tag)) for tag in keep_tags}
     tags = []
-    for tag in script.get("hashtags", []):
+    for tag in list(keep_tags) + list(script.get("hashtags", [])):
         tag = "#" + "".join(str(tag).split()).lstrip("#")
-        if len(tag) > 1 and tag.lower() not in {t.lower() for t in tags}:
+        folded = "".join(tokens(tag))
+        if not folded or folded in {"".join(tokens(t)) for t in tags}:
+            continue
+        if folded in keep or folded in words:
             tags.append(tag)
     script["hashtags"] = tags
     return script
@@ -235,7 +242,7 @@ class Workflow:
         line_problem = lambda error: error.startswith(("hook:", "body["))  # Verify rewrites or drops such lines
         script, stats = self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write",
                                          soft=line_problem)
-        return tidy_script(script), stats
+        return tidy_script(script, keep_tags=self.profile.publish.hashtags), stats
 
     def _structured(self, system, user, schema, validator, phase, attempts=3, soft=None):
         """One-shot JSON generation constrained by `schema` (Ollama `format`), retried with the validator's
