@@ -118,6 +118,17 @@ class AgentLoopTests(unittest.TestCase):
         self.assertTrue(agent.run("sys", "go").ok)
         self.assertIn("chưa gọi công cụ", model.seen[1]["messages"][-1]["content"])
 
+    def test_json_written_as_text_counts_as_finish_when_valid(self):
+        schema = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
+        gate = lambda out: [] if out["n"] > 3 else ["n quá nhỏ"]
+        agent, model = self.agent(['Kết quả:\n```json\n{"n": 1}\n```', 'Đây: {"n": 7}'])
+        result = agent.run("sys", "go", finish_schema=schema, validator=gate)
+        self.assertEqual((result.status, result.output), ("finished", {"n": 7}))
+        self.assertEqual(result.invalid_tool_calls, 1)
+        feedback = model.seen[1]["messages"][-1]
+        self.assertEqual(feedback["role"], "user")
+        self.assertIn("n quá nhỏ", feedback["content"])
+
     def test_parse_error_goes_back_as_user_message(self):
         agent, model = self.agent([call("", error="JSON hỏng"), call("finish", {"result": "x"})])
         result = agent.run("sys", "go")

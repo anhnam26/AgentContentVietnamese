@@ -19,6 +19,20 @@ from agentcontent.llm.base import ModelError
 FINISH = "finish"
 
 
+def text_json(text):
+    """Return the JSON object written in a plain text answer (optionally in a code fence), or None."""
+    if not text or "{" not in text:
+        return None
+    start, end = text.find("{"), text.rfind("}")
+    if end <= start:
+        return None
+    try:
+        value = json.loads(text[start:end + 1])
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
 @dataclass
 class ToolContext:
     """Everything a tool may need. Tools receive it as their first argument."""
@@ -121,6 +135,19 @@ class Agent:
                 if not require_finish and turn.content:
                     result.status, result.output = "answered", turn.content
                     break
+                answer = text_json(turn.content) if require_finish else None
+                if answer is not None:
+                    # Small models often write the final JSON as text instead of calling `finish`.
+                    # Accept it when it passes the same checks a real `finish` call would.
+                    output, errors = self._check_finish(specs[-1]["parameters"], validator, answer)
+                    self._log("text_finish", ok=not errors, errors=errors)
+                    if not errors:
+                        result.status, result.output = "finished", output
+                        break
+                    result.invalid_tool_calls += 1
+                    history.append({"role": "user", "content": (
+                        f"Kết quả chưa đạt yêu cầu, hãy sửa rồi gọi `{FINISH}`:\n- " + "\n- ".join(errors))})
+                    continue
                 nudges += 1
                 if nudges > self.config.max_retries + 1:
                     result.status, result.error = "error", "Model không gọi công cụ hoặc finish"
@@ -139,9 +166,7 @@ class Agent:
                     parse_errors.append(f"{call.name or 'tool_call'}: {call.error}")
                     continue
                 if call.name == FINISH and require_finish:
-                    output, errors = validate(specs[-1]["parameters"], call.arguments)
-                    if not errors and validator is not None:
-                        errors = list(validator(output) or [])
+                    output, errors = self._check_finish(specs[-1]["parameters"], validator, call.arguments)
                     if errors:
                         result.invalid_tool_calls += 1
                         self._tool_message(history, call, ToolResult(False, "Kết quả chưa đạt yêu cầu:\n- "
@@ -161,6 +186,13 @@ class Agent:
 
         result.seconds = round(time.monotonic() - started, 2)
         return result
+
+    @staticmethod
+    def _check_finish(schema, validator, arguments):
+        output, errors = validate(schema, arguments)
+        if not errors and validator is not None:
+            errors = list(validator(output) or [])
+        return output, errors
 
     def _execute(self, call, allowed):
         """Return (ToolResult, invalid) where invalid marks a malformed call by the model."""
