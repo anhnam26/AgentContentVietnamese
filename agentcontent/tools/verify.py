@@ -61,7 +61,8 @@ def static_check(store, script, notes_text=""):
             else:
                 passages.append(passage["text"])
         reference = " ".join(passages) or notes_text
-        missing = set(NUMBER.findall(text)) - set(NUMBER.findall(reference))
+        allowed = store.attested_numbers(ids) | set(NUMBER.findall(reference))
+        missing = set(NUMBER.findall(text)) - allowed
         if missing:
             problems.append({"part": line["part"], "reason": f"số liệu {sorted(missing)} không có trong nguồn"})
         if passages and overlap(text, reference) < MIN_SCRIPT_OVERLAP:

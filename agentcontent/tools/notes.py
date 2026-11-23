@@ -27,9 +27,13 @@ def check_claim(store, claim, passage_ids):
     if not passages:
         return passages, problems or ["cần ít nhất một mã đoạn nguồn"]
     joined = " ".join(p["text"] for p in passages)
-    missing = set(NUMBER.findall(claim)) - set(NUMBER.findall(joined))
+    missing = sorted(set(NUMBER.findall(claim)) - store.attested_numbers(passage_ids))
     if missing:
-        problems.append(f"số liệu {sorted(missing)} không có trong đoạn nguồn")
+        sources = sorted({pid.split("-", 1)[0] for pid in passage_ids})
+        found = sorted({pid for n in missing for pid in store.passages_with(n, sources)} - set(passage_ids))
+        hint = (f"; các đoạn có số này: {', '.join(found)} (thêm vào passage_ids)" if found
+                else "; hãy bỏ số đó khỏi ghi chú (kể cả năm trong tên sự kiện) hoặc dẫn đúng đoạn chứa nó")
+        problems.append(f"số liệu {missing} không có trong đoạn nguồn{hint}")
     if overlap(claim, joined) < MIN_OVERLAP:
         problems.append("nội dung không khớp với đoạn nguồn; hãy diễn đạt sát nguồn hơn")
     return passages, problems

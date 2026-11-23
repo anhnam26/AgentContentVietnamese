@@ -102,5 +102,27 @@ class ResearchToolTests(unittest.TestCase):
             fetch_url(self.ctx, "https://example.com/missing")
 
 
+class ClaimCheckTests(unittest.TestCase):
+    def setUp(self):
+        from agentcontent.sources import SourceStore
+        self.store = SourceStore()
+        self.store.add({"url": "https://a.vn/x", "title": "Giải đua ghe Ngo Cần Thơ 2026", "published": "2026-11-23",
+                        "paragraphs": ["Giải đua ghe Ngo khai mạc trưa nay trên sông Maspéro với nhiều đội tham gia.",
+                                       "x " * 400, "Năm nay có 84 đội ghe tham gia tranh tài trên sông Maspéro."]})
+
+    def test_numbers_from_headline_and_year_are_attested(self):
+        from agentcontent.tools.notes import check_claim
+        _, problems = check_claim(self.store, "Giải đua ghe Ngo 2026 khai mạc trưa nay trên sông Maspéro.", ["S1-P1"])
+        self.assertEqual(problems, [])
+
+    def test_missing_number_points_to_passage_that_has_it(self):
+        from agentcontent.tools.notes import check_claim
+        pid = self.store.passages_with("84", ["S1"])[0]
+        _, problems = check_claim(self.store, "Giải đua ghe Ngo có 84 đội tham gia trên sông Maspéro.", ["S1-P1"])
+        self.assertIn(pid, problems[0])
+        _, problems = check_claim(self.store, "Giải đua ghe Ngo có 99 đội tham gia trên sông Maspéro.", ["S1-P1"])
+        self.assertIn("hãy bỏ số đó", problems[0])
+
+
 if __name__ == "__main__":
     unittest.main()

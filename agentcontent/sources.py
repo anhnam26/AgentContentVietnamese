@@ -6,7 +6,7 @@ The store is persisted to sources.json in the run workspace.
 
 from urllib.parse import urlsplit
 
-from agentcontent.text import chunk
+from agentcontent.text import NUMBER, chunk
 
 
 def domain(url):
@@ -52,6 +52,24 @@ class SourceStore:
         if not source:
             return None, None
         return source, next((p for p in source["passages"] if p["id"] == passage_id), None)
+
+    def attested_numbers(self, passage_ids):
+        """Numbers a claim citing these passages may use: those in the passages, the headline of their
+        source, and the publication year (articles say "năm nay" where a summary writes "2026")."""
+        numbers = set()
+        for passage_id in passage_ids:
+            source, passage = self.passage(passage_id)
+            if passage is None:
+                continue
+            numbers |= set(NUMBER.findall(passage["text"])) | set(NUMBER.findall(source.get("title") or ""))
+            if source.get("published"):
+                numbers.add(str(source["published"])[:4])
+        return numbers
+
+    def passages_with(self, number, source_ids):
+        """Passage ids in the given sources whose text contains `number` (hint for the model)."""
+        return [p["id"] for sid in source_ids for p in self.sources.get(sid, {}).get("passages", [])
+                if number in NUMBER.findall(p["text"])]
 
     def all(self):
         return list(self.sources.values())
