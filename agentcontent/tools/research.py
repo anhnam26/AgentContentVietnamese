@@ -45,8 +45,10 @@ def web_search(ctx, query, kind="news", days=7, limit=8):
     except WebError as exc:
         raise ToolError(f"Tìm kiếm thất bại: {exc}") from exc
     terms = set(tokens(query)) - STOPWORDS
-    if terms:  # drop results sharing no keyword with the query (engines pad weak queries with homepages)
-        results = [item for item in results if terms & set(tokens(item["title"] + " " + item["snippet"]))]
+    if terms:  # drop results sharing too few keywords with the query (engines pad weak queries with junk)
+        need = min(2, len(terms))
+        results = [item for item in results
+                   if len(terms & set(tokens(item["title"] + " " + item["snippet"]))) >= need]
     failed = ctx.state.get("failed_urls", {})
     ctx.state.setdefault("searches", []).append({"query": query, "kind": kind, "results": len(results)})
     if not results:
