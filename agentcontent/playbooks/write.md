@@ -14,6 +14,7 @@ Cấu trúc kịch bản:
 
 Quy tắc bắt buộc:
 - Chỉ dùng dữ kiện trong ghi chú. Giữ đúng con số, tên người, địa danh và thời gian. Không phóng đại.
+- Ghi chú ít thì viết ngắn lại. Tuyệt đối không thêm ngày, số liệu hay chi tiết không có trong ghi chú để kéo dài.
 - Dự báo phải nói là dự báo, nhận định phải nói rõ của ai.
 - Viết số theo cách đọc tự nhiên nhưng giữ nguyên chữ số như trong nguồn, ví dụ "50.000 người".
 - Không đưa đường link, emoji hay ký hiệu lạ vào lời đọc.

@@ -95,6 +95,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(output["auto_summary"])
         self.assertEqual(len(output["key_points"]), 4)
 
+    def test_write_passes_line_problems_on_to_verify(self):
+        bad = json.loads(json.dumps(SCRIPT))
+        bad["body"][1]["text"] = "Hơn 99.000 người dân ven biển đã được sơ tán đến nơi an toàn trước khi bão vào bờ."
+        session, _ = self.session([json.dumps(bad)] * 3)
+        topic = session.workspace.dir / "topic-1"
+        topic.mkdir(parents=True)
+        (topic / "research.json").write_text('{"summary": "s", "key_points": []}', encoding="utf-8")
+        from agentcontent.harness import Workspace
+        from agentcontent.tools.research import fetch_url
+        fetch_url(session.context(Workspace(session.workspace.dir, "topic-1")), URL)
+        output = Workflow(session, topic="bão").write(Workspace(session.workspace.dir, "topic-1"), {"query": "bão",
+                                                                                                  "angle": "bão"})
+        self.assertEqual(output["stats"]["status"], "finished_with_issues")
+        self.assertIn("99.000", output["stats"]["error"])
+
     def test_resume_skips_finished_phases(self):
         session, _ = self.session([])
         topic = session.workspace.dir / "topic-1"

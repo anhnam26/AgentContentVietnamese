@@ -189,8 +189,12 @@ class Workflow:
         def validator(script):
             errors = [f"{p['part']}: {p['reason']}" for p in static_check(store, script)]
             words = len(spoken_text(script).split())
-            if not min_words * 0.85 <= words <= max_words * 1.1:
-                errors.append(f"Lời đọc có {words} chữ, cần khoảng {min_words}–{max_words} chữ")
+            # Same floor as Verify (60% of the target): thin evidence makes a shorter video, never padding.
+            if words < min_words * 0.6:
+                errors.append(f"Lời đọc có {words} chữ, cần ít nhất {int(min_words * 0.6)} chữ: dùng thêm ghi chú "
+                              "chưa dùng, không thêm dữ kiện ngoài ghi chú")
+            elif words > max_words * 1.1:
+                errors.append(f"Lời đọc có {words} chữ, dài quá; tối đa khoảng {max_words} chữ")
             return errors
 
         lines = [f"Chủ đề: {topic['query']}", f"Góc khai thác: {topic['angle']}",
@@ -203,12 +207,15 @@ class Workflow:
             lines += ["", "Bản trước:", json.dumps(previous, ensure_ascii=False),
                       "", "Các câu bị đánh giá chưa đúng với nguồn, hãy sửa hoặc bỏ:"] + [f"- {f}" for f in feedback]
         system = playbooks.load("write", self.profile, min_words=min_words, max_words=max_words)
-        return self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write")
+        line_problem = lambda error: error.startswith(("hook:", "body["))  # Verify rewrites or drops such lines
+        return self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write", soft=line_problem)
 
-    def _structured(self, system, user, schema, validator, phase, attempts=3):
+    def _structured(self, system, user, schema, validator, phase, attempts=3, soft=None):
         """One-shot JSON generation constrained by `schema` (Ollama `format`), retried with the validator's
         errors. Used where the evidence is already in the prompt, so no tool loop is needed: small models
-        follow a decoding constraint far more reliably than an instruction to call `finish`."""
+        follow a decoding constraint far more reliably than an instruction to call `finish`.
+        soft(error) -> bool marks errors a later phase can repair: after the last attempt, an output whose
+        only errors are soft is accepted instead of failing the phase."""
         from agentcontent.harness.loop import text_json
         from agentcontent.harness.registry import validate
         from agentcontent.llm import ModelError
@@ -216,7 +223,7 @@ class Workflow:
         stats = {"status": "error", "steps": 0, "tool_calls": 0, "invalid_tool_calls": 0, "prompt_tokens": 0,
                  "completion_tokens": 0, "seconds": 0.0, "error": ""}
         started = time.monotonic()
-        errors = []
+        errors, fallback = [], None
         for attempt in range(1, attempts + 1):
             stats["steps"] = attempt
             try:
@@ -236,11 +243,17 @@ class Workflow:
             if not errors:
                 stats.update(status="finished", seconds=round(time.monotonic() - started, 2))
                 return output, stats
+            if output is not None and soft is not None and all(soft(error) for error in errors):
+                fallback = (output, errors)
             stats["invalid_tool_calls"] += 1
             messages += [{"role": "assistant", "content": turn.content or ""},
                          {"role": "user", "content": "Kết quả chưa đạt, sửa và trả lại toàn bộ JSON:\n- "
                                                      + "\n- ".join(errors)}]
         stats["seconds"] = round(time.monotonic() - started, 2)
+        if fallback is not None:
+            stats.update(status="finished_with_issues", error="; ".join(fallback[1])[:300])
+            self.session.log("info", message=f"{phase}: chuyển bản cuối sang bước kiểm chứng để sửa/bỏ câu lỗi")
+            return fallback[0], stats
         raise PhaseFailed(f"{phase} không hoàn thành ({stats['error'] or '; '.join(errors)[:300]})")
 
     def write(self, workspace, topic):
