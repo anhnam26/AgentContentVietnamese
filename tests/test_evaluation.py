@@ -9,9 +9,9 @@ from agentcontent.harness import ToolContext, Workspace
 from agentcontent.tools.research import fetch_url
 from tests.fakes import ScriptedModel, call
 from tests.test_research_tools import ARTICLE_HTML, FakeWeb
-from tests.test_workflow import NOTES, SCRIPT, URL, profile
+from tests.test_workflow import NOTES, OK, SCRIPT, URL, profile
 
-ALL_SUPPORTED = json.dumps({"supported": [1, 2, 3, 4, 5], "problems": []})
+ALL_SUPPORTED = [OK] * 5
 
 
 class EvaluationTests(unittest.TestCase):
@@ -40,12 +40,12 @@ class EvaluationTests(unittest.TestCase):
         evaluation.snapshot(self.root / "runs" / "run1", self.root / "tasks")
         tasks = evaluation.load_tasks(self.root / "tasks")
         config = AgentConfig()
-        model = ScriptedModel([json.dumps(SCRIPT), ALL_SUPPORTED])
+        model = ScriptedModel([json.dumps(SCRIPT)] + ALL_SUPPORTED)
         rows = evaluation.run_model("fake", tasks, config, profile(), self.root / "eval", log=lambda _: None,
                                     model=model)
         self.assertTrue(rows[0]["completed"], rows[0])
         self.assertEqual(rows[0]["draft_problems"], 0)
-        judge = ScriptedModel([ALL_SUPPORTED])
+        judge = ScriptedModel(ALL_SUPPORTED)
         evaluation.add_scores(rows, tasks, judge, log=lambda _: None)
         self.assertEqual((rows[0]["lines"], rows[0]["judged_supported"]), (5, 1.0))
         summary = evaluation.summarize(rows)

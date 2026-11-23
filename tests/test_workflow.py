@@ -29,6 +29,8 @@ SCRIPT = {
     "caption": "Bão số 3 đổ bộ Quảng Ninh.",
     "hashtags": ["#bao", "#tintuc"],
 }
+OK = json.dumps({"quote": "Bão số 3", "supported": True, "reason": ""})  # one judge verdict per sourced line
+BAD = json.dumps({"quote": "", "supported": False, "reason": "sai"})
 
 
 def profile():
@@ -73,8 +75,7 @@ class WorkflowTests(unittest.TestCase):
         turns += [call("save_note", {"claim": claim, "passage_ids": [pid]}) for claim, pid in NOTES]
         turns += [call("finish", {"summary": "Bão số 3 đổ bộ Quảng Ninh, hàng chục nghìn người sơ tán.",
                                   "key_points": ["đổ bộ", "sơ tán"]}),
-                  json.dumps(SCRIPT),
-                  json.dumps({"supported": [1, 2, 3, 4, 5], "problems": []})]
+                  json.dumps(SCRIPT)] + [OK] * 5
         session, model = self.session(turns)
         results = Workflow(session, topic="bão số 3").run(until="verify")
         self.assertEqual(results[0]["status"], "ok", results)
@@ -140,29 +141,41 @@ class WorkflowTests(unittest.TestCase):
         fetch_url(session.context(Workspace(session.workspace.dir, "topic-1")), URL)
         return topic
 
+    def test_rewrite_is_not_pushed_to_pad_length(self):
+        short = {**SCRIPT, "hook": {"text": "Bão đổ bộ Quảng Ninh.", "sources": []}, "cta": "",
+                 "body": [{"text": "Chuyến bay bị hủy.", "sources": ["S1-P1"]}] * 3}
+        session, model = self.session([json.dumps(short)] * 2)
+        self._ready_for_write(session)
+        from agentcontent.harness import Workspace
+        workflow, workspace = Workflow(session, topic="bão"), Workspace(session.workspace.dir, "topic-1")
+        _, stats = workflow._write_agent_run(workspace, {"query": "bão", "angle": "bão"}, ["body[0]: sai"], SCRIPT)
+        self.assertEqual(stats["status"], "finished", stats["error"])
+        self.assertIn("không thêm dữ kiện mới", model.seen[0]["messages"][1]["content"])
+        with self.assertRaises(Exception):
+            workflow._write_agent_run(workspace, {"query": "bão", "angle": "bão"})  # a first draft must use notes
+
     def test_judge_retries_truncated_json(self):
-        truncated = '{"supported": [1, 2], "problems": [{"number": 3, "reas'
-        session, model = self.session([json.dumps(SCRIPT), truncated, json.dumps({"supported": [1, 2, 3, 4, 5],
-                                                                                   "problems": []})])
+        truncated = '{"quote": "Bão số 3", "supp'
+        session, model = self.session([json.dumps(SCRIPT), truncated] + [OK] * 5)
         topic = self._ready_for_write(session)
         Workflow(session, topic="bão").run(start="write", until="verify")
         verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
         self.assertEqual(verified["checks"], [{"attempt": 0, "problems": []}])
-        self.assertEqual(len(model.seen), 3)
+        self.assertEqual(len(model.seen), 7)
 
     def test_judge_failure_does_not_trigger_rewrites(self):
-        session, model = self.session([json.dumps(SCRIPT), "{", "{"])
+        session, model = self.session([json.dumps(SCRIPT)] + ["{"] * 10)
         topic = self._ready_for_write(session)
         Workflow(session, topic="bão").run(start="write", until="verify")
         verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
         self.assertEqual(len(verified["checks"]), 1)
-        self.assertEqual(verified["checks"][0]["problems"][0]["part"], "judge")
+        self.assertEqual({p["part"] for p in verified["checks"][0]["problems"]}, {"judge"})
         self.assertEqual(len(verified["script"]["body"]), 4)
-        self.assertEqual(len(model.seen), 3)  # one write, two judge attempts, no rewrite
+        self.assertEqual(len(model.seen), 11)  # one write, two judge attempts per line, no rewrite
 
     def test_unsupported_lines_are_rewritten_then_dropped(self):
-        bad = json.dumps({"supported": [1, 2, 3, 4], "problems": [{"number": 5, "reason": "sai"}]})
-        session, _ = self.session([json.dumps(SCRIPT), bad, json.dumps(SCRIPT), bad, json.dumps(SCRIPT), bad])
+        round_ = [json.dumps(SCRIPT)] + [OK] * 4 + [BAD]  # the last body line is never supported
+        session, _ = self.session(round_ * 3)
         topic = session.workspace.dir / "topic-1"
         topic.mkdir(parents=True)
         (topic / "research.json").write_text('{"summary": "s", "key_points": []}', encoding="utf-8")

@@ -20,6 +20,9 @@ class PhaseFailed(RuntimeError):
     pass
 
 
+MIN_VERIFIED_SHARE = 0.5  # a verified video may run to half the target length; shorter is not worth posting
+
+
 def banned_hits(text, banned):
     words = set(tokens(text))
     return [item for item in banned if (terms := set(tokens(item))) and terms <= words]
@@ -209,8 +212,9 @@ class Workflow:
         def validator(script):
             errors = [f"{p['part']}: {p['reason']}" for p in static_check(store, script)]
             words = len(spoken_text(script).split())
-            # Same floor as Verify (60% of the target): thin evidence makes a shorter video, never padding.
-            if words < min_words * 0.6:
+            # A first draft must use the notes (60% of the target). A rewrite only fixes or drops flagged
+            # lines: demanding length there made the model pad with invented details. Verify checks the floor.
+            if not feedback and words < min_words * 0.6:
                 errors.append(f"Lời đọc có {words} chữ, cần ít nhất {int(min_words * 0.6)} chữ: dùng thêm ghi chú "
                               "chưa dùng, không thêm dữ kiện ngoài ghi chú")
             elif words > max_words * 1.1:
@@ -225,7 +229,8 @@ class Workflow:
         if previous and feedback:
             import json
             lines += ["", "Bản trước:", json.dumps(previous, ensure_ascii=False),
-                      "", "Các câu bị đánh giá chưa đúng với nguồn, hãy sửa hoặc bỏ:"] + [f"- {f}" for f in feedback]
+                      "", "Các câu bị đánh giá chưa đúng với nguồn. Sửa cho đúng ghi chú hoặc bỏ câu đó; giữ nguyên "
+                      "các câu khác; không thêm dữ kiện mới để bù độ dài:"] + [f"- {f}" for f in feedback]
         system = playbooks.load("write", self.profile, min_words=min_words, max_words=max_words)
         line_problem = lambda error: error.startswith(("hook:", "body["))  # Verify rewrites or drops such lines
         script, stats = self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write",
@@ -301,11 +306,11 @@ class Workflow:
             if attempt == rounds:
                 script = self._drop_unsupported(script, report["problems"])
                 break
-            feedback = [f"{p['part']}: {p['reason']}" for p in report["problems"]]
+            feedback = [f"{p['part']}: {p['reason']}" for p in report["problems"] if p["part"] != "judge"]
             script, _ = self._write_agent_run(workspace, topic, feedback, script)
             workspace.write_json("script.json", script)
         seconds = estimate_seconds(spoken_text(script), self.profile.voice.rate)
-        if seconds < self.profile.content.min_seconds * 0.6:
+        if seconds < self.profile.content.min_seconds * MIN_VERIFIED_SHARE:
             raise PhaseFailed(f"Sau kiểm chứng chỉ còn khoảng {seconds:.0f}s nội dung đúng nguồn, quá ngắn")
         return {"script": script, "checks": history, "estimated_seconds": round(seconds, 1)}
 
