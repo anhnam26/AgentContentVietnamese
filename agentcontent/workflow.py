@@ -140,6 +140,9 @@ class Workflow:
                 errors.append(f"Ghi chú mới dẫn {len(cited)} nguồn, cần {content.min_sources}")
             if len(domains) < content.min_domains:
                 errors.append(f"Ghi chú mới đến từ {len(domains)} trang, cần {content.min_domains} trang khác nhau")
+            if len(cited) < content.min_sources or len(domains) < content.min_domains:
+                errors.append("Gợi ý: web_search với từ khóa ngắn hơn hoặc khác đi, đọc bài từ trang báo chưa dùng, "
+                              "hoặc search_archive để lấy bối cảnh")
             return errors
 
         system = playbooks.load("research", self.profile, query=topic["query"], angle=topic["angle"])
@@ -148,7 +151,8 @@ class Workflow:
         if "search_archive" in self.session.registry:
             tools.append("search_archive")
         result = agent.run(system, f"Bắt đầu nghiên cứu. Bài gợi ý:\n{seeds}", tools=tools, finish_schema=schema,
-                           validator=validator, finish_description="Nộp tóm tắt khi đã đủ ghi chú.")
+                           validator=validator, finish_description="Nộp tóm tắt khi đã đủ ghi chú.",
+                           max_steps=max(self.session.config.harness.max_steps, 32))
         output = self._require(result, "research")
         return {**output, "stats": result.stats()}
 

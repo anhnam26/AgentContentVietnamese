@@ -2,7 +2,7 @@
 
 from agentcontent.harness import ToolError, ToolResult
 from agentcontent.sources import SourceStore, domain
-from agentcontent.text import rank
+from agentcontent.text import STOPWORDS, rank, tokens
 from agentcontent.web import Web, WebError, bing_search, top_trends
 
 
@@ -42,14 +42,19 @@ def web_search(ctx, query, kind="news", days=7, limit=8):
         results = bing_search(web_client(ctx), query, kind, days if kind == "news" else 0, limit)
     except WebError as exc:
         raise ToolError(f"Tìm kiếm thất bại: {exc}") from exc
+    terms = set(tokens(query)) - STOPWORDS
+    if terms:  # drop results sharing no keyword with the query (engines pad weak queries with homepages)
+        results = [item for item in results if terms & set(tokens(item["title"] + " " + item["snippet"]))]
+    failed = ctx.state.get("failed_urls", {})
     ctx.state.setdefault("searches", []).append({"query": query, "kind": kind, "results": len(results)})
     if not results:
-        return ToolResult(True, f"Không có kết quả cho '{query}'. Thử từ khóa ngắn hơn, bỏ dấu ngoặc kép, "
+        return ToolResult(True, f"Không có kết quả phù hợp cho '{query}'. Thử từ khóa ngắn hơn, bỏ dấu ngoặc kép, "
                                 "hoặc đổi kind.", data=[])
     lines = [f"Kết quả {kind} cho '{query}':"]
     for index, item in enumerate(results, 1):
         date = (item["date"] or "")[:10]
-        lines.append(f"{index}. {item['title']} — {domain(item['url'])} {date}\n   {item['url']}")
+        mark = "  [đã lỗi khi đọc, bỏ qua]" if item["url"] in failed else ""
+        lines.append(f"{index}. {item['title']} — {domain(item['url'])} {date}\n   {item['url']}{mark}")
         if item["snippet"]:
             lines.append(f"   {item['snippet'][:200]}")
     lines.append("Dùng fetch_url để đọc bài cần thiết.")
@@ -59,10 +64,15 @@ def web_search(ctx, query, kind="news", days=7, limit=8):
 def fetch_url(ctx, url, focus="", max_passages=4):
     store = source_store(ctx)
     record = store.by_url(url)
+    failed = ctx.state.setdefault("failed_urls", {})
+    if record is None and url in failed:
+        raise ToolError(f"URL này đã lỗi trước đó ({failed[url]}), đừng thử lại. Chọn bài khác hoặc tìm với "
+                        "từ khóa khác.")
     if record is None:
         try:
             article = web_client(ctx).article(url)
         except (WebError, ValueError) as exc:
+            failed[url] = str(exc)
             raise ToolError(f"Không đọc được {url}: {exc}. Hãy thử nguồn khác.") from exc
         record = store.add(article)
     passages = record["passages"]

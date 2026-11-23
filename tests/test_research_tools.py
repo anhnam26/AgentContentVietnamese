@@ -101,6 +101,19 @@ class ResearchToolTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             fetch_url(self.ctx, "https://example.com/missing")
 
+    def test_failed_url_is_not_fetched_again_and_is_flagged_in_search(self):
+        url = "https://tuoitre.vn/gia-vang.htm"
+        with self.assertRaises(ToolError):
+            fetch_url(self.ctx, url)
+        requests = len(self.web.requests)
+        with self.assertRaisesRegex(ToolError, "đừng thử lại"):
+            fetch_url(self.ctx, url)
+        self.assertEqual(len(self.web.requests), requests)
+        self.assertIn("[đã lỗi khi đọc", web_search(self.ctx, "giá vàng").content)
+
+    def test_search_drops_results_without_query_keywords(self):
+        self.assertEqual(web_search(self.ctx, "bóng đá").data, [])
+
 
 class ClaimCheckTests(unittest.TestCase):
     def setUp(self):
