@@ -53,7 +53,7 @@ def open_session(run_id=None, *, interactive=True, verbose=True, model=None, reg
         model.ensure_ready()
     if registry is None:
         from agentcontent.tools import build_registry
-        registry = build_registry()
+        registry = build_registry(config.paths.resolve("archive_db"))
     workspace = Workspace(config.paths.resolve("runs"), run_id or (prefix + new_run_id()))
     transcript = Transcript(workspace.path("transcript.jsonl"))
     permissions = PermissionPolicy(allow_external=profile.publish.mode == "auto",

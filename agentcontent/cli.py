@@ -78,7 +78,27 @@ def replay(args):
 
 
 def index_archive(args):
-    return _todo("index-archive")
+    import time
+    from agentcontent import archive
+    config = load_agent_config()
+    db_path = config.paths.resolve("archive_db")
+    source = args.source or archive.HF_DATASET
+    try:
+        files = archive.local_parquet_files(source)
+        if not files:
+            shards = max(1, -(-args.limit // 46_000))  # each cleaned shard holds about 46k articles
+            print(f"Tải {shards} tệp corpus từ Hugging Face: {source}")
+            files = archive.download_hf_files(source, shards, db_path.parent / "hf")
+        print(f"Đánh chỉ mục tối đa {args.limit:,} bài từ {len(files)} tệp → {db_path}")
+        started = time.monotonic()
+        count = archive.build_index(archive.iter_parquet_rows(files), db_path, args.limit)
+    except archive.ArchiveError as exc:
+        print(f"Lỗi: {exc}")
+        return 1
+    size = db_path.stat().st_size / 1e6
+    print(f"Xong: {count:,} bài, {size:.0f} MB, {time.monotonic() - started:.0f}s. "
+          "Tool search_archive sẽ tự bật ở lần chạy sau.")
+    return 0
 
 
 def evaluate(args):

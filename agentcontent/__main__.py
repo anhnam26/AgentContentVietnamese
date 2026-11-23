@@ -24,7 +24,7 @@ def main(argv=None):
 
     index = commands.add_parser("index-archive", help="Tạo chỉ mục tìm kiếm cho kho báo chí local")
     index.add_argument("--source", help="Thư mục/tệp dữ liệu hoặc tên dataset Hugging Face")
-    index.add_argument("--limit", type=int, default=200_000)
+    index.add_argument("--limit", type=int, default=50_000, help="Số bài tối đa (mặc định 50.000)")
 
     evaluate = commands.add_parser("eval", help="So sánh các model trên bộ task cố định")
     evaluate.add_argument("--models", nargs="*", help="Danh sách model Ollama, ví dụ qwen3:4b qwen3:1.7b")
