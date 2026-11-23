@@ -19,9 +19,11 @@ class PermissionPolicy:
 
 
 def console_approver(tool, arguments):
-    preview = ", ".join(f"{key}={str(value)[:60]}" for key, value in arguments.items())
+    # Show every argument in full, JSON-escaped, so newlines/control characters cannot hide content.
+    import json
+    shown = json.dumps(arguments, ensure_ascii=False, indent=2)
     try:
-        answer = input(f"\nCho phép agent chạy {tool.name}({preview})? [y/N] ")
+        answer = input(f"\nAgent muốn chạy {tool.name} với tham số:\n{shown}\nCho phép? [y/N] ")
     except EOFError:
         return False
     return answer.strip().lower() in {"y", "yes", "c", "có"}
