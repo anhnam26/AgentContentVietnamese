@@ -42,12 +42,12 @@ def split_title(text):
     return first[:120].strip(), text
 
 
-def match_query(query):
-    """Turn free text into a safe FTS5 query: every word quoted, joined with OR (BM25 ranks them)."""
+def match_query(query, operator="OR"):
+    """Turn free text into a safe FTS5 query: every word quoted, joined with OR (BM25 ranks them) or AND."""
     words = [w for w in re.findall(r"\w+", query or "") if len(w) > 1 or w.isdigit()]
     if not words:
         raise ArchiveError("Truy vấn rỗng")
-    return " OR ".join(f'"{fold(w)}"' for w in words[:24])
+    return f" {operator} ".join(f'"{fold(w)}"' for w in words[:24])
 
 
 class Archive:
@@ -61,12 +61,21 @@ class Archive:
         return self.db.execute("SELECT count(*) FROM articles").fetchone()[0]
 
     def search(self, query, limit=5):
-        rows = self.db.execute(
-            "SELECT a.doc_id, a.title, a.body, a.source, a.category, a.path FROM "
-            "(SELECT rowid, bm25(docs, 4.0, 1.0) AS score FROM docs WHERE docs MATCH ? ORDER BY score LIMIT ?) AS hit "
-            "JOIN articles AS a ON a.rowid = hit.rowid ORDER BY hit.score", (match_query(query), limit)).fetchall()
-        return [{"id": r[0], "title": r[1], "text": r[2], "source": r[3], "category": r[4], "path": r[5]}
-                for r in rows]
+        """Articles containing every query word first; then, if too few, the best partial (OR) matches.
+        OR alone ranked unrelated articles sharing one short common word ("can", "mac") at the top."""
+        found = {}
+        for operator in ("AND", "OR"):
+            rows = self.db.execute(
+                "SELECT a.doc_id, a.title, a.body, a.source, a.category, a.path FROM "
+                "(SELECT rowid, bm25(docs, 4.0, 1.0) AS score FROM docs WHERE docs MATCH ? ORDER BY score LIMIT ?) "
+                "AS hit JOIN articles AS a ON a.rowid = hit.rowid ORDER BY hit.score",
+                (match_query(query, operator), limit)).fetchall()
+            for r in rows:
+                found.setdefault(r[0], {"id": r[0], "title": r[1], "text": r[2], "source": r[3], "category": r[4],
+                                        "path": r[5]})
+            if len(found) >= limit:
+                break
+        return list(found.values())[:limit]
 
     def close(self):
         self.db.close()

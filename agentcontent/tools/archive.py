@@ -3,7 +3,7 @@ so notes and scripts can cite archive passages (A-sources) exactly like web page
 
 from agentcontent.archive import Archive, ArchiveError
 from agentcontent.harness import ToolError, ToolResult
-from agentcontent.text import rank
+from agentcontent.text import rank, shares_keywords
 from agentcontent.tools.research import source_store
 
 
@@ -19,9 +19,11 @@ def archive_client(ctx):
 
 def search_archive(ctx, query, limit=4):
     try:
-        hits = archive_client(ctx).search(query, limit)
+        hits = archive_client(ctx).search(query, limit * 5)
     except ArchiveError as exc:
         raise ToolError(str(exc)) from exc
+    # Long articles contain almost any set of words; only keep those whose headline is about the query.
+    hits = [hit for hit in hits if shares_keywords(query, hit["title"])][:limit]
     if not hits:
         return ToolResult(True, f"Kho lưu trữ không có bài nào khớp '{query}'.", data=[])
     store = source_store(ctx)

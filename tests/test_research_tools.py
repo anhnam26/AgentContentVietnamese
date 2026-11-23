@@ -5,7 +5,7 @@ from agentcontent.harness import ToolContext, ToolError, Workspace
 from agentcontent.tools import build_registry
 from agentcontent.tools.research import fetch_url, google_trends, web_search
 from agentcontent.web import WebError, extract_article
-from agentcontent.text import chunk, overlap, rank, tokens
+from agentcontent.text import chunk, overlap, rank, shares_keywords, tokens
 
 TRENDS_RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:ht="https://trends.google.com/trending/rss" version="2.0"><channel>
@@ -50,6 +50,12 @@ class FakeWeb:
 class TextTests(unittest.TestCase):
     def test_tokens_fold_accents(self):
         self.assertEqual(tokens("Đà Nẵng mưa lớn"), ["da", "nang", "mua", "lon"])
+
+    def test_shares_keywords_needs_more_than_one_common_word(self):
+        query = "giai dua ghe ngo can tho 2026 so luong van dong vien"
+        self.assertTrue(shares_keywords(query, "Hơn 6.900 vận động viên tham gia giải Đua ghe Ngo năm 2026 ở Cần Thơ"))
+        self.assertFalse(shares_keywords(query, "Giải bài tập Toán đầy đủ số học, đại số"))
+        self.assertTrue(shares_keywords("bão", "Bão số 3 đổ bộ"))
 
     def test_chunk_and_rank(self):
         passages = list(chunk(["Câu một nói về bóng đá. Câu hai cũng vậy.", "Giá vàng hôm nay tăng mạnh."], size=40))
@@ -96,6 +102,8 @@ class ResearchToolTests(unittest.TestCase):
         self.assertTrue(self.ctx.workspace.exists("sources.json"))
         again = fetch_url(self.ctx, "https://vnexpress.net/bao-so-3.html")
         self.assertEqual(again.data["source_id"], "S1")
+        self.assertIn("đã đọc rồi", again.content)
+        self.assertNotIn("đã đọc rồi", result.content)
 
     def test_fetch_failure_is_tool_error(self):
         with self.assertRaises(ToolError):

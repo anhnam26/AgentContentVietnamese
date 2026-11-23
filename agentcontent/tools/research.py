@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from agentcontent.harness import ToolError, ToolResult
 from agentcontent.sources import SourceStore, domain
-from agentcontent.text import STOPWORDS, rank, tokens
+from agentcontent.text import rank, shares_keywords
 from agentcontent.web import Web, WebError, bing_search, top_trends
 
 
@@ -44,11 +44,7 @@ def web_search(ctx, query, kind="news", days=7, limit=8):
         results = bing_search(web_client(ctx), query, kind, days if kind == "news" else 0, limit)
     except WebError as exc:
         raise ToolError(f"Tìm kiếm thất bại: {exc}") from exc
-    terms = set(tokens(query)) - STOPWORDS
-    if terms:  # drop results sharing too few keywords with the query (engines pad weak queries with junk)
-        need = min(2, len(terms))
-        results = [item for item in results
-                   if len(terms & set(tokens(item["title"] + " " + item["snippet"]))) >= need]
+    results = [item for item in results if shares_keywords(query, item["title"] + " " + item["snippet"])]
     failed = ctx.state.get("failed_urls", {})
     ctx.state.setdefault("searches", []).append({"query": query, "kind": kind, "results": len(results)})
     if not results:
@@ -68,6 +64,7 @@ def web_search(ctx, query, kind="news", days=7, limit=8):
 def fetch_url(ctx, url, focus="", max_passages=4):
     store = source_store(ctx)
     record = store.by_url(url)
+    known = set(store.sources)
     failed = ctx.state.setdefault("failed_urls", {})
     if record is None and urlsplit(url).path.strip("/") == "":
         raise ToolError("Đây là trang chủ, không phải bài báo. Hãy đọc URL của một bài cụ thể lấy từ web_search.")
@@ -85,7 +82,9 @@ def fetch_url(ctx, url, focus="", max_passages=4):
     texts = [p["text"] for p in passages]
     order = rank(texts, focus or record["title"], limit=max_passages,
                  lead_bonus=[i < 2 for i in range(len(texts))]) if focus else list(range(min(max_passages, len(texts))))
-    lines = [f"[{record['id']}] {record['title']}", f"Nguồn: {record['domain']} | Ngày: {record['published'] or '?'}",
+    lines = [f"Bài này đã đọc rồi ({record['id']}, có thể URL khác dẫn về cùng bài). Đừng đọc lại: dùng mã đoạn "
+             "đã có, hoặc đọc bài của trang báo khác."] if record["id"] in known else []
+    lines += [f"[{record['id']}] {record['title']}", f"Nguồn: {record['domain']} | Ngày: {record['published'] or '?'}",
              f"URL: {record['url']}", f"Có {len(passages)} đoạn; các đoạn liên quan nhất:"]
     for index in sorted(order):
         lines.append(f"({passages[index]['id']}) {passages[index]['text']}")

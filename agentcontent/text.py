@@ -1,7 +1,7 @@
 """Vietnamese-aware text helpers: accent-folded tokens, passage chunking and lexical ranking."""
 
 from collections import Counter
-from math import log
+from math import ceil, log
 import re
 from textwrap import wrap
 import unicodedata
@@ -79,3 +79,13 @@ def overlap(a, b):
     if not left:
         return 0.0
     return len(left & set(tokens(b))) / len(left)
+
+
+def shares_keywords(query, text):
+    """True when `text` contains enough of the query's content words (at least 2, or 40% of a long query).
+    Search engines and BM25 pad weak queries with pages that share one common word."""
+    terms = set(tokens(query)) - STOPWORDS
+    if not terms:
+        return True
+    need = max(min(2, len(terms)), ceil(0.4 * len(terms)))
+    return len(terms & set(tokens(text))) >= need
