@@ -35,6 +35,8 @@ class PathConfig:
     runs: str = "runs/agent"
     archive_db: str = "data/archive.sqlite"
     baseline_model: str = "models/agentcontent-110m"
+    eval_tasks: str = "data/eval_tasks"   # frozen evidence snapshots (news text: kept out of git)
+    eval_runs: str = "runs/eval"
 
     def resolve(self, name):
         path = Path(getattr(self, name))

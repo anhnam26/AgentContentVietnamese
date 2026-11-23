@@ -1,0 +1,223 @@
+"""Offline evaluation: the same frozen evidence, several open models through the same harness, plus the
+group's 110M model as a baseline.
+
+A task is a snapshot of one researched topic (topic, research summary, sources with passages, notes),
+taken from a finished run with `eval --snapshot <run_id>`. Each model then runs the Write and Verify
+phases on that evidence without network access, so every model sees identical input.
+
+Metrics per model:
+- completed: Write + Verify passed the phase gates;
+- harness use: steps, tool calls, invalid tool calls, tokens and time in the Write phase;
+- draft problems: lines flagged at the first verification (deterministic checks + self-check);
+- kept: share of script lines that survived verification;
+- supported: share of final sourced lines that pass the deterministic checks, and share confirmed by
+  one fixed judge model (the same judge for every model, run after all models have finished).
+The 110M model cannot call tools, so it continues a news-style prompt built from the same notes; each
+of its sentences is cited to its best-matching passage and scored with the same checks.
+"""
+
+from dataclasses import replace
+import json
+from pathlib import Path
+import re
+import time
+
+from agentcontent.harness import Workspace
+from agentcontent.sources import SourceStore
+from agentcontent.text import rank, sentences
+from agentcontent.web import WebError
+
+TASK_FILES = ("topic.json", "research.json", "sources.json", "notes.json")
+
+
+class OfflineWeb:
+    """Network stand-in for evaluation: pages already in the snapshot are served by the source store."""
+
+    def article(self, url):
+        raise WebError("Đang đánh giá offline: chỉ đọc được các nguồn đã có trong ghi chú")
+
+    def get(self, *args, **kwargs):
+        raise WebError("Đang đánh giá offline")
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "model"
+
+
+# -- tasks -----------------------------------------------------------------------------------------
+def snapshot(run_dir, out_dir):
+    """Copy the researched topics of a run into task files. Returns the written paths."""
+    run_dir, out_dir = Path(run_dir), Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for topic_dir in sorted(run_dir.glob("topic-*")):
+        if not all((topic_dir / name).exists() for name in TASK_FILES):
+            continue
+        task = {name.removesuffix(".json"): json.loads((topic_dir / name).read_text(encoding="utf-8"))
+                for name in TASK_FILES}
+        task["name"] = f"{run_dir.name}-{topic_dir.name}"
+        path = out_dir / f"{task['name']}.json"
+        path.write_text(json.dumps(task, ensure_ascii=False, indent=1), encoding="utf-8")
+        written.append(path)
+    return written
+
+
+def load_tasks(task_dir):
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(Path(task_dir).glob("*.json"))]
+
+
+def prepare(task, root):
+    """Lay out a run folder in which Discover and Research are already done."""
+    workspace = Workspace(root, task["name"])
+    workspace.write_json("topics.json", {"topics": [task["topic"]]})
+    topic = Workspace(workspace.dir, "topic-1")
+    for name in TASK_FILES:
+        topic.write_json(name, task[name.removesuffix(".json")])
+    return workspace
+
+
+# -- scoring ---------------------------------------------------------------------------------------
+def store_for(task):
+    store = SourceStore()
+    store.sources = {item["id"]: item for item in task["sources"]}
+    return store
+
+
+def score(script, store, judge_model=None):
+    """Deterministic and judged support of the sourced lines of a script."""
+    from agentcontent.tools.verify import judge, script_lines, static_check
+    lines = [line for line in script_lines(script) if line["sources"]]
+    if not lines:
+        return {"lines": 0, "static_supported": 0.0, "judged_supported": None}
+    sourced = {line["part"] for line in lines}
+    static_bad = {p["part"] for p in static_check(store, script)} & sourced
+    result = {"lines": len(lines), "static_supported": round(1 - len(static_bad) / len(lines), 3),
+              "judged_supported": None}
+    if judge_model is not None:
+        problems = judge(judge_model, store, script)
+        if not any(p["part"] == "judge" for p in problems):
+            judged_bad = {p["part"] for p in problems} & sourced
+            result["judged_supported"] = round(1 - len(judged_bad) / len(lines), 3)
+    return result
+
+
+def cite_sentences(text, store, min_words=5):
+    """Turn free text into a script whose lines cite their best-matching passage (for the baseline)."""
+    passages = [p for source in store.sources.values() for p in source["passages"]]
+    lines = []
+    for sentence in sentences(text):
+        if len(sentence.split()) < min_words:
+            continue
+        best = rank([p["text"] for p in passages], sentence, limit=1)
+        lines.append({"text": sentence, "sources": [passages[best[0]]["id"]] if best else []})
+    if not lines:
+        return None
+    return {"title": "baseline", "hook": lines[0], "body": lines[1:], "cta": "", "caption": "", "hashtags": []}
+
+
+# -- runners ---------------------------------------------------------------------------------------
+def run_model(model_name, tasks, config, profile, out_root, log=print, model=None):
+    """Run Write + Verify for every task with one Ollama/OpenAI-compatible model."""
+    from agentcontent.llm import ModelError, create_model
+    from agentcontent.session import open_session
+    from agentcontent.workflow import Workflow
+    if model is None:
+        model = create_model(replace(config.model, name=model_name))
+        model.ensure_ready()
+    model_config = replace(config, model=replace(config.model, name=model_name),
+                           paths=replace(config.paths, runs=str(Path(out_root) / slug(model_name))))
+    rows = []
+    for task in tasks:
+        workspace = prepare(task, model_config.paths.resolve("runs"))
+        session = open_session(task["name"], interactive=False, verbose=False, model=model, config=model_config,
+                               profile=profile, services={"web": OfflineWeb()})
+        started = time.monotonic()
+        try:
+            result = Workflow(session).run(until="verify")[0]
+        except ModelError as exc:
+            result = {"status": "failed", "error": str(exc)}
+        topic = Workspace(workspace.dir, "topic-1")
+        write = (topic.read_json("script.json", {}) or {}).get("stats", {})
+        verified = topic.read_json("verified.json")
+        row = {"model": model_name, "task": task["name"], "completed": result["status"] == "ok",
+               "error": result.get("error", ""), "seconds": round(time.monotonic() - started, 1),
+               "write_steps": write.get("steps", 0), "tool_calls": write.get("tool_calls", 0),
+               "invalid_tool_calls": write.get("invalid_tool_calls", 0),
+               "tokens": write.get("prompt_tokens", 0) + write.get("completion_tokens", 0),
+               "workspace": str(workspace.dir)}
+        if verified:
+            checks = verified.get("checks") or [{"problems": []}]
+            row.update({"draft_problems": len(checks[0]["problems"]), "verify_rounds": len(checks),
+                        "estimated_seconds": verified.get("estimated_seconds"), "final_script": verified["script"]})
+        log(f"  {model_name} · {task['name']}: {'xong' if row['completed'] else 'lỗi ' + row['error'][:80]} "
+            f"({row['seconds']}s)")
+        rows.append(row)
+    if hasattr(model, "unload"):
+        model.unload()
+    return rows
+
+
+def run_baseline(directory, tasks, log=print):
+    from agentcontent.baseline import BaselineModel, news_prompt
+    model = BaselineModel(directory)
+    rows = []
+    for task in tasks:
+        output = model.complete(news_prompt(task["topic"], task["notes"]))
+        script = cite_sentences(output["text"], store_for(task))
+        rows.append({"model": model.name, "task": task["name"], "completed": script is not None, "error": "",
+                     "seconds": output["seconds"], "write_steps": 1, "tool_calls": 0, "invalid_tool_calls": 0,
+                     "tokens": output["tokens"], "generated": output["text"], "final_script": script})
+        log(f"  {model.name} · {task['name']}: {len(sentences(output['text']))} câu ({output['seconds']}s)")
+    del model
+    try:
+        import torch
+        torch.cuda.empty_cache()
+    except Exception:  # freeing GPU memory is best effort
+        pass
+    return rows
+
+
+def add_scores(rows, tasks, judge_model, log=print):
+    by_name = {task["name"]: task for task in tasks}
+    for row in rows:
+        if row.get("final_script"):
+            row.update(score(row["final_script"], store_for(by_name[row["task"]]), judge_model))
+    log(f"  Đã chấm {sum(1 for r in rows if 'lines' in r)} kịch bản bằng {getattr(judge_model, 'name', '?')}")
+    return rows
+
+
+def summarize(rows):
+    summary = []
+    for name in dict.fromkeys(row["model"] for row in rows):
+        group = [row for row in rows if row["model"] == name]
+        scored = [row for row in group if row.get("lines")]
+
+        def mean(key, items=group):
+            values = [row[key] for row in items if row.get(key) is not None]
+            return round(sum(values) / len(values), 3) if values else None
+        calls = sum(row["tool_calls"] for row in group)
+        summary.append({
+            "model": name, "tasks": len(group), "completed": sum(row["completed"] for row in group),
+            "write_steps": mean("write_steps"), "tool_calls": calls,
+            "invalid_tool_call_rate": round(sum(r["invalid_tool_calls"] for r in group) / calls, 3) if calls else None,
+            "tokens": mean("tokens"), "seconds": mean("seconds"), "draft_problems": mean("draft_problems"),
+            "lines": mean("lines", scored), "static_supported": mean("static_supported", scored),
+            "judged_supported": mean("judged_supported", scored)})
+    return summary
+
+
+def markdown(summary, judge_name):
+    def fmt(value, percent=False):
+        if value is None:
+            return "–"
+        return f"{value * 100:.0f}%" if percent else f"{value:g}"
+    lines = [f"Giám khảo: {judge_name}", "",
+             "| Model | Hoàn thành | Bước (Write) | Tool call sai | Token | Giây | Lỗi bản nháp | Câu có nguồn "
+             "| Qua kiểm tra tĩnh | Giám khảo xác nhận |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for row in summary:
+        lines.append(f"| {row['model']} | {row['completed']}/{row['tasks']} | {fmt(row['write_steps'])} | "
+                     f"{fmt(row['invalid_tool_call_rate'], True)} | {fmt(row['tokens'])} | {fmt(row['seconds'])} | "
+                     f"{fmt(row['draft_problems'])} | {fmt(row['lines'])} | {fmt(row['static_supported'], True)} | "
+                     f"{fmt(row['judged_supported'], True)} |")
+    return "\n".join(lines)

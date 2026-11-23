@@ -99,6 +99,13 @@ class OllamaModel:
             latency=time.monotonic() - started, finish_reason=data.get("done_reason", ""),
         )
 
+    def unload(self):
+        """Ask Ollama to free the model's memory now (used between models in evaluation)."""
+        try:
+            self.client.post(self.base_url + "/api/generate", json={"model": self.name, "keep_alive": 0}, timeout=30)
+        except httpx.HTTPError:
+            pass
+
     def describe(self):
         return json.dumps({"provider": "ollama", "model": self.name, "num_ctx": self.config.num_ctx,
                            "tool_mode": self.config.tool_mode}, ensure_ascii=False)

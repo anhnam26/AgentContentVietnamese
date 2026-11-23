@@ -102,4 +102,51 @@ def index_archive(args):
 
 
 def evaluate(args):
-    return _todo("eval")
+    from dataclasses import replace
+    import json
+    from agentcontent import evaluation
+    from agentcontent.config import load_profile
+    from agentcontent.harness.workspace import new_run_id
+    from agentcontent.llm import ModelError, create_model
+    config = load_agent_config()
+    task_dir = config.paths.resolve("eval_tasks")
+    if args.snapshot:
+        written = evaluation.snapshot(config.paths.resolve("runs") / args.snapshot, task_dir)
+        print(f"Đã lưu {len(written)} task vào {task_dir}" if written else
+              "Run này chưa có chủ đề nào xong phase research")
+        return 0 if written else 1
+    tasks = evaluation.load_tasks(task_dir)
+    if not tasks:
+        print(f"Chưa có task trong {task_dir}. Tạo từ một run đã xong: python -m agentcontent eval --snapshot <run_id>")
+        return 1
+    out_root = config.paths.resolve("eval_runs") / new_run_id()
+    models = args.models or [config.model.name]
+    rows = []
+    print(f"Đánh giá {len(models)} model trên {len(tasks)} task → {out_root}")
+    profile = load_profile()
+    for name in models:  # one model at a time: an 8 GB GPU cannot hold several
+        try:
+            rows += evaluation.run_model(name, tasks, config, profile, out_root)
+        except ModelError as exc:
+            print(f"  Bỏ qua {name}: {exc}")
+    if args.baseline:
+        try:
+            rows += evaluation.run_baseline(config.paths.resolve("baseline_model"), tasks)
+        except Exception as exc:  # torch/model problems must not lose the other models' results
+            print(f"  Bỏ qua baseline 110M: {type(exc).__name__}: {exc}")
+    judge_name = args.judge or config.model.name
+    judge = create_model(replace(config.model, name=judge_name))
+    try:
+        judge.ensure_ready()
+        evaluation.add_scores(rows, tasks, judge)
+    except ModelError as exc:
+        print(f"  Không chấm được bằng giám khảo {judge_name}: {exc}")
+        evaluation.add_scores(rows, tasks, None)
+    summary = evaluation.summarize(rows)
+    table = evaluation.markdown(summary, judge_name)
+    out_root.mkdir(parents=True, exist_ok=True)
+    (out_root / "report.json").write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False,
+                                                     indent=1), encoding="utf-8")
+    (out_root / "report.md").write_text(table + "\n", encoding="utf-8")
+    print("\n" + table + f"\n\nChi tiết: {out_root / 'report.json'}")
+    return 0

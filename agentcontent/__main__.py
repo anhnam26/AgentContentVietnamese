@@ -29,6 +29,8 @@ def main(argv=None):
     evaluate = commands.add_parser("eval", help="So sánh các model trên bộ task cố định")
     evaluate.add_argument("--models", nargs="*", help="Danh sách model Ollama, ví dụ qwen3:4b qwen3:1.7b")
     evaluate.add_argument("--baseline", action="store_true", help="Thêm model 110M tự train làm baseline")
+    evaluate.add_argument("--judge", help="Model giám khảo chung cho mọi model (mặc định: model trong agent.toml)")
+    evaluate.add_argument("--snapshot", metavar="RUN_ID", help="Lưu các chủ đề đã nghiên cứu của một run thành task")
 
     args = parser.parse_args(argv)
     from agentcontent import cli
