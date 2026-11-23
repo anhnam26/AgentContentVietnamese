@@ -1,0 +1,35 @@
+# Hồ sơ nhà sáng tạo nội dung: agent đọc file này để làm "theo ý muốn" của kênh.
+
+[channel]
+name = "Tin nhanh 60 giây"
+language = "vi"
+audience = "người xem TikTok Việt Nam 18-35 tuổi"
+
+[content]
+geo = "VN"                                  # vùng Google Trends
+niches = ["thời sự", "công nghệ", "thể thao", "giải trí"]
+keywords = []                               # từ khóa ưu tiên thêm, ví dụ ["AI", "bóng đá"]
+banned_topics = ["cá cược", "nội dung người lớn"]
+tone = "trẻ trung, rõ ràng, khách quan, không giật tít"
+topics_per_run = 1                          # số video mỗi lần chạy
+min_seconds = 45
+max_seconds = 90
+min_sources = 3                             # số nguồn tối thiểu cho mỗi chủ đề
+min_domains = 2                             # số trang báo khác nhau tối thiểu
+extra_instructions = ""
+
+[voice]
+engine = "edge"                             # edge (miễn phí, cần Internet)
+voice = "vi-VN-HoaiMyNeural"                # hoặc vi-VN-NamMinhNeural
+rate = "+5%"
+
+[video]
+width = 1080
+height = 1920
+fps = 30
+font = ""                                   # để trống: tự tìm font có dấu tiếng Việt
+background_music = ""                       # đường dẫn mp3 tùy chọn
+
+[publish]
+mode = "export"                             # export: chỉ xuất file | draft: gửi nháp TikTok | auto: đăng luôn
+hashtags = ["#tintuc", "#xuhuong"]

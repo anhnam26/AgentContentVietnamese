@@ -1,0 +1,40 @@
+"""Command line: python -m agentcontent <command>."""
+
+import argparse
+import sys
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser(prog="agentcontent", description="Local Content Agent cho nhà sáng tạo nội dung.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    run = commands.add_parser("run", help="Chạy trọn quy trình: trend → research → viết → kiểm → giọng đọc → video → đăng")
+    run.add_argument("--from", dest="start", help="Chạy tiếp từ phase này (dùng lại kết quả trước đó)")
+    run.add_argument("--run-id", help="Thư mục run có sẵn để chạy tiếp")
+    run.add_argument("--topic", help="Bỏ qua Discover và dùng chủ đề này")
+
+    commands.add_parser("chat", help="Trò chuyện tự do với agent và toàn bộ tool")
+
+    replay = commands.add_parser("replay", help="Xem lại transcript của một run")
+    replay.add_argument("run_id")
+
+    index = commands.add_parser("index-archive", help="Tạo chỉ mục tìm kiếm cho kho báo chí local")
+    index.add_argument("--source", help="Thư mục/tệp dữ liệu hoặc tên dataset Hugging Face")
+    index.add_argument("--limit", type=int, default=200_000)
+
+    evaluate = commands.add_parser("eval", help="So sánh các model trên bộ task cố định")
+    evaluate.add_argument("--models", nargs="*", help="Danh sách model Ollama, ví dụ qwen3:4b qwen3:1.7b")
+    evaluate.add_argument("--baseline", action="store_true", help="Thêm model 110M tự train làm baseline")
+
+    args = parser.parse_args(argv)
+    from agentcontent import cli
+    handlers = {"run": cli.run, "chat": cli.chat, "replay": cli.replay,
+                "index-archive": cli.index_archive, "eval": cli.evaluate}
+    return handlers[args.command](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

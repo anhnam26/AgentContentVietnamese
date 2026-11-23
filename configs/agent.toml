@@ -1,0 +1,23 @@
+# Cấu hình harness và model. Đổi model chỉ cần sửa [model].
+
+[model]
+provider = "ollama"                  # ollama | openai (llama.cpp server, LM Studio, vLLM...)
+name = "qwen3:4b"
+base_url = "http://127.0.0.1:11434"  # với provider openai: ví dụ http://127.0.0.1:8080/v1
+num_ctx = 16384                      # RTX 4060 8GB chạy qwen3:4b Q4 với 16k context ổn
+temperature = 0.3
+max_tokens = 2048
+think = false                        # bật true để Qwen3 suy luận lâu hơn trước khi trả lời
+tool_mode = "native"                 # native: tool calling của server; prompt: parse <tool_call> trong văn bản
+
+[harness]
+max_steps = 24                # số lượt model tối đa trong một phase
+max_observation_chars = 4000  # kết quả tool dài hơn sẽ được cắt, bản đầy đủ lưu trong run
+keep_recent_tool_results = 6  # kết quả tool cũ hơn sẽ được nén lại để tiết kiệm context
+time_budget_seconds = 1200
+max_retries = 2               # số lần cho model sửa tool call sai định dạng
+
+[paths]
+runs = "runs/agent"
+archive_db = "data/archive.sqlite"
+baseline_model = "models/agentcontent-110m"

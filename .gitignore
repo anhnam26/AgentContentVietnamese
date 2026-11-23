@@ -1,10 +1,9 @@
-# Dữ liệu do trình thu thập VnExpress tạo ra.
-/DataRaw/*/
-/DataRaw/_crawl_errors.txt
-/DataProcessed*/
-/.crawler_trash/
-/scripts/__pycache__/
+# Dữ liệu chạy, model và dữ liệu lớn chỉ giữ ở máy local.
 /runs/
+/models/
+/data/
+/DataRaw/*/
+/DataProcessed*/
 
 # Secrets and local environments must never be handed over.
 .env
@@ -15,7 +14,3 @@ venv/
 __pycache__/
 *.py[cod]
 .cache/
-plan_action/
-/tools/espeak-ng/
-/tools/*.msi
-/artifacts/
