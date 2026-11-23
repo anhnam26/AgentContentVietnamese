@@ -22,12 +22,9 @@ def run(args):
         results = Workflow(session, topic=args.topic).run(args.start, args.until)
     except Exception as exc:  # report phase failures plainly instead of a traceback
         session.log("error", message=f"{type(exc).__name__}: {exc}")
-        print(f"
-Dừng: {exc}
-Chạy tiếp: python -m agentcontent run --run-id {session.workspace.run_id}")
+        print(f"\nDừng: {exc}\nChạy tiếp: python -m agentcontent run --run-id {session.workspace.run_id}")
         return 1
-    print("
-Kết quả:")
+    print("\nKết quả:")
     for item in results:
         print(f"- {item['topic']}: {item['status']} {item.get('dir') or item.get('error', '')}")
     print(f"Xem lại từng bước: python -m agentcontent replay {session.workspace.run_id}")
