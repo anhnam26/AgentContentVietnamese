@@ -86,6 +86,13 @@ class OllamaTests(unittest.TestCase):
         turn = create_model(ModelConfig(), client).chat([{"role": "user", "content": "x"}], tools=TOOLS)
         self.assertEqual(turn.tool_calls[0].arguments, {"query": "x"})
 
+    def test_truncated_tool_call_is_reported_as_malformed(self):
+        from agentcontent.llm.base import MalformedToolCall
+        body = '{"error":"llama-server returned invalid tool call arguments for \\"finish\\""}'
+        client, _ = mock_client(lambda r: httpx.Response(500, text=body))
+        with self.assertRaises(MalformedToolCall):
+            create_model(ModelConfig(), client).chat([{"role": "user", "content": "x"}], tools=TOOLS)
+
     def test_prompt_mode_does_not_send_tools(self):
         client, requests = mock_client(lambda r: httpx.Response(200, json={"message": {"content": "ok"}}))
         create_model(ModelConfig(tool_mode="prompt"), client).chat([{"role": "user", "content": "x"}], tools=TOOLS)

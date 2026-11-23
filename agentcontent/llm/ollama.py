@@ -6,7 +6,7 @@ import time
 
 import httpx
 
-from agentcontent.llm.base import AssistantTurn, ModelError, ToolCall, parse_arguments, split_thinking, tool_specs
+from agentcontent.llm.base import AssistantTurn, MalformedToolCall, ModelError, ToolCall, parse_arguments, split_thinking, tool_specs
 from agentcontent.llm.toolcall_parser import parse_tool_calls, to_prompt_messages
 
 
@@ -78,6 +78,8 @@ class OllamaModel:
             raise ModelError(f"Ollama lỗi kết nối: {exc}") from exc
         if response.status_code == 400 and tools and native and "does not support tools" in response.text:
             raise ModelError(f"{self.name} không hỗ trợ tool calling native; đặt tool_mode = \"prompt\"")
+        if response.status_code == 500 and "invalid tool call arguments" in response.text:
+            raise MalformedToolCall(f"Ollama HTTP 500: {response.text[:300]}")
         if response.status_code != 200:
             raise ModelError(f"Ollama HTTP {response.status_code}: {response.text[:300]}")
         data = response.json()

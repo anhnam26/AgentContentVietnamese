@@ -14,7 +14,7 @@ from agentcontent.harness.context import ContextManager
 from agentcontent.harness.permissions import PermissionPolicy
 from agentcontent.harness.registry import ToolError, ToolResult, validate
 from agentcontent.harness.transcript import NullTranscript
-from agentcontent.llm.base import ModelError
+from agentcontent.llm.base import MalformedToolCall, ModelError
 
 FINISH = "finish"
 
@@ -118,6 +118,15 @@ class Agent:
             history[:] = self.window.compact(history)
             try:
                 turn = self.model.chat(history, tools=specs)
+            except MalformedToolCall as exc:
+                result.invalid_tool_calls += 1
+                self._log("error", message=str(exc))
+                if result.invalid_tool_calls > self.config.max_retries + 2:
+                    result.status, result.error = "error", str(exc)
+                    break
+                history.append({"role": "user", "content": (
+                    "Lệnh gọi công cụ vừa rồi bị lỗi JSON, có thể do quá dài. Gọi lại, viết tham số ngắn gọn hơn.")})
+                continue
             except ModelError as exc:
                 result.status, result.error = "error", str(exc)
                 self._log("error", message=str(exc))

@@ -17,6 +17,11 @@ class ModelError(RuntimeError):
     """The model server failed or returned an unusable response."""
 
 
+class MalformedToolCall(ModelError):
+    """The server could not parse the tool call the model generated (often cut off mid-JSON).
+    The agent loop treats this like any invalid tool call and asks the model to try again."""
+
+
 @dataclass
 class ToolCall:
     id: str

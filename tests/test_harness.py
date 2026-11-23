@@ -87,6 +87,16 @@ class AgentLoopTests(unittest.TestCase):
         self.assertIn("Không có công cụ 'post'", model.seen[1]["messages"][-1]["content"])
         self.assertIn("thiếu arguments.a", model.seen[2]["messages"][-1]["content"])
 
+    def test_malformed_tool_call_from_server_is_retried(self):
+        from agentcontent.llm.base import MalformedToolCall
+
+        def broken(_):
+            raise MalformedToolCall("invalid tool call arguments")
+        agent, model = self.agent([broken, call("finish", {"result": "ok"})])
+        result = agent.run("sys", "go")
+        self.assertEqual((result.status, result.invalid_tool_calls), ("finished", 1))
+        self.assertIn("lỗi JSON", model.seen[1]["messages"][-1]["content"])
+
     def test_tool_exceptions_do_not_crash(self):
         agent, model = self.agent([[call("broken"), call("expected_fail")], call("finish", {"result": "ok"})])
         result = agent.run("sys", "go")
