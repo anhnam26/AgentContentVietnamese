@@ -1,5 +1,7 @@
 """Research tools: Google Trends, web/news search and page reading."""
 
+from urllib.parse import urlsplit
+
 from agentcontent.harness import ToolError, ToolResult
 from agentcontent.sources import SourceStore, domain
 from agentcontent.text import STOPWORDS, rank, tokens
@@ -65,6 +67,8 @@ def fetch_url(ctx, url, focus="", max_passages=4):
     store = source_store(ctx)
     record = store.by_url(url)
     failed = ctx.state.setdefault("failed_urls", {})
+    if record is None and urlsplit(url).path.strip("/") == "":
+        raise ToolError("Đây là trang chủ, không phải bài báo. Hãy đọc URL của một bài cụ thể lấy từ web_search.")
     if record is None and url in failed:
         raise ToolError(f"URL này đã lỗi trước đó ({failed[url]}), đừng thử lại. Chọn bài khác hoặc tìm với "
                         "từ khóa khác.")
