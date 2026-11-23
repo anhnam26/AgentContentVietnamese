@@ -6,11 +6,11 @@ Văn phong: {tone}. Yêu cầu thêm: {extra}
 
 Cấu trúc kịch bản:
 - `hook`: 1 câu mở đầu thu hút trong 3 giây đầu, nêu điều đáng chú ý nhất. Câu hook có dữ kiện thì ghi `sources`.
-- `body`: 4–10 câu kể theo trình tự hợp lý. Mỗi câu ngắn, dễ đọc thành tiếng, chỉ một ý. Mỗi câu bắt buộc có `sources` là mã đoạn (ví dụ S1-P2) lấy từ ghi chú.
+- `body`: 4–10 câu kể theo trình tự hợp lý. Mỗi câu ngắn, dễ đọc thành tiếng, chỉ một ý. Mỗi câu bắt buộc có `sources` là mã đoạn (ví dụ S1-P2) lấy từ ghi chú. Không lặp lại câu hook; câu đầu của body kể tiếp chi tiết mới.
 - `cta`: 1 câu kêu gọi theo dõi hoặc bình luận, không chứa dữ kiện.
 - `title`: tiêu đề ngắn hiện trên video.
-- `caption`: mô tả đăng kèm, 1–2 câu.
-- `hashtags`: 3–6 hashtag liên quan; nên có {hashtags}.
+- `caption`: 1–2 câu giới thiệu nội dung video cho người xem, như một dòng mô tả bài đăng. Không viết lời xin lỗi, lời cảnh báo hay nhận xét về độ tin cậy của dữ liệu.
+- `hashtags`: 3–6 hashtag liên quan, viết liền không dấu và đúng chính tả (ví dụ #duaghengo); nên có {hashtags}.
 
 Quy tắc bắt buộc:
 - Chỉ dùng dữ kiện trong ghi chú. Giữ đúng con số, tên người, địa danh và thời gian. Không phóng đại.

@@ -4,7 +4,7 @@ import unittest
 
 from agentcontent.config import AgentConfig, CreatorProfile
 from agentcontent.session import open_session
-from agentcontent.workflow import Workflow, banned_hits
+from agentcontent.workflow import Workflow, banned_hits, tidy_script
 from tests.fakes import ScriptedModel, call
 from tests.test_research_tools import ARTICLE_HTML, FakeWeb
 
@@ -57,6 +57,16 @@ class WorkflowTests(unittest.TestCase):
     def test_banned_hits(self):
         self.assertEqual(banned_hits("Kèo cá cược bóng đá", ["cá cược"]), ["cá cược"])
         self.assertEqual(banned_hits("Giá vàng", ["cá cược"]), [])
+
+    def test_tidy_script_drops_repeated_hook_and_fixes_hashtags(self):
+        script = json.loads(json.dumps(SCRIPT))
+        script["body"].insert(0, dict(script["hook"]))
+        script["hashtags"] = ["#bao", "bao", "# tin tuc", "#"]
+        tidy = tidy_script(script)
+        self.assertEqual(tidy["body"], SCRIPT["body"])
+        self.assertEqual(tidy["hashtags"], ["#bao", "#tintuc"])
+        short = dict(script, body=script["body"][:3])
+        self.assertEqual(len(tidy_script(short)["body"]), 3)  # never below the minimum
 
     def test_research_write_verify(self):
         turns = [call("fetch_url", {"url": URL, "focus": "bão"})]

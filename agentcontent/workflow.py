@@ -25,6 +25,26 @@ def banned_hits(text, banned):
     return [item for item in banned if (terms := set(tokens(item))) and terms <= words]
 
 
+def tidy_script(script, min_body=3):
+    """Deterministic clean-up of a drafted script: drop body lines that only repeat the hook (small models
+    often open the body with the hook verbatim) and normalise hashtags."""
+    script = dict(script)
+    hook = set(tokens(script["hook"]["text"]))
+    body = list(script["body"])
+    for line in list(body):
+        words = set(tokens(line["text"]))
+        if len(body) > min_body and hook and words and len(hook & words) / len(hook | words) >= 0.8:
+            body.remove(line)
+    script["body"] = body
+    tags = []
+    for tag in script.get("hashtags", []):
+        tag = "#" + "".join(str(tag).split()).lstrip("#")
+        if len(tag) > 1 and tag.lower() not in {t.lower() for t in tags}:
+            tags.append(tag)
+    script["hashtags"] = tags
+    return script
+
+
 class Workflow:
     OUTPUTS = {"discover": "topics.json", "research": "research.json", "write": "script.json",
                "verify": "verified.json", "produce": "produce.json", "publish": "publish.json"}
@@ -208,7 +228,9 @@ class Workflow:
                       "", "Các câu bị đánh giá chưa đúng với nguồn, hãy sửa hoặc bỏ:"] + [f"- {f}" for f in feedback]
         system = playbooks.load("write", self.profile, min_words=min_words, max_words=max_words)
         line_problem = lambda error: error.startswith(("hook:", "body["))  # Verify rewrites or drops such lines
-        return self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write", soft=line_problem)
+        script, stats = self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write",
+                                         soft=line_problem)
+        return tidy_script(script), stats
 
     def _structured(self, system, user, schema, validator, phase, attempts=3, soft=None):
         """One-shot JSON generation constrained by `schema` (Ollama `format`), retried with the validator's
