@@ -43,7 +43,12 @@ def save_note(ctx, claim, passage_ids, kind="fact"):
     store = source_store(ctx)
     _, problems = check_claim(store, claim, passage_ids)
     if problems:
-        raise ToolError("Chưa lưu ghi chú: " + "; ".join(problems))
+        rejected = ctx.state.setdefault("rejected_claims", set())
+        key = (claim.strip().casefold(), tuple(passage_ids))
+        repeat = " Ghi chú này đã bị từ chối y hệt trước đó: viết lại khác đi hoặc chuyển sang dữ kiện khác." \
+            if key in rejected else ""
+        rejected.add(key)
+        raise ToolError("Chưa lưu ghi chú: " + "; ".join(problems) + "." + repeat)
     notes = load_notes(ctx)
     key = claim.strip().casefold()
     if any(note["claim"].casefold() == key for note in notes):

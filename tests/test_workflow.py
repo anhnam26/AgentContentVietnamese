@@ -83,6 +83,18 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(results[0]["status"], "failed")
         self.assertIn("ghi chú", model.seen[2]["messages"][-1]["content"])
 
+    def test_research_out_of_steps_with_enough_notes_builds_summary(self):
+        turns = [call("fetch_url", {"url": URL})]
+        turns += [call("save_note", {"claim": claim, "passage_ids": [pid]}) for claim, pid in NOTES]
+        turns += [call("read_notes")] * 40  # never calls finish
+        session, _ = self.session(turns)
+        self.config.harness.max_steps = 6
+        workflow = Workflow(session, topic="bão số 3")
+        from agentcontent.harness import Workspace
+        output = workflow.research(Workspace(session.workspace.dir, "topic-1"), {"query": "bão số 3", "angle": "bão"})
+        self.assertTrue(output["auto_summary"])
+        self.assertEqual(len(output["key_points"]), 4)
+
     def test_resume_skips_finished_phases(self):
         session, _ = self.session([])
         topic = session.workspace.dir / "topic-1"

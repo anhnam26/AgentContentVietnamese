@@ -153,6 +153,15 @@ class Workflow:
         result = agent.run(system, f"Bắt đầu nghiên cứu. Bài gợi ý:\n{seeds}", tools=tools, finish_schema=schema,
                            validator=validator, finish_description="Nộp tóm tắt khi đã đủ ghi chú.",
                            max_steps=max(self.session.config.harness.max_steps, 32))
+        if not result.ok and result.status in {"max_steps", "timeout"} and not validator({}):
+            # The evidence gate is what matters; if the notes already pass it, the summary can be built
+            # from them instead of failing the topic because the model ran out of steps before `finish`.
+            from agentcontent.tools.notes import load_notes
+            claims = [note["claim"] for note in load_notes(ctx) if note["kind"] == "fact"] or \
+                     [note["claim"] for note in load_notes(ctx)]
+            self.session.log("info", message="Hết lượt nhưng ghi chú đã đạt yêu cầu: tự tổng hợp tóm tắt từ ghi chú")
+            return {"summary": " ".join(claims[:2]), "key_points": claims[:8], "auto_summary": True,
+                    "stats": result.stats()}
         output = self._require(result, "research")
         return {**output, "stats": result.stats()}
 
