@@ -1,0 +1,230 @@
+"""Phase workflow: inside a phase the agent picks its own tools; code decides when a phase is done.
+
+discover → research → write → verify → produce → publish
+
+Each phase writes its output file. Re-running skips phases whose output exists (resume), and
+`start` forces re-running from that phase on. Topic phases run per topic in topic-<n>/ folders.
+"""
+
+import time
+
+from agentcontent import playbooks
+from agentcontent.harness import Workspace
+from agentcontent.text import tokens
+
+PHASES = ["discover", "research", "write", "verify", "produce", "publish"]
+TOPIC_PHASES = PHASES[1:]
+
+
+class PhaseFailed(RuntimeError):
+    pass
+
+
+def banned_hits(text, banned):
+    words = set(tokens(text))
+    return [item for item in banned if (terms := set(tokens(item))) and terms <= words]
+
+
+class Workflow:
+    OUTPUTS = {"discover": "topics.json", "research": "research.json", "write": "script.json",
+               "verify": "verified.json", "produce": "produce.json", "publish": "publish.json"}
+
+    def __init__(self, session, topic=None):
+        self.session = session
+        self.profile = session.profile
+        self.workspace = session.workspace
+        self.topic = topic
+        self.phases = {"discover": self.discover, "research": self.research, "write": self.write,
+                       "verify": self.verify}
+
+    # -- driver --------------------------------------------------------------------------------
+    def run(self, start=None):
+        if start and start not in PHASES:
+            raise ValueError(f"Phase không hợp lệ: {start}. Chọn một trong {PHASES}")
+        forced = set(PHASES[PHASES.index(start):]) if start else set()
+        topics = self._phase("discover", self.workspace, forced, lambda: self.discover())["topics"]
+        results = []
+        for index, topic in enumerate(topics, 1):
+            topic_ws = Workspace(self.workspace.dir, f"topic-{index}")
+            topic_ws.write_json("topic.json", topic)
+            try:
+                for name in TOPIC_PHASES:
+                    if name not in self.phases:
+                        break
+                    self._phase(name, topic_ws, forced, lambda n=name: self.phases[n](topic_ws, topic))
+                results.append({"topic": topic["query"], "status": "ok", "dir": str(topic_ws.dir)})
+            except PhaseFailed as exc:
+                self.session.log("error", message=f"{topic['query']}: {exc}")
+                results.append({"topic": topic["query"], "status": "failed", "error": str(exc)})
+        self.workspace.write_json("summary.json", results)
+        return results
+
+    def _phase(self, name, workspace, forced, action):
+        output = self.OUTPUTS[name]
+        if name not in forced and workspace.exists(output):
+            self.session.log("info", message=f"Bỏ qua {name}: đã có {output}")
+            return workspace.read_json(output)
+        self.session.log("phase_start", phase=name, workspace=str(workspace.dir))
+        started = time.monotonic()
+        try:
+            result = action()
+        except PhaseFailed as exc:
+            self.session.log("phase_end", phase=name, status="failed", error=str(exc),
+                             seconds=round(time.monotonic() - started, 1))
+            raise
+        workspace.write_json(output, result)
+        self.session.log("phase_end", phase=name, status="ok", seconds=round(time.monotonic() - started, 1))
+        return result
+
+    @staticmethod
+    def _require(result, phase):
+        if not result.ok:
+            raise PhaseFailed(f"{phase} không hoàn thành ({result.status}{': ' + result.error if result.error else ''})")
+        return result.output
+
+    # -- phase 1: discover ------------------------------------------------------------------------
+    def discover(self):
+        count = self.profile.content.topics_per_run
+        if self.topic:
+            return {"topics": [{"query": self.topic, "angle": self.topic, "why": "Người dùng chỉ định",
+                                "seed_urls": []}]}
+        schema = {"type": "object", "required": ["topics"], "properties": {"topics": {
+            "type": "array", "minItems": count, "maxItems": count, "items": {
+                "type": "object", "required": ["query", "angle"], "properties": {
+                    "query": {"type": "string", "minLength": 2}, "angle": {"type": "string", "minLength": 5},
+                    "why": {"type": "string", "default": ""},
+                    "seed_urls": {"type": "array", "items": {"type": "string"}, "default": []}}}}}}
+        banned = self.profile.content.banned_topics
+
+        def validator(output):
+            errors = []
+            for topic in output["topics"]:
+                hits = banned_hits(topic["query"] + " " + topic["angle"], banned)
+                if hits:
+                    errors.append(f"Chủ đề '{topic['query']}' thuộc nhóm cần tránh: {hits}")
+            queries = [t["query"].casefold() for t in output["topics"]]
+            if len(set(queries)) != len(queries):
+                errors.append("Các chủ đề bị trùng nhau")
+            return errors
+
+        agent = self.session.agent()
+        system = playbooks.load("discover", self.profile, count=count)
+        result = agent.run(system, f"Hãy chọn {count} chủ đề cho video hôm nay.",
+                           tools=["google_trends", "web_search"], finish_schema=schema, validator=validator,
+                           finish_description="Nộp danh sách chủ đề đã chọn.", max_steps=10)
+        output = self._require(result, "discover")
+        return {**output, "stats": result.stats()}
+
+    # -- phase 2: research ------------------------------------------------------------------------
+    def research(self, workspace, topic):
+        content = self.profile.content
+        ctx = self.session.context(workspace)
+        agent = self.session.agent(ctx)
+        schema = {"type": "object", "required": ["summary", "key_points"], "properties": {
+            "summary": {"type": "string", "minLength": 20},
+            "key_points": {"type": "array", "items": {"type": "string"}, "minItems": 2}}}
+
+        def validator(output):
+            from agentcontent.tools.notes import load_notes
+            from agentcontent.tools.research import source_store
+            notes = load_notes(ctx)
+            store = source_store(ctx)
+            cited = {pid.split("-", 1)[0] for note in notes for pid in note["passage_ids"]}
+            domains = {store.sources[s]["domain"] for s in cited if s in store.sources}
+            errors = []
+            if len(notes) < 4:
+                errors.append(f"Mới có {len(notes)} ghi chú, cần ít nhất 4 (dùng save_note)")
+            if len(cited) < content.min_sources:
+                errors.append(f"Ghi chú mới dẫn {len(cited)} nguồn, cần {content.min_sources}")
+            if len(domains) < content.min_domains:
+                errors.append(f"Ghi chú mới đến từ {len(domains)} trang, cần {content.min_domains} trang khác nhau")
+            return errors
+
+        system = playbooks.load("research", self.profile, query=topic["query"], angle=topic["angle"])
+        seeds = "\n".join(f"- {url}" for url in topic.get("seed_urls", [])[:3]) or "(không có)"
+        tools = ["web_search", "fetch_url", "save_note", "read_notes"]
+        if "search_archive" in self.session.registry:
+            tools.append("search_archive")
+        result = agent.run(system, f"Bắt đầu nghiên cứu. Bài gợi ý:\n{seeds}", tools=tools, finish_schema=schema,
+                           validator=validator, finish_description="Nộp tóm tắt khi đã đủ ghi chú.")
+        output = self._require(result, "research")
+        return {**output, "stats": result.stats()}
+
+    # -- phase 3: write ---------------------------------------------------------------------------
+    def _length_bounds(self):
+        from agentcontent.tools.verify import SYLLABLES_PER_SECOND
+        content = self.profile.content
+        try:
+            factor = 1 + int(self.profile.voice.rate.strip().rstrip("%")) / 100
+        except ValueError:
+            factor = 1.0
+        per_second = SYLLABLES_PER_SECOND * factor
+        return int(content.min_seconds * per_second), int(content.max_seconds * per_second)
+
+    def _write_agent_run(self, workspace, topic, feedback=None, previous=None):
+        from agentcontent.tools.notes import load_notes
+        from agentcontent.tools.research import source_store
+        from agentcontent.tools.verify import SCRIPT_SCHEMA, spoken_text, static_check
+        ctx = self.session.context(workspace)
+        notes = load_notes(ctx)
+        research = workspace.read_json("research.json", {})
+        min_words, max_words = self._length_bounds()
+        store = source_store(ctx)
+
+        def validator(script):
+            errors = [f"{p['part']}: {p['reason']}" for p in static_check(store, script)]
+            words = len(spoken_text(script).split())
+            if not min_words * 0.85 <= words <= max_words * 1.1:
+                errors.append(f"Lời đọc có {words} chữ, cần khoảng {min_words}–{max_words} chữ")
+            return errors
+
+        lines = [f"Chủ đề: {topic['query']}", f"Góc khai thác: {topic['angle']}",
+                 f"Tóm tắt nghiên cứu: {research.get('summary', '')}",
+                 "Các ý chính: " + "; ".join(research.get("key_points", [])), "", "Ghi chú (mã đoạn nguồn trong ngoặc):"]
+        lines += [f"- {n['claim']} ({', '.join(n['passage_ids'])})" + (f" [{n['kind']}]" if n["kind"] != "fact" else "")
+                  for n in notes]
+        if previous and feedback:
+            import json
+            lines += ["", "Bản trước:", json.dumps(previous, ensure_ascii=False),
+                      "", "Các câu bị đánh giá chưa đúng với nguồn, hãy sửa hoặc bỏ:"] + [f"- {f}" for f in feedback]
+        system = playbooks.load("write", self.profile, min_words=min_words, max_words=max_words)
+        agent = self.session.agent(ctx)
+        result = agent.run(system, "\n".join(lines), tools=["read_notes", "fetch_url"], finish_schema=SCRIPT_SCHEMA,
+                           validator=validator, finish_description="Nộp kịch bản hoàn chỉnh.", max_steps=10)
+        return self._require(result, "write"), result.stats()
+
+    def write(self, workspace, topic):
+        script, stats = self._write_agent_run(workspace, topic)
+        return {**script, "stats": stats}
+
+    # -- phase 4: verify --------------------------------------------------------------------------
+    def verify(self, workspace, topic, rounds=2):
+        from agentcontent.tools.verify import estimate_seconds, spoken_text, verify_claims
+        ctx = self.session.context(workspace)
+        script = {k: v for k, v in workspace.read_json("script.json").items() if k != "stats"}
+        history = []
+        for attempt in range(rounds + 1):
+            report = verify_claims(ctx, script).data
+            history.append({"attempt": attempt, "problems": report["problems"]})
+            self.session.log("info", message=f"Kiểm chứng lần {attempt + 1}: {len(report['problems'])} câu cần sửa")
+            if report["ok"]:
+                break
+            if attempt == rounds:
+                script = self._drop_unsupported(script, report["problems"])
+                break
+            feedback = [f"{p['part']}: {p['reason']}" for p in report["problems"]]
+            script, _ = self._write_agent_run(workspace, topic, feedback, script)
+            workspace.write_json("script.json", script)
+        seconds = estimate_seconds(spoken_text(script), self.profile.voice.rate)
+        if seconds < self.profile.content.min_seconds * 0.6:
+            raise PhaseFailed(f"Sau kiểm chứng chỉ còn khoảng {seconds:.0f}s nội dung đúng nguồn, quá ngắn")
+        return {"script": script, "checks": history, "estimated_seconds": round(seconds, 1)}
+
+    @staticmethod
+    def _drop_unsupported(script, problems):
+        bad = {p["part"] for p in problems}
+        script = dict(script)
+        script["body"] = [line for i, line in enumerate(script["body"]) if f"body[{i}]" not in bad]
+        if "hook" in bad and script["body"]:
+            script["hook"] = script["body"].pop(0)
+        return script

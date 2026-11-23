@@ -1,0 +1,116 @@
+import json
+import tempfile
+import unittest
+
+from agentcontent.config import AgentConfig, CreatorProfile
+from agentcontent.session import open_session
+from agentcontent.workflow import Workflow, banned_hits
+from tests.fakes import ScriptedModel, call
+from tests.test_research_tools import ARTICLE_HTML, FakeWeb
+
+URL = "https://vnexpress.net/bao-so-3.html"
+NOTES = [
+    ("Bão số 3 đổ bộ vào Quảng Ninh lúc 10h sáng nay với sức gió mạnh cấp 12", "S1-P1"),
+    ("Hơn 50.000 người dân ven biển đã được sơ tán đến nơi an toàn", "S1-P1"),
+    ("Các chuyến bay đến sân bay Vân Đồn bị hủy trong ngày", "S1-P1"),
+    ("Nhiều tàu thuyền đã vào nơi tránh trú an toàn", "S1-P1"),
+]
+SCRIPT = {
+    "title": "Bão số 3 đổ bộ Quảng Ninh",
+    "hook": {"text": "Bão số 3 vừa đổ bộ vào Quảng Ninh với sức gió mạnh cấp 12.", "sources": ["S1-P1"]},
+    "body": [
+        {"text": "Bão số 3 đổ bộ vào Quảng Ninh lúc 10h sáng nay, gió giật cấp 14.", "sources": ["S1-P1"]},
+        {"text": "Hơn 50.000 người dân ven biển đã được sơ tán đến nơi an toàn trước khi bão vào bờ.",
+         "sources": ["S1-P1"]},
+        {"text": "Các chuyến bay đến sân bay Vân Đồn bị hủy trong ngày.", "sources": ["S1-P1"]},
+        {"text": "Nhiều tàu thuyền đã vào nơi tránh trú an toàn theo báo cáo của tỉnh.", "sources": ["S1-P1"]},
+    ],
+    "cta": "Theo dõi kênh để cập nhật tin bão mới nhất nhé.",
+    "caption": "Bão số 3 đổ bộ Quảng Ninh.",
+    "hashtags": ["#bao", "#tintuc"],
+}
+
+
+def profile():
+    value = CreatorProfile()
+    value.content.min_sources = 1
+    value.content.min_domains = 1
+    value.content.min_seconds = 10
+    value.content.max_seconds = 40
+    value.content.banned_topics = ["cá cược"]
+    return value
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config = AgentConfig()
+        self.config.paths.runs = self.tmp.name
+
+    def session(self, turns):
+        model = ScriptedModel(turns)
+        session = open_session("r1", interactive=False, verbose=False, model=model, config=self.config,
+                               profile=profile(), services={"web": FakeWeb({URL: ARTICLE_HTML})})
+        return session, model
+
+    def test_banned_hits(self):
+        self.assertEqual(banned_hits("Kèo cá cược bóng đá", ["cá cược"]), ["cá cược"])
+        self.assertEqual(banned_hits("Giá vàng", ["cá cược"]), [])
+
+    def test_research_write_verify(self):
+        turns = [call("fetch_url", {"url": URL, "focus": "bão"})]
+        turns += [call("save_note", {"claim": claim, "passage_ids": [pid]}) for claim, pid in NOTES]
+        turns += [call("finish", {"summary": "Bão số 3 đổ bộ Quảng Ninh, hàng chục nghìn người sơ tán.",
+                                  "key_points": ["đổ bộ", "sơ tán"]}),
+                  call("finish", SCRIPT),
+                  json.dumps({"supported": [1, 2, 3, 4, 5], "problems": []})]
+        session, model = self.session(turns)
+        results = Workflow(session, topic="bão số 3").run()
+        self.assertEqual(results[0]["status"], "ok", results)
+        topic = session.workspace.dir / "topic-1"
+        self.assertTrue((topic / "research.json").exists())
+        verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(verified["script"]["body"]), 4)
+        self.assertGreater(verified["estimated_seconds"], 10)
+        self.assertIsNotNone(model.seen[-1]["schema"])  # judge call used JSON schema
+
+    def test_research_gate_rejects_too_few_notes(self):
+        turns = [call("fetch_url", {"url": URL}), call("finish", {"summary": "Bão số 3 đổ bộ Quảng Ninh hôm nay.",
+                                                                    "key_points": ["a", "b"]})]
+        session, model = self.session(turns)
+        results = Workflow(session, topic="bão số 3").run()
+        self.assertEqual(results[0]["status"], "failed")
+        self.assertIn("ghi chú", model.seen[2]["messages"][-1]["content"])
+
+    def test_resume_skips_finished_phases(self):
+        session, _ = self.session([])
+        topic = session.workspace.dir / "topic-1"
+        topic.mkdir(parents=True)
+        for name in ("research.json", "script.json", "verified.json"):
+            (topic / name).write_text("{}", encoding="utf-8")
+        (session.workspace.dir / "topics.json").write_text(json.dumps({"topics": [
+            {"query": "x", "angle": "x"}]}), encoding="utf-8")
+        results = Workflow(session).run()
+        self.assertEqual(results[0]["status"], "ok")
+
+    def test_unsupported_lines_are_rewritten_then_dropped(self):
+        bad = json.dumps({"supported": [1, 2, 3, 4], "problems": [{"number": 5, "reason": "sai"}]})
+        session, _ = self.session([call("finish", SCRIPT), bad, call("finish", SCRIPT), bad, call("finish", SCRIPT), bad])
+        topic = session.workspace.dir / "topic-1"
+        topic.mkdir(parents=True)
+        (topic / "research.json").write_text('{"summary": "s", "key_points": []}', encoding="utf-8")
+        session.services["web"].pages[URL] = ARTICLE_HTML
+        from agentcontent.harness import Workspace
+        from agentcontent.tools.research import fetch_url
+        ctx = session.context(Workspace(session.workspace.dir, "topic-1"))
+        fetch_url(ctx, URL)
+        workflow = Workflow(session, topic="bão")
+        workflow.run(start="write")
+        verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(verified["script"]["body"]), 3)
+        self.assertEqual(len(verified["checks"]), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
