@@ -308,4 +308,5 @@ class Workflow:
             if not allowed:
                 self.session.log("info", message=reason + " Chỉ xuất file local.")
                 mode = "export"
-        return publish_package(workspace, package, mode, os.environ.get("TIKTOK_ACCESS_TOKEN"))
+        package["seconds"] = (workspace.read_json("produce.json") or {}).get("seconds")
+        return publish_package(workspace, package, mode, os.environ.get("TIKTOK_ACCESS_TOKEN"), self.profile.publish)

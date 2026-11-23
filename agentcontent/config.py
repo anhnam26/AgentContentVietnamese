@@ -92,6 +92,11 @@ class VideoProfile:
 class PublishProfile:
     mode: str = "export"  # export | draft | auto
     hashtags: list = field(default_factory=lambda: ["#tintuc", "#xuhuong"])
+    privacy_level: str = "SELF_ONLY"  # auto mode; unaudited TikTok apps may only post privately
+    disable_comment: bool = False
+    disable_duet: bool = False
+    disable_stitch: bool = False
+    ai_generated_label: bool = True   # TikTok "AI-generated" label: the narration and script are AI-made
 
 
 @dataclass
