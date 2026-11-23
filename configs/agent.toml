@@ -2,12 +2,13 @@
 
 [model]
 provider = "ollama"                  # ollama | openai (llama.cpp server, LM Studio, vLLM...)
-name = "qwen3:4b"
+name = "qwen3:4b-instruct"             # bản instruct không "suy nghĩ" dài: nhanh và gọi tool ổn định hơn
+                                     # (qwen3:4b trên Ollama là bản Thinking-2507, luôn suy luận dài)
 base_url = "http://127.0.0.1:11434"  # với provider openai: ví dụ http://127.0.0.1:8080/v1
-num_ctx = 16384                      # RTX 4060 8GB chạy qwen3:4b Q4 với 16k context ổn
+num_ctx = 16384                      # RTX 4060 8GB chạy model 4B Q4 với 16k context ổn
 temperature = 0.3
 max_tokens = 2048
-think = false                        # bật true để Qwen3 suy luận lâu hơn trước khi trả lời
+think = false                        # true: cho model hỗ trợ thinking suy luận trước khi trả lời (chậm hơn)
 tool_mode = "native"                 # native: tool calling của server; prompt: parse <tool_call> trong văn bản
 
 [harness]

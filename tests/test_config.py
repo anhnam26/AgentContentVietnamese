@@ -15,7 +15,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_missing_file_uses_defaults(self):
         config = load_agent_config(Path("does-not-exist.toml"))
-        self.assertEqual(config.model.name, "qwen3:4b")
+        self.assertEqual(config.model.name, "qwen3:4b-instruct")
 
     def test_unknown_key_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

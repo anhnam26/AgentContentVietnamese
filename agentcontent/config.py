@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @dataclass
 class ModelConfig:
     provider: str = "ollama"  # ollama | openai (any OpenAI-compatible server)
-    name: str = "qwen3:4b"
+    name: str = "qwen3:4b-instruct"
     base_url: str = "http://127.0.0.1:11434"
     api_key: str = ""
     num_ctx: int = 16384
