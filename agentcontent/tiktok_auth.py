@@ -118,9 +118,12 @@ def refresh(token: dict, client_key: str, client_secret: str, client=None, now=t
 
 
 def save_token(token: dict, path: Path = TOKEN_FILE) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Owner-only file (0600 on POSIX; on Windows the user profile ACL already limits access)."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(token, ensure_ascii=False, indent=1), encoding="utf-8")
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(token, ensure_ascii=False, indent=1))
     os.replace(temp, path)
 
 
