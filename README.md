@@ -107,7 +107,13 @@ Kho dùng SQLite FTS5 và tìm được khi gõ không dấu, kể cả `đ` gõ
 - `draft`: tải video vào hộp nháp TikTok của tài khoản (scope `video.upload`). Chủ tài khoản bấm thông báo trong app để đăng.
 - `auto`: đăng trực tiếp (scope `video.publish`). Quyền riêng tư lấy từ `privacy_level`, mặc định `SELF_ONLY`. Ứng dụng TikTok chưa qua audit chỉ được đăng ở chế độ riêng tư. Video được gắn nhãn nội dung do AI tạo (`ai_generated_label = true`).
 
-Đặt access token OAuth của người dùng vào biến môi trường `TIKTOK_ACCESS_TOKEN`; không ghi token vào file trong repo. Thiếu token hoặc API báo lỗi thì video vẫn được xuất local và lý do được ghi vào `publish.json`.
+Kết nối kênh một lần:
+
+1. Trên developers.tiktok.com, app cần có Login Kit và Content Posting API (bật Direct Post nếu dùng `auto`), các scope `user.info.basic`, `video.upload`, `video.publish`, và Redirect URI kiểu Desktop `http://127.0.0.1:3455/callback/`. App chưa audit thì dùng Sandbox và thêm tài khoản TikTok của mình vào Target users.
+2. Ghi `Client_key = ...` và `Client secret = ...` vào `.env` (hoặc đặt `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`).
+3. Chạy `python -m agentcontent tiktok-login`, bấm Authorize trong trình duyệt.
+
+Token lưu ở `~/.agentcontent/tiktok_token.json`, ngoài repo. Access token sống 2 giờ và được làm mới tự động trước mỗi lần đăng; refresh token sống khoảng 180 ngày, hết hạn thì chạy lại lệnh trên. Biến môi trường `TIKTOK_ACCESS_TOKEN` (nếu có) được ưu tiên. Thiếu token hoặc API báo lỗi thì video vẫn được xuất local và lý do được ghi vào `publish.json`.
 
 ## Đánh giá
 
