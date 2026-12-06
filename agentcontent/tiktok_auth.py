@@ -3,7 +3,7 @@
 `python -m agentcontent tiktok-login` opens the consent page in the default browser once. TikTok sends the
 code back to a small server on 127.0.0.1, the code is exchanged for tokens, and the tokens are saved
 outside the repository. An access token lasts about 2 hours; it is refreshed automatically with the refresh
-token (about 180 days, rotated on every refresh).
+token (about a year, rotated on every refresh).
 
 Client key and secret come from the environment (TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET) or from `.env`
 (`Client_key = ...`, `Client secret = ...` are accepted as written by hand).
@@ -202,13 +202,22 @@ def login(open_browser=webbrowser.open, client=None, path: Path = TOKEN_FILE, lo
     verifier, challenge = pkce_pair()
     state = secrets.token_urlsafe(16)
     url = authorize_url(key, state, challenge)
-    result = {}
-    listener = threading.Thread(target=lambda: result.update(wait()), daemon=True)
+    result, failure = {}, []
+
+    def listen():
+        try:
+            result.update(wait())
+        except TikTokAuthError as exc:  # e.g. timeout: report it instead of a misleading state error
+            failure.append(exc)
+
+    listener = threading.Thread(target=listen, daemon=True)
     listener.start()
     log("Mở trang cấp quyền TikTok trong trình duyệt. Nếu trình duyệt không tự mở, dán link này vào Chrome:")
     log(url)
     open_browser(url)
     listener.join()
+    if failure:
+        raise failure[0]
     if result.get("state") != state:
         raise TikTokAuthError("Phản hồi TikTok sai mã state; hãy chạy lại lệnh")
     if "code" not in result:

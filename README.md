@@ -113,7 +113,7 @@ Kết nối kênh một lần:
 2. Ghi `Client_key = ...` và `Client secret = ...` vào `.env` (hoặc đặt `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`).
 3. Chạy `python -m agentcontent tiktok-login`, bấm Authorize trong trình duyệt.
 
-Token lưu ở `~/.agentcontent/tiktok_token.json`, ngoài repo. Access token sống 2 giờ và được làm mới tự động trước mỗi lần đăng; refresh token sống khoảng 180 ngày, hết hạn thì chạy lại lệnh trên. Biến môi trường `TIKTOK_ACCESS_TOKEN` (nếu có) được ưu tiên. Thiếu token hoặc API báo lỗi thì video vẫn được xuất local và lý do được ghi vào `publish.json`.
+Token lưu ở `~/.agentcontent/tiktok_token.json`, ngoài repo. Access token sống 2 giờ và được làm mới tự động trước mỗi lần đăng; refresh token sống lâu hơn nhiều (TikTok hiện cấp 365 ngày), hết hạn thì chạy lại lệnh trên. Biến môi trường `TIKTOK_ACCESS_TOKEN` (nếu có) được ưu tiên. Thiếu token hoặc API báo lỗi thì video vẫn được xuất local và lý do được ghi vào `publish.json`.
 
 ## Đánh giá
 

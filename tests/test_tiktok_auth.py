@@ -111,6 +111,14 @@ class TokenTests(unittest.TestCase):
                 auth.login(open_browser=lambda url: None, client=server, path=self.path, log=lambda *_: None,
                            wait=lambda: {"code": "c", "state": "forged"})
 
+    def test_login_reports_listener_timeout_instead_of_state_error(self):
+        def timeout():
+            raise auth.TikTokAuthError("Không nhận được phản hồi từ TikTok sau 300 giây")
+        with mock.patch.object(auth, "client_credentials", return_value=("ck", "cs")):
+            with self.assertRaisesRegex(auth.TikTokAuthError, "300 giây"):
+                auth.login(open_browser=lambda url: None, client=FakeTokenServer(), path=self.path,
+                           log=lambda *_: None, wait=timeout)
+
 
 if __name__ == "__main__":
     unittest.main()
