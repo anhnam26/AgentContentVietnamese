@@ -354,8 +354,7 @@ class Workflow:
 
     # -- phase 6: publish -------------------------------------------------------------------------
     def publish(self, workspace, topic):
-        import os
-        from agentcontent.tools.publish import build_package, publish_package
+        from agentcontent.tools.publish import build_package, publish_package, tiktok_token
         from agentcontent.tools.research import source_store
         mode = self.profile.publish.mode
         ctx = self.session.context(workspace)
@@ -367,4 +366,4 @@ class Workflow:
                 self.session.log("info", message=reason + " Chỉ xuất file local.")
                 mode = "export"
         package["seconds"] = (workspace.read_json("produce.json") or {}).get("seconds")
-        return publish_package(workspace, package, mode, os.environ.get("TIKTOK_ACCESS_TOKEN"), self.profile.publish)
+        return publish_package(workspace, package, mode, tiktok_token(), self.profile.publish)

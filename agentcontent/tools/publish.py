@@ -99,7 +99,8 @@ class TikTokPublisher:
 
     def publish(self, workspace, package):
         if not self.access_token:
-            raise ToolError("Chưa cấu hình TikTok API (TIKTOK_ACCESS_TOKEN). Video đã được xuất ra thư mục export.")
+            raise ToolError("Chưa đăng nhập TikTok (chạy: python -m agentcontent tiktok-login). "
+                            "Video đã được xuất ra thư mục export.")
         video = Path(workspace.path(package["video"]))
         size = video.stat().st_size
         chunk_size, ranges = upload_plan(size)
@@ -160,8 +161,16 @@ def publish_package(workspace, package, mode, token=None, settings=None, client=
     return result
 
 
+def tiktok_token():
+    """Saved TikTok access token (refreshed if needed), or None when not signed in or refresh failed."""
+    from agentcontent.tiktok_auth import TikTokAuthError, access_token
+    try:
+        return access_token()
+    except TikTokAuthError:
+        return None
+
+
 def publish_tiktok(ctx, mode="draft"):
-    import os
     from agentcontent.tools.research import source_store
     data = ctx.workspace.read_json("verified.json") or {}
     if not data.get("script") or not Path(ctx.workspace.path("video.mp4")).exists():
@@ -169,7 +178,7 @@ def publish_tiktok(ctx, mode="draft"):
     package = build_package(ctx.workspace, data["script"], source_store(ctx).all())
     package["seconds"] = (ctx.workspace.read_json("produce.json") or {}).get("seconds")
     settings = getattr(ctx.profile, "publish", None)
-    result = publish_package(ctx.workspace, package, mode, os.environ.get("TIKTOK_ACCESS_TOKEN"), settings)
+    result = publish_package(ctx.workspace, package, mode, tiktok_token(), settings)
     return ToolResult(True, f"Kết quả đăng: {result}", data=result)
 
 

@@ -150,3 +150,18 @@ def evaluate(args):
     (out_root / "report.md").write_text(table + "\n", encoding="utf-8")
     print("\n" + table + f"\n\nChi tiết: {out_root / 'report.json'}")
     return 0
+
+
+def tiktok_login(args):
+    from agentcontent import tiktok_auth
+    try:
+        token = tiktok_auth.login()
+    except tiktok_auth.TikTokAuthError as exc:
+        print(f"Lỗi: {exc}")
+        return 1
+    name = tiktok_auth.display_name(token["access_token"])
+    print(f"Đã kết nối kênh TikTok: {name}")
+    print(f"Quyền được cấp: {token.get('scope', '?')}")
+    print(f"Token lưu tại {tiktok_auth.TOKEN_FILE} (ngoài repo); tự làm mới, đăng nhập lại sau khoảng "
+          f"{token.get('refresh_expires_in', 0) // 86400} ngày.")
+    return 0

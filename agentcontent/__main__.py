@@ -32,10 +32,13 @@ def main(argv=None):
     evaluate.add_argument("--judge", help="Model giám khảo chung cho mọi model (mặc định: model trong agent.toml)")
     evaluate.add_argument("--snapshot", metavar="RUN_ID", help="Lưu các chủ đề đã nghiên cứu của một run thành task")
 
+    commands.add_parser("tiktok-login", help="Đăng nhập TikTok một lần để agent đăng video (token tự làm mới)")
+
     args = parser.parse_args(argv)
     from agentcontent import cli
     handlers = {"run": cli.run, "chat": cli.chat, "replay": cli.replay,
-                "index-archive": cli.index_archive, "eval": cli.evaluate}
+                "index-archive": cli.index_archive, "eval": cli.evaluate,
+                "tiktok-login": cli.tiktok_login}
     return handlers[args.command](args)
 
 
