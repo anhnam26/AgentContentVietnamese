@@ -91,6 +91,16 @@ class Workflow:
         self.workspace.write_json("summary.json", results)
         return results
 
+    def run_topic_phase(self, index, name):
+        """Run one topic phase again for topic-<index> alone (the web UI's publish button)."""
+        if name not in TOPIC_PHASES:
+            raise ValueError(f"Phase không hợp lệ cho một chủ đề: {name}")
+        topic_ws = Workspace(self.workspace.dir, f"topic-{index}")
+        topic = topic_ws.read_json("topic.json")
+        if topic is None:
+            raise PhaseFailed(f"Không có topic-{index} trong run {self.workspace.run_id}")
+        return self._phase(name, topic_ws, {name}, lambda: self.phases[name](topic_ws, topic))
+
     def _phase(self, name, workspace, forced, action):
         output = self.OUTPUTS[name]
         if name not in forced and workspace.exists(output):

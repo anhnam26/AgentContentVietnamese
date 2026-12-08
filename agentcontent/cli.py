@@ -161,3 +161,12 @@ def tiktok_login(args):
     print(f"Token lưu tại {tiktok_auth.TOKEN_FILE} (ngoài repo); tự làm mới, đăng nhập lại sau khoảng "
           f"{token.get('refresh_expires_in', 0) // 86400} ngày.")
     return 0
+
+
+def ui(args):
+    from agentcontent.ui.server import serve
+    try:
+        return serve(port=args.port, open_browser=not args.no_browser)
+    except OSError as exc:
+        print(f"Không mở được cổng {args.port}: {exc}. Thử: python -m agentcontent ui --port 8766")
+        return 1

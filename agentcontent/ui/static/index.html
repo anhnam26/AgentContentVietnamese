@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentContent · Agent làm video tin tức</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">AC</span><div><b>AgentContent</b><small>Agent local quanh Qwen · tin tức → video TikTok</small></div></div>
+  <nav id="tabs">
+    <button data-tab="dashboard" class="active">Bảng điều khiển</button>
+    <button data-tab="runs">Kết quả</button>
+    <button data-tab="chat">Trò chuyện</button>
+    <button data-tab="eval">Đánh giá</button>
+    <button data-tab="config">Cấu hình</button>
+  </nav>
+  <div id="jobchip" class="jobchip idle">Rảnh</div>
+</header>
+
+<main>
+  <!-- Bảng điều khiển -->
+  <section id="dashboard" class="tab active">
+    <div class="cards" id="cards"></div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>Chạy agent</h2>
+        <form id="runform">
+          <label>Chủ đề <small>(để trống: agent tự chọn từ Google Trends theo hồ sơ kênh)</small>
+            <input name="topic" placeholder="ví dụ: giá vàng hôm nay" maxlength="120"></label>
+          <div class="row">
+            <label>Số chủ đề <select name="count"><option>1</option><option>2</option><option>3</option></select></label>
+            <label>Dừng sau phase
+              <select name="until">
+                <option value="">publish (trọn quy trình)</option>
+                <option value="research">research</option><option value="write">write</option>
+                <option value="verify">verify</option><option value="produce">produce</option>
+              </select></label>
+          </div>
+          <button type="submit" class="primary">▶ Chạy quy trình</button>
+          <p class="hint">Một lần chỉ chạy một việc (GPU 8 GB). Bước đăng TikTok luôn hỏi bạn trước.</p>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>Quy trình 6 phase</h2>
+        <ol class="pipeline">
+          <li><b>Discover</b> Tìm trend Google, chấm độ hợp với kênh, chọn chủ đề</li>
+          <li><b>Research</b> Agent tự tìm báo, đọc bài, ghi chú kèm trích dẫn (≥3 nguồn, ≥2 trang)</li>
+          <li><b>Write</b> Viết kịch bản JSON: hook, thân bài, CTA; mỗi câu gắn id đoạn nguồn</li>
+          <li><b>Verify</b> Kiểm từng câu với đoạn nguồn (số liệu, từ khóa, model tự kiểm), sửa tối đa 2 vòng</li>
+          <li><b>Produce</b> Giọng đọc Edge TTS + phụ đề + video dọc 1080×1920</li>
+          <li><b>Publish</b> Gửi nháp lên TikTok (cần bạn cho phép) hoặc xuất file</li>
+        </ol>
+      </div>
+    </div>
+    <div class="panel" id="live" hidden>
+      <div class="livehead"><h2>Đang chạy <span id="liverun" class="mono"></span></h2><a id="liveopen" href="#">Mở kết quả →</a></div>
+      <div id="stepper"></div>
+      <div id="livelog" class="log"></div>
+    </div>
+  </section>
+
+  <!-- Kết quả -->
+  <section id="runs" class="tab">
+    <div class="split">
+      <aside class="panel runlist"><h2>Các lượt chạy</h2><div id="runlist"></div></aside>
+      <div id="rundetail" class="detail"><div class="panel empty">Chọn một lượt chạy bên trái.</div></div>
+    </div>
+  </section>
+
+  <!-- Trò chuyện -->
+  <section id="chat" class="tab">
+    <div class="panel chatbox">
+      <div class="livehead"><h2>Trò chuyện với agent</h2><button id="chatnew" class="ghost">Cuộc mới</button></div>
+      <p class="hint">Agent dùng toàn bộ tool (trend, tìm báo, đọc bài, kho báo local) và trả lời kèm nguồn.</p>
+      <div id="messages"></div>
+      <div id="chatlive" class="log small" hidden></div>
+      <form id="chatform"><input name="message" placeholder="Hỏi gì đó, ví dụ: hôm nay ở Việt Nam có trend gì?" autocomplete="off" maxlength="2000"><button class="primary">Gửi</button></form>
+    </div>
+  </section>
+
+  <!-- Đánh giá -->
+  <section id="eval" class="tab"><div id="evalbody"></div></section>
+
+  <!-- Cấu hình -->
+  <section id="config" class="tab">
+    <div class="grid2">
+      <div class="panel">
+        <h2>Hồ sơ kênh <small class="mono">configs/profile.toml</small></h2>
+        <textarea id="profiletext" spellcheck="false"></textarea>
+        <div class="row"><button id="saveprofile" class="primary">Lưu hồ sơ</button><span id="profilemsg"></span></div>
+      </div>
+      <div class="panel">
+        <h2>Harness và model <small class="mono">configs/agent.toml</small></h2>
+        <pre id="agenttext" class="code"></pre>
+        <p class="hint">Đổi model: sửa <span class="mono">[model] name</span> rồi khởi động lại giao diện.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="approval">
+  <h2>Agent xin phép tác động ra bên ngoài</h2>
+  <p>Công cụ <b id="apptool"></b>: <span id="appdesc"></span></p>
+  <pre id="appargs" class="code"></pre>
+  <p class="hint">Từ chối thì agent chỉ xuất file video, caption và nguồn ra thư mục export.</p>
+  <div class="row end"><button id="appdeny" class="ghost">Từ chối</button><button id="appallow" class="primary">Cho phép</button></div>
+</dialog>
+
+<dialog id="passage">
+  <h2 id="passtitle"></h2>
+  <p id="passtext" class="quote"></p>
+  <a id="passlink" target="_blank" rel="noopener noreferrer"></a>
+  <div class="row end"><button id="passclose" class="ghost">Đóng</button></div>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -34,11 +34,15 @@ def main(argv=None):
 
     commands.add_parser("tiktok-login", help="Đăng nhập TikTok một lần để agent đăng video (token tự làm mới)")
 
+    ui = commands.add_parser("ui", help="Mở giao diện web local: chạy agent, duyệt đăng, xem kết quả và đánh giá")
+    ui.add_argument("--port", type=int, default=8765, help="Cổng trên 127.0.0.1 (mặc định 8765)")
+    ui.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+
     args = parser.parse_args(argv)
     from agentcontent import cli
     handlers = {"run": cli.run, "chat": cli.chat, "replay": cli.replay,
                 "index-archive": cli.index_archive, "eval": cli.evaluate,
-                "tiktok-login": cli.tiktok_login}
+                "tiktok-login": cli.tiktok_login, "ui": cli.ui}
     return handlers[args.command](args)
 
 
