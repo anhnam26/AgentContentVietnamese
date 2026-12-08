@@ -8,12 +8,23 @@ const PHASE_VI = {discover: "Tìm trend", research: "Nghiên cứu", write: "Vi�
 const STATUS_VI = {ok: "Hoàn thành", failed: "Lỗi", running: "Đang chạy", stopped: "Dừng giữa chừng", empty: "Trống"};
 const $ = (sel) => document.querySelector(sel);
 
+// Source URLs come from web pages and the model: only http(s) may become a link (no javascript:, data: ...).
+function safeUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs || {})) {
     if (value === null || value === undefined || value === false) continue;
     if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
     else if (key === "class") el.className = value;
+    else if (key === "style") el.style.cssText = value;  // CSSOM: allowed by the CSP, unlike a style attribute
     else el.setAttribute(key, value === true ? "" : value);
   }
   for (const child of children.flat()) {
@@ -290,7 +301,7 @@ function topicView(runId, d) {
     h("ul", {class: "notes"}, d.notes.map((n) => h("li", {}, n.claim, " ", h("span", {class: "chips"}, (n.passage_ids || []).map(chip)))))) : null;
 
   const sources = h("ul", {class: "sources"}, d.sources.map((s) => h("li", {class: s.cited ? "cited" : ""},
-    h("span", {class: "sid"}, s.id), h("a", {href: s.url, target: "_blank", rel: "noopener noreferrer"}, s.title || s.url),
+    h("span", {class: "sid"}, s.id), h("a", {href: safeUrl(s.url), target: "_blank", rel: "noopener noreferrer"}, s.title || s.url),
     h("small", {}, ` ${s.domain || ""} ${s.published ? "· " + s.published.slice(0, 10) : ""} ${s.cited ? "· được trích" : ""}`))));
 
   return h("article", {class: "panel topic"},
@@ -308,7 +319,7 @@ function showPassage(pid, entry) {
   $("#passtext").textContent = entry ? entry.text : "Không tìm thấy đoạn nguồn này.";
   const link = $("#passlink");
   link.textContent = entry ? entry.source.title || entry.source.url : "";
-  link.href = entry ? entry.source.url : "#";
+  link.href = (entry && safeUrl(entry.source.url)) || "#";
   $("#passage").showModal();
 }
 $("#passclose").addEventListener("click", () => $("#passage").close());

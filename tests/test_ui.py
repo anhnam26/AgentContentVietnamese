@@ -230,6 +230,9 @@ class ServerTest(unittest.TestCase):
         response, raw = self.request("GET", "/")
         self.assertEqual(response.status, 200)
         self.assertIn(b"AgentContent", raw)
+        csp = response.getheader("Content-Security-Policy")
+        self.assertIn("default-src 'self'", csp)  # no inline or third-party script can run in the page
+        self.assertIn("frame-ancestors 'none'", csp)
         response, raw = self.request("GET", "/api/runs")
         self.assertEqual(json.loads(raw)[0]["id"], self.run.name)
         response, raw = self.request("GET", f"/api/runs/{self.run.name}")
