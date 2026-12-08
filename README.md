@@ -25,6 +25,7 @@ Không fine-tune, không gọi API trả phí: model dùng nguyên bản và đ�
 
 | Lệnh | Việc làm |
 |---|---|
+| `UI.cmd` hoặc `python -m agentcontent ui` | Mở giao diện web local (http://127.0.0.1:8765) |
 | `RUN.cmd` hoặc `python -m agentcontent run` | Chạy trọn quy trình theo `configs/profile.toml` |
 | `python -m agentcontent run --topic "giá vàng"` | Bỏ qua bước chọn trend, làm luôn chủ đề này |
 | `python -m agentcontent run --run-id <id>` | Chạy tiếp một run bị dừng: phase nào xong rồi thì bỏ qua |
@@ -41,6 +42,17 @@ Kết quả mỗi run nằm trong `runs/agent/<run-id>/`:
 - `topics.json`: các chủ đề đã chọn;
 - `topic-N/`: `sources.json`, `notes.json`, `research.json`, `script.json`, `verified.json`, `voice.mp3`, `subtitles.srt`, `video.mp4`;
 - `topic-N/export/`: `video.mp4`, `caption.txt` và `sources.md`, sẵn để đăng.
+
+## Giao diện web
+
+`UI.cmd` (hoặc `python -m agentcontent ui [--port 8765] [--no-browser]`) mở một trang web chỉ phục vụ máy này:
+
+- **Bảng điều khiển**: trạng thái model, kết nối TikTok, kho báo và hồ sơ kênh; ô chạy agent (chủ đề, số chủ đề, dừng sau phase); thanh tiến độ 6 phase và nhật ký trực tiếp của agent.
+- **Kết quả**: từng lượt chạy và từng chủ đề, gồm video, caption, hashtag, kịch bản đã kiểm chứng (bấm mã nguồn để xem đoạn báo gốc), các lỗi mà bước kiểm chứng đã sửa, tóm tắt nghiên cứu, ghi chú, danh sách nguồn, transcript từng bước và nút đăng TikTok.
+- **Xin phép trước khi đăng**: khi agent muốn gọi `publish_tiktok`, trang hiện hộp thoại với đầy đủ tham số. Bấm "Từ chối", hoặc không trả lời trong 10 phút, thì agent chỉ xuất file.
+- **Trò chuyện** với agent, **Đánh giá** (bảng và biểu đồ của các lần `eval`), **Cấu hình** (sửa `profile.toml`; nội dung được kiểm tra hợp lệ trước khi lưu).
+
+Mỗi lần chỉ chạy một việc vì cả hệ thống dùng chung một GPU. Máy chủ chỉ nhận yêu cầu có Host là `127.0.0.1` hoặc `localhost`. Yêu cầu thay đổi dữ liệu phải có header riêng và nội dung JSON, nên trang web khác không điều khiển được agent qua trình duyệt.
 
 ## Kiến trúc
 
@@ -66,6 +78,7 @@ configs/profile.toml (hồ sơ kênh)    configs/agent.toml (model + harness)
 | `agentcontent/workflow.py` | Điều phối phase và điều kiện qua phase. |
 | `agentcontent/media/` | TTS, phụ đề và dựng video. |
 | `agentcontent/evaluation.py`, `agentcontent/baseline.py` | Đánh giá model và baseline 110M. |
+| `agentcontent/ui/` | Giao diện web: máy chủ HTTP thư viện chuẩn, quản lý việc chạy nền, trang HTML/JS/CSS. |
 
 ### Những gì harness làm để model 4B chạy ổn
 
@@ -103,8 +116,8 @@ Kho dùng SQLite FTS5 và tìm được khi gõ không dấu, kể cả `đ` gõ
 
 `[publish] mode` trong profile:
 
-- `export` (mặc định): chỉ xuất `topic-N/export/`.
-- `draft`: tải video vào hộp nháp TikTok của tài khoản (scope `video.upload`). Chủ tài khoản bấm thông báo trong app để đăng.
+- `export`: chỉ xuất `topic-N/export/`.
+- `draft` (mặc định): tải video vào hộp nháp TikTok của tài khoản (scope `video.upload`). Chủ tài khoản bấm thông báo trong app để đăng. Mỗi lần gửi đều cần người dùng cho phép, qua hộp thoại trên giao diện web hoặc câu hỏi `y/N` trong terminal. Lần chạy không có người trả lời sẽ chỉ xuất file.
 - `auto`: đăng trực tiếp (scope `video.publish`). Quyền riêng tư lấy từ `privacy_level`, mặc định `SELF_ONLY`. Ứng dụng TikTok chưa qua audit chỉ được đăng ở chế độ riêng tư. Video được gắn nhãn nội dung do AI tạo (`ai_generated_label = true`).
 
 Kết nối kênh một lần:
@@ -133,3 +146,15 @@ python -m agentcontent eval --models qwen3:4b-instruct qwen3:1.7b --baseline
 Model 110M (`models/agentcontent-110m`) là model nền tảng nhóm tự huấn luyện. Nó không làm theo chỉ dẫn và không gọi tool được. Trong đánh giá, nó viết tiếp một đoạn mở đầu dạng bản tin dựng từ cùng ghi chú; mỗi câu nó viết được gắn với đoạn nguồn khớp nhất rồi chấm bằng cùng tiêu chí. Đây là cơ sở để so sánh hướng "tự huấn luyện model" với hướng "harness quanh model mở".
 
 Task chứa trích đoạn bài báo nên được để trong `data/` và không đưa lên git.
+
+## Báo cáo và demo
+
+- Báo cáo: [docs/BaoCao_AgentContent.docx](docs/BaoCao_AgentContent.docx) (bản PDF: [docs/BaoCao_AgentContent.pdf](docs/BaoCao_AgentContent.pdf)). Hình minh họa nằm trong `docs/images/`. Trang bìa còn các ô `[...]` (trường, khoa, giảng viên, thành viên) cần điền.
+- Kịch bản demo khoảng 10 phút:
+  1. Mở Ollama, chạy `UI.cmd`.
+  2. Ở tab Bảng điều khiển, chỉ ra trạng thái model, TikTok và kho báo.
+  3. Nhập một chủ đề, ví dụ "giá vàng hôm nay", rồi bấm Chạy. Trong lúc chờ, theo dõi nhật ký: agent tự gọi `web_search`, `fetch_url`, `save_note`.
+  4. Ở tab Kết quả, mở một run đã xong. Xem video, bấm mã nguồn trên từng câu để đối chiếu đoạn báo gốc, mở phần "Kiểm chứng đã phát hiện và sửa".
+  5. Bấm "Đăng lên TikTok…": hộp xin phép hiện ra. Cho phép thì video vào hộp nháp TikTok.
+  6. Ở tab Đánh giá, so sánh Qwen 4B, Qwen 1.7B và model 110M tự huấn luyện.
+  7. Ở tab Trò chuyện, hỏi agent một câu cần tra cứu.
