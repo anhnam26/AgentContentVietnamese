@@ -31,5 +31,5 @@ font = ""                                   # để trống: tự tìm font có 
 background_music = ""                       # đường dẫn mp3 tùy chọn
 
 [publish]
-mode = "export"                             # export: chỉ xuất file | draft: gửi nháp TikTok | auto: đăng luôn
+mode = "draft"                              # export: chỉ xuất file | draft: gửi nháp TikTok | auto: đăng luôn
 hashtags = ["#tintuc", "#xuhuong"]
