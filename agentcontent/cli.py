@@ -8,7 +8,8 @@ def run(args):
     from agentcontent.session import open_session
     from agentcontent.workflow import Workflow
     try:
-        session = open_session(args.run_id)
+        # produce/publish never call the model: do not require (or download) it to re-publish a finished run
+        session = open_session(args.run_id, ensure_model=args.start not in {"produce", "publish"})
     except ModelError as exc:
         print(f"Lỗi model: {exc}")
         return 1

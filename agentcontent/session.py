@@ -45,19 +45,23 @@ class Session:
 
 
 def open_session(run_id=None, *, interactive=True, verbose=True, model=None, registry=None,
-                 config=None, profile=None, prefix="", services=None):
+                 config=None, profile=None, prefix="", services=None, approver=None, ensure_model=True):
+    """approver(tool, arguments) -> bool overrides the console prompt (the web UI asks in the browser).
+    ensure_model=False skips checking/pulling the model, for phases that never call it (produce, publish)."""
     config = config or load_agent_config()
     profile = profile or load_profile()
     if model is None:
         model = create_model(config.model)
-        model.ensure_ready()
+        if ensure_model:
+            model.ensure_ready()
     if registry is None:
         from agentcontent.tools import build_registry
         registry = build_registry(config.paths.resolve("archive_db"))
     workspace = Workspace(config.paths.resolve("runs"), run_id or (prefix + new_run_id()))
     transcript = Transcript(workspace.path("transcript.jsonl"))
-    permissions = PermissionPolicy(allow_external=profile.publish.mode == "auto",
-                                   approver=console_approver if interactive else None)
+    if approver is None and interactive:
+        approver = console_approver
+    permissions = PermissionPolicy(allow_external=profile.publish.mode == "auto", approver=approver)
     if services is None:
         from agentcontent.web import Web
         services = {"web": Web()}
