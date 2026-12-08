@@ -25,7 +25,8 @@ Không fine-tune, không gọi API trả phí: model dùng nguyên bản và đ�
 
 | Lệnh | Việc làm |
 |---|---|
-| `UI.cmd` hoặc `python -m agentcontent ui` | Mở giao diện web local (http://127.0.0.1:8765) |
+| `UI.cmd` hoặc `python -m agentcontent ui` | Bật giao diện web local (http://127.0.0.1:8765); đã bật sẵn thì chỉ mở trình duyệt |
+| `UI_STOP.cmd` hoặc `python -m agentcontent ui --stop [--force]` | Tắt giao diện; `--force` tắt cả khi agent đang chạy |
 | `RUN.cmd` hoặc `python -m agentcontent run` | Chạy trọn quy trình theo `configs/profile.toml` |
 | `python -m agentcontent run --topic "giá vàng"` | Bỏ qua bước chọn trend, làm luôn chủ đề này |
 | `python -m agentcontent run --run-id <id>` | Chạy tiếp một run bị dừng: phase nào xong rồi thì bỏ qua |
@@ -51,6 +52,8 @@ Kết quả mỗi run nằm trong `runs/agent/<run-id>/`:
 - **Kết quả**: từng lượt chạy và từng chủ đề, gồm video, caption, hashtag, kịch bản đã kiểm chứng (bấm mã nguồn để xem đoạn báo gốc), các lỗi mà bước kiểm chứng đã sửa, tóm tắt nghiên cứu, ghi chú, danh sách nguồn, transcript từng bước và nút đăng TikTok.
 - **Xin phép trước khi đăng**: khi agent muốn gọi `publish_tiktok`, trang hiện hộp thoại với đầy đủ tham số. Bấm "Từ chối", hoặc không trả lời trong 10 phút, thì agent chỉ xuất file.
 - **Trò chuyện** với agent, **Đánh giá** (bảng và biểu đồ của các lần `eval`), **Cấu hình** (sửa `profile.toml`; nội dung được kiểm tra hợp lệ trước khi lưu).
+
+**Bật/tắt**: bật bằng `UI.cmd`. Tắt bằng nút **⏻ Tắt** ở góc phải trang, `UI_STOP.cmd`, Ctrl+C hoặc đóng cửa sổ của `UI.cmd`. Nếu agent đang chạy, trang hỏi lại trước khi tắt; các phase đã xong vẫn được lưu và chạy tiếp được bằng `run --run-id`.
 
 Mỗi lần chỉ chạy một việc vì cả hệ thống dùng chung một GPU. Máy chủ chỉ nhận yêu cầu có Host là `127.0.0.1` hoặc `localhost`. Yêu cầu thay đổi dữ liệu phải có header riêng và nội dung JSON, nên trang web khác không điều khiển được agent qua trình duyệt.
 

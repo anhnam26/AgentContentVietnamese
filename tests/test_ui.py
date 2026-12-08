@@ -1,4 +1,6 @@
+import contextlib
 import http.client
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -10,7 +12,7 @@ from types import SimpleNamespace
 from agentcontent.config import AgentConfig, CreatorProfile, PathConfig
 from agentcontent.ui import data
 from agentcontent.ui.jobs import Approvals, Busy, Jobs
-from agentcontent.ui.server import App, make_server
+from agentcontent.ui.server import App, is_running, make_server, stop
 
 VALID_PROFILE = '[channel]\nname = "Kênh thử"\n[publish]\nmode = "export"\n'
 
@@ -208,7 +210,8 @@ class ServerTest(unittest.TestCase):
         app = App(config=config, jobs=self.jobs, profile_path=self.profile, agent_path=root / "agent.toml")
         self.server = make_server(app, port=0)
         self.port = self.server.server_address[1]
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
 
     def tearDown(self):
         self.server.shutdown()
@@ -279,6 +282,43 @@ class ServerTest(unittest.TestCase):
     def test_approve_unknown_request_is_not_found(self):
         response, _ = self.request("POST", "/api/approve", {"id": "42", "allowed": True})
         self.assertEqual(response.status, 404)
+
+    def test_second_server_cannot_take_the_same_port(self):  # UI.cmd twice must not start two servers
+        with self.assertRaises(OSError):
+            make_server(port=self.port)
+
+    def test_shutdown_stops_the_server(self):
+        self.assertTrue(is_running(self.port))
+        response, _ = self.request("POST", "/api/shutdown", {})
+        self.assertEqual(response.status, 202)
+        self.thread.join(timeout=5)
+        self.assertFalse(self.thread.is_alive())
+
+    def test_shutdown_needs_force_while_a_job_runs(self):
+        self.jobs.busy = lambda: True
+        response, raw = self.request("POST", "/api/shutdown", {})
+        self.assertEqual(response.status, 409)
+        self.assertIn("đang chạy", json.loads(raw)["error"])
+        self.assertTrue(self.thread.is_alive())
+        response, _ = self.request("POST", "/api/shutdown", {"force": True})
+        self.assertEqual(response.status, 202)
+        self.thread.join(timeout=5)
+        self.assertFalse(self.thread.is_alive())
+
+    def test_shutdown_without_csrf_header_is_refused(self):
+        response, _ = self.request("POST", "/api/shutdown", headers={"Content-Type": "application/json"})
+        self.assertEqual(response.status, 403)
+        self.assertTrue(self.thread.is_alive())
+
+    def test_stop_command_turns_the_server_off(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(stop(self.port), 0)
+            self.thread.join(timeout=5)
+            self.assertFalse(self.thread.is_alive())
+            self.assertEqual(stop(self.port), 0)  # already off: nothing to do, not an error
+        self.assertIn("Đã tắt", out.getvalue())
+        self.assertIn("không chạy", out.getvalue())
 
 
 if __name__ == "__main__":

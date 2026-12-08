@@ -37,6 +37,8 @@ def main(argv=None):
     ui = commands.add_parser("ui", help="Mở giao diện web local: chạy agent, duyệt đăng, xem kết quả và đánh giá")
     ui.add_argument("--port", type=int, default=8765, help="Cổng trên 127.0.0.1 (mặc định 8765)")
     ui.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+    ui.add_argument("--stop", action="store_true", help="Tắt giao diện đang chạy")
+    ui.add_argument("--force", action="store_true", help="Cùng --stop: tắt cả khi agent đang chạy")
 
     args = parser.parse_args(argv)
     from agentcontent import cli

@@ -454,6 +454,31 @@ $("#saveprofile").addEventListener("click", async () => {
 const initialTab = location.hash.slice(1);
 showTab(["dashboard", "runs", "chat", "eval", "config"].includes(initialTab) ? initialTab : "dashboard");
 pollStatus();
-setInterval(pollStatus, 2000);
-setInterval(pollLive, 1500);
-setInterval(pollChat, 1500);
+const timers = [setInterval(pollStatus, 2000), setInterval(pollLive, 1500), setInterval(pollChat, 1500)];
+
+// ---------------------------------------------------------------------------------------- power
+// Turning the server on needs UI.cmd (a page cannot start a process); turning it off goes through the API.
+$("#power").addEventListener("click", () => {
+  const job = state.status && state.status.job;
+  const busy = job && job.status === "running";
+  $("#shutmsg").textContent = busy
+    ? `Agent đang chạy "${job.label}". Tắt bây giờ sẽ dừng việc đó giữa chừng; các phase đã xong vẫn được lưu.`
+    : "Máy chủ giao diện sẽ dừng. Kết quả đã chạy vẫn được giữ trong thư mục runs.";
+  $("#shutok").textContent = busy ? "Vẫn tắt" : "Tắt";
+  $("#shutok").dataset.force = busy ? "1" : "";
+  $("#shutdown").showModal();
+});
+$("#shutcancel").addEventListener("click", () => $("#shutdown").close());
+$("#shutok").addEventListener("click", async () => {
+  try {
+    await api("/api/shutdown", {force: Boolean($("#shutok").dataset.force)});
+  } catch (e) {
+    $("#shutdown").close();
+    toast(e.message, "bad");
+    return;
+  }
+  timers.forEach(clearInterval);
+  $("#shutdown").close();
+  $("#offline").hidden = false;
+});
+$("#reconnect").addEventListener("click", () => location.reload());

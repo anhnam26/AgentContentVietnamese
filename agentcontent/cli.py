@@ -164,7 +164,9 @@ def tiktok_login(args):
 
 
 def ui(args):
-    from agentcontent.ui.server import serve
+    from agentcontent.ui.server import serve, stop
+    if args.stop:
+        return stop(port=args.port, force=args.force)
     try:
         return serve(port=args.port, open_browser=not args.no_browser)
     except OSError as exc:

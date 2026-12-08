@@ -17,6 +17,7 @@
     <button data-tab="config">Cấu hình</button>
   </nav>
   <div id="jobchip" class="jobchip idle">Rảnh</div>
+  <button id="power" class="power" title="Tắt máy chủ giao diện">⏻ Tắt</button>
 </header>
 
 <main>
@@ -114,6 +115,22 @@
   <a id="passlink" target="_blank" rel="noopener noreferrer"></a>
   <div class="row end"><button id="passclose" class="ghost">Đóng</button></div>
 </dialog>
+
+<dialog id="shutdown">
+  <h2>Tắt giao diện?</h2>
+  <p id="shutmsg">Máy chủ giao diện sẽ dừng. Kết quả đã chạy vẫn được giữ trong thư mục runs.</p>
+  <p class="hint">Bật lại: chạy <b>UI.cmd</b> (hoặc <code>python -m agentcontent ui</code>).</p>
+  <div class="row end"><button id="shutcancel" class="ghost">Hủy</button><button id="shutok" class="primary">Tắt</button></div>
+</dialog>
+
+<div id="offline" class="offline" hidden>
+  <div>
+    <span class="logo">AC</span>
+    <h1>Đã tắt giao diện</h1>
+    <p>Máy chủ AgentContent đã dừng. Có thể đóng tab này.</p>
+    <p>Bật lại: chạy <b>UI.cmd</b> rồi bấm <button id="reconnect" class="ghost small">Kết nối lại</button></p>
+  </div>
+</div>
 
 <script src="/static/app.js"></script>
 </body>

@@ -4,11 +4,15 @@ body, which a cross-site form or image tag cannot send without a CORS preflight 
 """
 
 from http import HTTPStatus
+import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import os
 import re
+import socket
 import tempfile
+import threading
 from urllib.parse import parse_qs, unquote, urlparse
 
 from agentcontent.config import ROOT, load_agent_config, load_profile
@@ -186,6 +190,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(HTTPStatus.OK if found else HTTPStatus.NOT_FOUND, {"ok": found})
         if parts == ["tiktok-login"]:
             return self._send(HTTPStatus.ACCEPTED, jobs.start_tiktok_login())
+        if parts == ["shutdown"]:
+            if jobs.busy() and not body.get("force"):
+                raise Busy("Agent đang chạy; tắt bây giờ sẽ dừng việc đó giữa chừng")
+            for request in jobs.approvals.pending():  # nobody will be left to answer them
+                jobs.approvals.answer(request["id"], False)
+            self._send(HTTPStatus.ACCEPTED, {"ok": True})
+            # shutdown() waits for serve_forever() to return, so it cannot run on this request's thread
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return None
         if parts == ["config", "profile"]:
             if jobs.busy():
                 raise Busy("Không sửa hồ sơ khi agent đang chạy")
@@ -244,22 +257,79 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
 
+class UIServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets a second process bind a port that is already in use, so a second launch
+    # would silently start another server; take the port exclusively there instead.
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(app=None, host="127.0.0.1", port=8765):
     handler = type("BoundHandler", (Handler,), {"app": app or App()})
-    return ThreadingHTTPServer((host, port), handler)
+    return UIServer((host, port), handler)
+
+
+def _local_request(port, method, path, body=None, timeout=3):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        headers = {CSRF_HEADER: CSRF_VALUE, "Content-Type": "application/json"} if body is not None else {}
+        conn.request(method, path, json.dumps(body) if body is not None else None, headers)
+        response = conn.getresponse()
+        return response.status, json.loads(response.read() or b"{}")
+    finally:
+        conn.close()
+
+
+def is_running(port):
+    """True when this UI (not some other program) already answers on the port."""
+    try:
+        status, payload = _local_request(port, "GET", "/api/status")
+    except (OSError, ValueError):
+        return False
+    return status == 200 and "model" in payload
+
+
+def stop(port=8765, force=False):
+    """Turn off a running UI through its own shutdown API; returns a process exit code."""
+    try:
+        status, payload = _local_request(port, "POST", "/api/shutdown", {"force": force})
+    except OSError:
+        print(f"Giao diện không chạy ở cổng {port}.")
+        return 0
+    if status == HTTPStatus.ACCEPTED:
+        print("Đã tắt giao diện.")
+        return 0
+    print(f"Chưa tắt: {payload.get('error', status)}"
+          + (". Thêm --force để tắt luôn." if status == HTTPStatus.CONFLICT else ""))
+    return 1
 
 
 def serve(port=8765, open_browser=True):
-    server = make_server(port=port)
+    import webbrowser
+    try:
+        server = make_server(port=port)
+    except OSError:
+        if not is_running(port):
+            raise
+        url = f"http://127.0.0.1:{port}/"
+        print(f"Giao diện đã bật sẵn: {url}", flush=True)
+        if open_browser:
+            webbrowser.open(url)
+        return 0
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    print(f"Giao diện AgentContent: {url}  (Ctrl+C để dừng)", flush=True)
+    print(f"Giao diện AgentContent: {url}  (tắt: nút Tắt trên trang, UI_STOP.cmd hoặc Ctrl+C)", flush=True)
     if open_browser:
-        import webbrowser
         webbrowser.open(url)
     try:
         server.serve_forever()
+        print("Đã tắt giao diện.")
     except KeyboardInterrupt:
-        print("\nĐã dừng giao diện.")
+        print("\nĐã tắt giao diện.")
     finally:
         server.server_close()
     return 0

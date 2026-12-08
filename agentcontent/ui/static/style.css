@@ -54,6 +54,15 @@ nav button.active { background: var(--paper); color: var(--ink); }
 .jobchip.done { background: var(--green); color: #fff; }
 .jobchip.failed { background: #5b1520; color: #ffd9de; }
 @keyframes pulse { 50% { opacity: .75; } }
+.power { background: none; border: 1px solid #4a463d; color: #d8d1c0; border-radius: 99px; padding: .32rem .85rem;
+  font: 600 .8rem var(--sans); transition: background var(--fast), border-color var(--fast), color var(--fast); }
+.power:hover { background: var(--red); border-color: var(--red); color: #fff; }
+.offline { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--paper);
+  text-align: center; }
+.offline[hidden] { display: none; }
+.offline .logo { margin: 0 auto 1rem; width: 56px; height: 56px; font-size: 1.4rem; }
+.offline h1 { font-family: var(--serif); font-size: 2rem; margin: 0 0 .6rem; }
+.offline p { color: var(--muted, #6b665a); margin: .4rem 0; }
 
 main { max-width: 1440px; margin: 0 auto; padding: 1.4rem 1.6rem 4rem; }
 .tab { display: none; }
