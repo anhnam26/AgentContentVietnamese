@@ -7,7 +7,7 @@ from agentcontent import evaluation
 from agentcontent.config import AgentConfig
 from agentcontent.harness import ToolContext, Workspace
 from agentcontent.tools.research import fetch_url
-from tests.fakes import ScriptedModel, call
+from tests.fakes import ScriptedModel
 from tests.test_research_tools import ARTICLE_HTML, FakeWeb
 from tests.test_workflow import NOTES, OK, SCRIPT, URL, profile
 

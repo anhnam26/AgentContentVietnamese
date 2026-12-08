@@ -3,11 +3,6 @@
 from agentcontent.config import load_agent_config
 
 
-def _todo(name):
-    print(f"Lệnh '{name}' chưa được triển khai.")
-    return 2
-
-
 def run(args):
     from agentcontent.llm import ModelError
     from agentcontent.session import open_session
