@@ -1,0 +1,8 @@
+# Chỉ cần khi chạy lại model 110M: python -m agentcontent eval --baseline
+torch>=2.7
+numpy>=2
+safetensors>=0.7,<1
+sentencepiece>=0.2,<1
+# Chỉ cần khi tạo lại kho báo offline: python -m agentcontent index-archive
+pyarrow>=17
+huggingface_hub>=0.30

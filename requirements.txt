@@ -1,8 +1,6 @@
+# Đủ để chạy giao diện và toàn bộ quy trình làm video (SETUP.cmd tự cài).
 beautifulsoup4>=4.13,<5
 httpx>=0.28,<1
 edge-tts>=7.3.1
 pillow>=10
 imageio-ffmpeg>=0.5
-# Chỉ cần cho baseline model 110M trong eval:
-safetensors>=0.7,<1
-sentencepiece>=0.2,<1

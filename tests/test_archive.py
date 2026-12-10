@@ -1,3 +1,4 @@
+import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
@@ -40,6 +41,7 @@ class ArchiveTests(unittest.TestCase):
         archive.close()
         self.assertEqual(build_index(iter(ROWS), self.db, limit=1), 1)  # rebuild replaces the old index
 
+    @unittest.skipUnless(importlib.util.find_spec("pyarrow"), "pyarrow is optional (requirements-optional.txt)")
     def test_reads_parquet_and_skips_short_texts(self):
         import pyarrow as pa
         import pyarrow.parquet as pq

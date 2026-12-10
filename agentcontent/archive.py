@@ -13,6 +13,7 @@ import sqlite3
 
 HF_DATASET = "anhnam26/AgentContentVietnamese-data"
 HF_CLEAN_PREFIX = "DataProcessed/pretrain_ready/clean/"
+INSTALL_HINT = "pip install -r requirements-optional.txt"
 COLUMNS = ["id", "source", "category", "subcategory", "source_path", "text"]
 
 # Original text lives in `articles`; `docs` is a contentless FTS index over an accent-folded copy
@@ -82,7 +83,10 @@ class Archive:
 
 
 def iter_parquet_rows(files, min_chars=300):
-    import pyarrow.parquet as pq
+    try:
+        import pyarrow.parquet as pq
+    except ImportError as exc:
+        raise ArchiveError(f"Cần cài pyarrow để đọc corpus: {INSTALL_HINT}") from exc
     for file in files:
         parquet = pq.ParquetFile(file)
         names = set(parquet.schema_arrow.names)
@@ -147,7 +151,7 @@ def download_hf_files(dataset, max_files, cache_dir):
     try:
         from huggingface_hub import HfApi, hf_hub_download
     except ImportError as exc:
-        raise ArchiveError("Cần cài huggingface_hub để tải corpus: pip install huggingface_hub") from exc
+        raise ArchiveError(f"Cần cài huggingface_hub để tải corpus: {INSTALL_HINT}") from exc
     names = sorted(f for f in HfApi().list_repo_files(dataset, repo_type="dataset")
                    if f.startswith(HF_CLEAN_PREFIX) and f.endswith(".parquet"))
     if not names:

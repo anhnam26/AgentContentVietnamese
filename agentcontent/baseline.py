@@ -26,7 +26,7 @@ class BaselineModel:
         try:
             import torch
         except ImportError as exc:
-            raise BaselineError("Cần cài torch để chạy baseline 110M") from exc
+            raise BaselineError("Cần cài torch để chạy baseline 110M: pip install -r requirements-optional.txt") from exc
         self.device = ("cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
         self.precision = "bf16" if self.device == "cuda" and torch.cuda.is_bf16_supported() else "fp32"
         exported = self._load_module("agentcontent_110m_generate", self.directory / "generate.py")
