@@ -274,11 +274,10 @@ def make_server(app=None, host="127.0.0.1", port=8765):
     return UIServer((host, port), handler)
 
 
-def _local_request(port, method, path, body=None, timeout=3):
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+def _post_local(port, path, body):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
-        headers = {CSRF_HEADER: CSRF_VALUE, "Content-Type": "application/json"} if body is not None else {}
-        conn.request(method, path, json.dumps(body) if body is not None else None, headers)
+        conn.request("POST", path, json.dumps(body), {CSRF_HEADER: CSRF_VALUE, "Content-Type": "application/json"})
         response = conn.getresponse()
         return response.status, json.loads(response.read() or b"{}")
     finally:
@@ -286,18 +285,22 @@ def _local_request(port, method, path, body=None, timeout=3):
 
 
 def is_running(port):
-    """True when this UI (not some other program) already answers on the port."""
+    """True when this UI (not some other program) already answers on the port.
+    Checks the Server header, not /api/status: that one waits for Ollama, which may be off."""
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
-        status, payload = _local_request(port, "GET", "/api/status")
-    except (OSError, ValueError):
+        conn.request("HEAD", "/")
+        return (conn.getresponse().getheader("Server") or "").startswith(Handler.server_version)
+    except (OSError, http.client.HTTPException):
         return False
-    return status == 200 and "model" in payload
+    finally:
+        conn.close()
 
 
 def stop(port=8765, force=False):
     """Turn off a running UI through its own shutdown API; returns a process exit code."""
     try:
-        status, payload = _local_request(port, "POST", "/api/shutdown", {"force": force})
+        status, payload = _post_local(port, "/api/shutdown", {"force": force})
     except OSError:
         print(f"Giao diện không chạy ở cổng {port}.")
         return 0
