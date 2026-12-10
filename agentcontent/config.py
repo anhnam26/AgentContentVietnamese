@@ -53,7 +53,6 @@ class AgentConfig:
 @dataclass
 class ChannelProfile:
     name: str = "Kênh của tôi"
-    language: str = "vi"
     audience: str = "người xem TikTok Việt Nam 18-35 tuổi"
 
 
