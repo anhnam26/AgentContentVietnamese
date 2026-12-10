@@ -1,5 +1,7 @@
 import json
+import subprocess
 import unittest
+from unittest import mock
 
 import httpx
 
@@ -131,6 +133,34 @@ class OpenAICompatTests(unittest.TestCase):
         self.assertEqual(turn.tool_calls[0].arguments, {"query": "giá vàng"})
         self.assertEqual(requests[0]["messages"][0]["tool_calls"][0]["function"]["arguments"], '{"a": 1}')
         self.assertEqual(requests[0]["messages"][1]["tool_call_id"], "c0")
+
+
+
+class EnsureReadyTests(unittest.TestCase):
+    def _cold_model(self, installed):
+        """Ollama refuses the first connection, then answers (as after `ollama list` started the app)."""
+        calls = []
+
+        def handler(request):
+            calls.append(request)
+            if len(calls) == 1:
+                raise httpx.ConnectError("refused", request=request)
+            return httpx.Response(200, json={"models": [{"name": name} for name in installed]})
+        config = ModelConfig(name="qwen3:4b-instruct")
+        return create_model(config, client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+    def test_cold_start_does_not_pipe_output_of_the_app_it_launches(self):
+        with mock.patch("agentcontent.llm.ollama.subprocess.run") as run:
+            self._cold_model(["qwen3:4b-instruct"]).ensure_ready()
+        run.assert_called_once()
+        self.assertEqual(run.call_args.kwargs["stdout"], subprocess.DEVNULL)
+        self.assertEqual(run.call_args.kwargs["stderr"], subprocess.DEVNULL)
+
+    def test_failed_download_is_a_model_error(self):
+        outcomes = [None, subprocess.CalledProcessError(1, "ollama pull")]
+        with mock.patch("agentcontent.llm.ollama.subprocess.run", side_effect=outcomes), mock.patch("builtins.print"):
+            with self.assertRaises(ModelError):
+                self._cold_model([]).ensure_ready()
 
 
 if __name__ == "__main__":

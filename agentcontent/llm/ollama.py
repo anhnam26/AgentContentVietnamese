@@ -24,7 +24,9 @@ class OllamaModel:
             response = self.client.get(self.base_url + "/api/tags", timeout=10)
         except httpx.ConnectError:
             try:
-                subprocess.run(["ollama", "list"], check=True, timeout=60, capture_output=True)
+                # `ollama list` starts the app, which inherits our handles: with pipes run() would wait on it forever
+                subprocess.run(["ollama", "list"], check=True, timeout=60, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
             except (OSError, subprocess.SubprocessError) as exc:
                 raise ModelError("Không kết nối được Ollama. Hãy cài và mở Ollama.") from exc
             response = self.client.get(self.base_url + "/api/tags", timeout=10)
@@ -34,7 +36,10 @@ class OllamaModel:
             if not pull:
                 raise ModelError(f"Ollama chưa có model {self.name}")
             print(f"Đang tải {self.name} qua Ollama...", flush=True)
-            subprocess.run(["ollama", "pull", self.name], check=True, timeout=7200)
+            try:
+                subprocess.run(["ollama", "pull", self.name], check=True, timeout=7200)
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ModelError(f"Không tải được {self.name}. Kiểm tra Internet rồi thử: ollama pull {self.name}") from exc
 
     # -- wire format -----------------------------------------------------------
     @staticmethod
