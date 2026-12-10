@@ -122,10 +122,10 @@ def synthesize(engine, lines, directory, output_name="voice.mp3"):
 
 
 def _balanced_chunks(text, max_words):
-    """Split at punctuation first, then cut each clause into evenly sized pieces."""
+    """Split at punctuation first (not inside numbers: 132,5 or 500.000), then cut each clause into even pieces."""
     import math
     chunks = []
-    for clause in re.findall(r"[^,.;:!?…]+[,.;:!?…]*", text):
+    for clause in re.findall(r"(?:[^,.;:!?…]|(?<=\d)[,.:](?=\d))+[,.;:!?…]*", text):
         words = clause.split()
         if not words:
             continue

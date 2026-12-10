@@ -22,6 +22,13 @@ class SubtitleTests(unittest.TestCase):
         self.assertAlmostEqual(cues[0]["start"], 1.0)
         self.assertAlmostEqual(cues[-1]["end"], 5.0, places=2)
 
+    def test_cues_keep_numbers_whole(self):
+        text = "Giá vàng ở mức 132,5 triệu đồng, tăng 500.000 đồng lúc 14:30."
+        shown = [cue["text"] for cue in subtitle_cues([LineAudio(0, text, Path("x"), 0.0, 6.0)], max_words=7)]
+        self.assertEqual(" ".join(shown), text)
+        for number in ("132,5", "500.000", "14:30."):
+            self.assertTrue(any(number in cue.split() for cue in shown), (number, shown))
+
     def test_srt_format(self):
         text = srt([{"start": 0, "end": 1.5, "text": "Xin chào"}, {"start": 61.25, "end": 62, "text": "Hết"}])
         self.assertIn("00:00:00,000 --> 00:00:01,500", text)
