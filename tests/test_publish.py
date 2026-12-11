@@ -1,6 +1,8 @@
 import tempfile
 import unittest
 
+import httpx
+
 from agentcontent.harness import ToolContext, ToolError, Workspace
 from agentcontent.tools.publish import MB, TikTokPublisher, publish_package, upload_plan
 from agentcontent.tools.research import fetch_url
@@ -94,6 +96,30 @@ class TikTokTests(unittest.TestCase):
         result = publish_package(self.workspace, dict(PACKAGE), "draft", token=None)
         self.assertEqual(result["export"]["status"], "exported")
         self.assertEqual(result["tiktok"]["status"], "skipped")
+
+    def test_empty_video_and_network_errors_fall_back_to_export(self):
+        with self.assertRaisesRegex(ToolError, "0 byte"):
+            upload_plan(0)
+        with self.assertRaisesRegex(ToolError, "0 byte"):
+            upload_plan(-5)
+
+        class OfflineClient:
+            def post(self, *args, **kwargs):
+                raise httpx.ConnectError("mất mạng")
+
+        result = publish_package(self.workspace, dict(PACKAGE), "draft", token="tok", client=OfflineClient())
+        self.assertEqual(result["export"]["status"], "exported")
+        self.assertEqual(result["tiktok"]["status"], "skipped")
+        self.assertIn("lỗi kết nối", result["tiktok"]["reason"])
+
+        class DropOnUpload(FakeTikTok):
+            def put(self, *args, **kwargs):
+                raise httpx.ReadTimeout("timeout upload")
+
+        result = publish_package(self.workspace, dict(PACKAGE), "draft", token="tok", client=DropOnUpload())
+        self.assertEqual(result["export"]["status"], "exported")
+        self.assertEqual(result["tiktok"]["status"], "skipped")
+        self.assertIn("lỗi kết nối", result["tiktok"]["reason"])
 
 
 class HomepageTests(unittest.TestCase):

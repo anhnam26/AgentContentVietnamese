@@ -61,7 +61,10 @@ class OpenAICompatModel:
             raise ModelError(f"Server lỗi kết nối: {exc}") from exc
         if response.status_code != 200:
             raise ModelError(f"Server HTTP {response.status_code}: {response.text[:300]}")
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ModelError("Server trả về JSON không hợp lệ") from exc
         try:
             choice = data["choices"][0]
         except (KeyError, IndexError) as exc:

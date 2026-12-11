@@ -21,7 +21,7 @@ def ffmpeg_exe():
 def media_seconds(path, fallback=0.0):
     """Duration reported by ffmpeg's input probe (works without ffprobe)."""
     completed = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path)], capture_output=True, text=True,
-                               timeout=60)
+                               encoding="utf-8", errors="replace", timeout=60)
     match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", completed.stderr)
     if not match:
         return fallback

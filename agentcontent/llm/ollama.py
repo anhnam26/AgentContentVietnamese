@@ -29,9 +29,19 @@ class OllamaModel:
                                stderr=subprocess.DEVNULL)
             except (OSError, subprocess.SubprocessError) as exc:
                 raise ModelError("Không kết nối được Ollama. Hãy cài và mở Ollama.") from exc
-            response = self.client.get(self.base_url + "/api/tags", timeout=10)
-        response.raise_for_status()
-        installed = {item["name"] for item in response.json().get("models", [])}
+            try:
+                response = self.client.get(self.base_url + "/api/tags", timeout=10)
+            except httpx.HTTPError as exc:
+                raise ModelError(f"Không kết nối được Ollama sau khi khởi động: {exc}") from exc
+        except httpx.HTTPError as exc:
+            raise ModelError(f"Lỗi khi kiểm tra Ollama: {exc}") from exc
+        if response.status_code != 200:
+            raise ModelError(f"Ollama trả HTTP {response.status_code} khi liệt kê model")
+        try:
+            models = response.json().get("models", [])
+        except ValueError as exc:
+            raise ModelError("Ollama trả về JSON không hợp lệ khi liệt kê model") from exc
+        installed = {item["name"] for item in models}
         if self.name not in installed and f"{self.name}:latest" not in installed:
             if not pull:
                 raise ModelError(f"Ollama chưa có model {self.name}")
@@ -86,7 +96,10 @@ class OllamaModel:
             raise MalformedToolCall(f"Ollama HTTP 500: {response.text[:300]}")
         if response.status_code != 200:
             raise ModelError(f"Ollama HTTP {response.status_code}: {response.text[:300]}")
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ModelError("Ollama trả về JSON không hợp lệ") from exc
         message = data.get("message") or {}
         content, thinking = split_thinking(message.get("content", ""))
         thinking = "\n".join(filter(None, [message.get("thinking", ""), thinking]))

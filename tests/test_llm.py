@@ -116,6 +116,11 @@ class OllamaTests(unittest.TestCase):
             create_model(ModelConfig(), client).chat([{"role": "user", "content": "x"}], schema={"type": "object"})
         self.assertEqual(requests[0]["format"], {"type": "object"})
 
+    def test_malformed_json_response_is_model_error(self):
+        client, _ = mock_client(lambda r: httpx.Response(200, text="<html>bad gateway</html>"))
+        with self.assertRaisesRegex(ModelError, "JSON"):
+            create_model(ModelConfig(), client).chat([{"role": "user", "content": "x"}])
+
 
 class OpenAICompatTests(unittest.TestCase):
     def test_tool_call_with_string_arguments(self):
@@ -133,6 +138,19 @@ class OpenAICompatTests(unittest.TestCase):
         self.assertEqual(turn.tool_calls[0].arguments, {"query": "giá vàng"})
         self.assertEqual(requests[0]["messages"][0]["tool_calls"][0]["function"]["arguments"], '{"a": 1}')
         self.assertEqual(requests[0]["messages"][1]["tool_call_id"], "c0")
+
+    def test_ensure_ready_and_malformed_json_errors(self):
+        config = ModelConfig(provider="openai", base_url="http://localhost:8080/v1", name="qwen")
+        ok_client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"data": []})))
+        create_model(config, ok_client).ensure_ready()
+
+        bad_status = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503, text="down")))
+        with self.assertRaisesRegex(ModelError, "503"):
+            create_model(config, bad_status).ensure_ready()
+
+        bad_json, _ = mock_client(lambda r: httpx.Response(200, text="not-json"))
+        with self.assertRaisesRegex(ModelError, "JSON"):
+            create_model(config, bad_json).chat([{"role": "user", "content": "x"}])
 
 
 
@@ -161,6 +179,22 @@ class EnsureReadyTests(unittest.TestCase):
         with mock.patch("agentcontent.llm.ollama.subprocess.run", side_effect=outcomes), mock.patch("builtins.print"):
             with self.assertRaises(ModelError):
                 self._cold_model([]).ensure_ready()
+
+    def test_timeout_http_error_and_bad_json_in_ensure_ready_are_model_errors(self):
+        def raise_timeout(request):
+            raise httpx.ReadTimeout("timeout", request=request)
+
+        timeout_client = httpx.Client(transport=httpx.MockTransport(raise_timeout))
+        with self.assertRaises(ModelError):
+            create_model(ModelConfig(), timeout_client).ensure_ready()
+
+        bad_status = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503, text="err")))
+        with self.assertRaisesRegex(ModelError, "503"):
+            create_model(ModelConfig(), bad_status).ensure_ready()
+
+        bad_json = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text="oops")))
+        with self.assertRaisesRegex(ModelError, "JSON"):
+            create_model(ModelConfig(), bad_json).ensure_ready()
 
 
 if __name__ == "__main__":
