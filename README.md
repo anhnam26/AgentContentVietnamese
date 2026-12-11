@@ -13,7 +13,7 @@ Chương trình làm trọn một video TikTok tin tức theo hồ sơ kênh c�
 
 Không fine-tune, không gọi API trả phí. Đổi model bằng một dòng cấu hình.
 
-**Mục lục:** [Chạy nhanh](#chạy-nhanh-trên-máy-mới) · [Trong gói có gì](#trong-gói-có-gì) · [Giao diện web](#giao-diện-web) · [Dòng lệnh](#dòng-lệnh) · [Tùy chỉnh](#tùy-chỉnh) · [Đăng TikTok](#đăng-tiktok) · [Xử lý sự cố](#xử-lý-sự-cố) · [Kiến trúc](#kiến-trúc) · [Đánh giá](#đánh-giá) · [Kho báo](#kho-báo-offline-search_archive) · [Kiểm thử](#kiểm-thử) · [Demo](#báo-cáo-và-demo)
+**Mục lục:** [Chạy nhanh](#chạy-nhanh-trên-máy-mới) · [Trong gói có gì](#trong-gói-có-gì) · [Giao diện web](#giao-diện-web) · [Dòng lệnh](#dòng-lệnh) · [Tùy chỉnh](#tùy-chỉnh) · [Đăng TikTok](#đăng-tiktok) · [Xử lý sự cố](#xử-lý-sự-cố) · [Kiến trúc](#kiến-trúc) · [An toàn & bảo mật](#cơ-chế-an-toàn-và-bảo-mật) · [Đánh giá](#đánh-giá) · [Kho báo](#kho-báo-offline-search_archive) · [Kiểm thử](#kiểm-thử) · [Demo](#báo-cáo-và-demo)
 
 ## Chạy nhanh trên máy mới
 
@@ -44,6 +44,21 @@ Không fine-tune, không gọi API trả phí. Đổi model bằng một dòng c
 | Internet | Cần khi cài đặt, tìm báo, tạo giọng đọc (Microsoft Edge TTS, miễn phí) và đăng TikTok. Xem kết quả có sẵn thì không cần |
 
 Không cần cài ffmpeg riêng: nó đi kèm gói `imageio-ffmpeg`.
+
+### Cài đặt từ Git (cho lập trình viên)
+
+Nếu clone trực tiếp từ repository thay vì dùng file zip bàn giao:
+
+```powershell
+git clone https://github.com/anhnam26/AgentContentVietnamese.git
+cd AgentContentVietnamese
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m unittest discover -s tests -t .
+```
+
+Sau đó cài Ollama và tải model mặc định (`ollama pull qwen3:4b-instruct`), hoặc chạy `SETUP.cmd` để tự động thực hiện các bước trên. Khi chạy từ repo Git (không có sẵn `data/archive.sqlite` và `models/agentcontent-110m/`), hệ thống vẫn hoạt động bình thường với tìm kiếm web trực tuyến.
 
 ## Trong gói có gì
 
@@ -92,8 +107,9 @@ Mọi việc trên giao diện đều làm được bằng dòng lệnh. Mở te
 | `python -m agentcontent chat` | Trò chuyện với agent |
 | `python -m agentcontent replay <id>` | Xem lại từng bước model và tool của một run |
 | `python -m agentcontent tiktok-login` | Kết nối tài khoản TikTok |
-| `python -m agentcontent index-archive` | Tạo lại kho báo offline |
-| `python -m agentcontent eval` | So sánh các model trên cùng bằng chứng |
+| `python -m agentcontent index-archive [--source <path\|hf>] [--limit N]` | Tạo lại kho báo offline (mặc định `--limit 50000`) |
+| `python -m agentcontent eval [--models M1 M2] [--judge M] [--baseline]` | So sánh các model trên cùng bằng chứng (mặc định dùng model trong `agent.toml`) |
+| `python -m agentcontent eval --snapshot <run-id>` | Đóng băng bằng chứng của một run đã xong research thành task đánh giá |
 | `python -m agentcontent ui [--port 8766] [--no-browser]` | Bật giao diện, có thể đổi cổng |
 | `python -m agentcontent ui --stop [--force]` | Tắt giao diện |
 
@@ -112,6 +128,42 @@ Kết quả mỗi run nằm trong `runs/agent/<run-id>/`:
 - **Đổi model** (`configs/agent.toml`): sửa `[model] name`, ví dụ `qwen3:1.7b` (nhẹ hơn) hoặc `qwen3:8b`; model chưa có sẽ tự tải khi chạy. Với llama.cpp server hoặc LM Studio thì đặt `provider = "openai"` và `base_url`. Model không có tool calling native thì đặt `tool_mode = "prompt"`.
 - **Lời nhắc của agent**: sửa các file Markdown trong `agentcontent/playbooks/`.
 - **Thêm tool**: viết hàm `fn(ctx, ...)` trong `agentcontent/tools/`, đăng ký bằng `registry.tool(name, mô tả, json_schema, side_effect=...)` trong hàm `register`, rồi gọi `register` trong `tools/__init__.py`.
+
+### Tham chiếu cấu hình
+
+Mọi khóa không hợp lệ trong `agent.toml` và `profile.toml` đều bị `agentcontent/config.py` từ chối sớm để tránh gõ nhầm tên khóa.
+
+**`configs/agent.toml`** (khóa chính và giá trị mặc định trong mã nguồn):
+
+| Mục | Khóa | Mặc định | Ý nghĩa |
+|---|---|---|---|
+| `[model]` | `provider` | `"ollama"` | `ollama` hoặc `openai` (llama.cpp server, LM Studio, vLLM) |
+| `[model]` | `name` | `"qwen3:4b-instruct"` | Tên model dùng cho agent và giám khảo mặc định |
+| `[model]` | `base_url` | `"http://127.0.0.1:11434"` | Endpoint server model (với `openai`, ví dụ `http://127.0.0.1:8080/v1`) |
+| `[model]` | `api_key` | `""` | Khóa API tùy chọn cho server OpenAI-compatible |
+| `[model]` | `num_ctx` | `16384` | Kích thước cửa sổ ngữ cảnh (giảm xuống nếu thiếu VRAM) |
+| `[model]` | `temperature`, `max_tokens` | `0.3`, `2048` | Độ ngẫu nhiên và giới hạn token sinh ra mỗi lượt |
+| `[model]` | `think` | `false` | Bật/tắt chế độ suy luận dài ở các model hỗ trợ thinking |
+| `[model]` | `tool_mode` | `"native"` | `native` (tool calling chuẩn) hoặc `prompt` (parse `<tool_call>`) |
+| `[model]` | `timeout_seconds` | `300.0` | Thời gian chờ tối đa cho một lượt gọi model |
+| `[harness]` | `max_steps` | `24` | Số lượt model tối đa trong một phase |
+| `[harness]` | `max_observation_chars` | `4000` | Cắt kết quả tool vượt ngưỡng; bản đầy đủ vẫn lưu trong run |
+| `[harness]` | `keep_recent_tool_results` | `6` | Số kết quả tool gần nhất giữ nguyên trước khi nén lịch sử |
+| `[harness]` | `time_budget_seconds` | `1200.0` | Ngân sách thời gian tối đa cho một phiên chạy |
+| `[harness]` | `max_retries` | `2` | Số lần cho model tự sửa tool call sai schema |
+| `[paths]` | `runs`, `archive_db`, `baseline_model`, `eval_tasks`, `eval_runs` | `runs/agent`, `data/archive.sqlite`, `models/agentcontent-110m`, `data/eval_tasks`, `runs/eval` | Đường dẫn tương đối theo thư mục gốc dự án hoặc đường dẫn tuyệt đối |
+
+**`configs/profile.toml`** (một số khóa tùy chọn có giá trị mặc định trong `CreatorProfile` kể cả khi không ghi trong file mẫu):
+
+| Mục | Khóa đáng chú ý | Mặc định / Ràng buộc |
+|---|---|---|
+| `[content]` | `min_seconds`, `max_seconds` | `45`–`90` (bắt buộc thỏa `10 <= min_seconds <= max_seconds <= 600`) |
+| `[content]` | `min_sources`, `min_domains`, `topics_per_run` | `3` nguồn, `2` tên miền báo khác nhau, `1` chủ đề mỗi lượt |
+| `[voice]` | `engine`, `voice`, `rate` | `edge`, `vi-VN-HoaiMyNeural` (hoặc `vi-VN-NamMinhNeural`), `+5%` trong file mẫu (`+0%` ở dataclass) |
+| `[video]` | `width`, `height`, `fps`, `font`, `background_music` | `1080×1920`, `30` fps; để trống `font` sẽ tự tìm font có dấu tiếng Việt |
+| `[publish]` | `mode` | `draft` trong file mẫu (`export` \| `draft` \| `auto`) |
+| `[publish]` | `privacy_level`, `ai_generated_label` | `SELF_ONLY`, `true` (dùng khi `mode = "auto"`) |
+| `[publish]` | `disable_comment`, `disable_duet`, `disable_stitch` | `false` |
 
 ## Đăng TikTok
 
@@ -184,6 +236,17 @@ Model nhỏ dễ lạc khi chạy tự do. Các cơ chế dưới đây đều �
 - **An toàn khi đọc web.** Chặn IP nội bộ, giới hạn dung lượng và thời gian tải. Nội dung trang web được coi là dữ liệu, không phải mệnh lệnh.
 - **Quyền.** Tool có tác động ra ngoài (đăng TikTok) cần người dùng xác nhận, hoặc profile đặt `mode = "auto"`.
 
+## Cơ chế an toàn và bảo mật
+
+Các lớp phòng vệ dưới đây được cài trực tiếp trong mã nguồn thay vì chỉ nhắc trong prompt:
+
+| Lớp | Module | Cơ chế thực thi |
+|---|---|---|
+| Chống SSRF & đọc web an toàn | `agentcontent/web.py` | Chỉ chấp nhận HTTP/HTTPS cổng chuẩn (`80`/`443`), không cho phép thông tin đăng nhập trong URL; phân giải DNS và chặn IP nội bộ, loopback (`127.0.0.1`, `::1`), link-local (`169.254.169.254`), multicast, IPv4-mapped IPv6 và địa chỉ chuyển tiếp 6to4/Teredo. Tối đa 4 chuyển hướng (5 yêu cầu), chặn hạ cấp HTTPS → HTTP, giới hạn 3 MB / 12 giây, tuân thủ `robots.txt` (từ chối `Crawl-delay > 8s`) và chặn khai báo `<!DOCTYPE` / `<!ENTITY` / byte NUL trong RSS. |
+| Cổng phân quyền tool | `agentcontent/harness/permissions.py` | Chia tool thành 3 mức `read`, `write` (chỉ trong thư mục run) và `external`. Tool mức `external` như `publish_tiktok` bị chặn mặc định khi không có người xác nhận hoặc khi chưa bật `mode = "auto"`; `console_approver` in đầy đủ tham số dạng JSON trước khi hỏi `[y/N]`. |
+| Bảo vệ giao diện web local | `agentcontent/ui/server.py` | Chỉ lắng nghe trên `127.0.0.1`, kiểm tra header `Host` phải là `127.0.0.1` hoặc `localhost`. Mọi yêu cầu thay đổi trạng thái yêu cầu header `X-Requested-With: agentcontent` cùng thân JSON (giới hạn 256 KB) và phản hồi kèm `Content-Security-Policy` chặt (`frame-ancestors 'none'`, `object-src 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. |
+| Bảo vệ thông tin xác thực TikTok | `agentcontent/tiktok_auth.py` | Dùng OAuth 2 kèm PKCE (SHA-256 hex) qua callback local `127.0.0.1:3455`. Khóa app nằm trong `.env` (đã loại khỏi git), còn token lưu tại `~/.agentcontent/tiktok_token.json` ngoài thư mục repo với quyền chỉ chủ sở hữu đọc/ghi. |
+
 ## Đánh giá
 
 ```
@@ -212,7 +275,8 @@ Corpus báo chí nhóm đã thu thập để huấn luyện model 110M (Hugging 
 Gói bàn giao đã có sẵn `data/archive.sqlite`. Chỉ khi muốn tạo lại hoặc dùng dữ liệu khác mới cần `pip install -r requirements-optional.txt` và một trong các lệnh sau:
 
 ```
-python -m agentcontent index-archive              # tải 2 shard (khoảng 92.000 bài), tạo data/archive.sqlite
+python -m agentcontent index-archive              # tải 2 shard (~92.000 bài), đánh chỉ mục mặc định 50.000 bài vào data/archive.sqlite
+python -m agentcontent index-archive --limit 92000 # đánh chỉ mục đủ cả 2 shard (~92.000 bài)
 python -m agentcontent index-archive --limit 46000 # 1 shard, khoảng 280 MB, mất khoảng 15 giây
 python -m agentcontent index-archive --source D:\du-lieu\parquet
 ```
@@ -221,11 +285,26 @@ Kho dùng SQLite FTS5 và tìm được khi gõ không dấu, kể cả `đ` gõ
 
 ## Kiểm thử
 
-```
+Chạy toàn bộ bộ kiểm thử tự động (dùng model và mạng giả nên không cần GPU, Ollama hay Internet):
+
+```powershell
 python -m unittest discover -s tests -t .
 ```
 
-Kiểm thử dùng model và mạng giả nên không cần GPU, Ollama hay Internet.
+Đo độ phủ mã nguồn (cần cài `coverage`) và kiểm tra lỗi tĩnh với Ruff (cần cài `ruff`):
+
+```powershell
+coverage run --source=agentcontent -m unittest discover -s tests -t .
+coverage report --fail-under=70
+ruff check --select E4,E7,E9,F agentcontent tests
+```
+
+Các nhóm kiểm thử chính trong `tests/`:
+
+- `test_harness.py`, `test_llm.py`, `test_workflow.py`: vòng lặp agent, tool registry, cắt/nén context, parser tool call, điều phối 6 phase và kiểm chứng hai lớp.
+- `test_web.py`, `test_research_tools.py`, `test_archive.py`: chặn SSRF, giới hạn redirect/HTTPS downgrade, `robots.txt`, lọc RSS/HTML, tìm kiếm báo và kho FTS5 offline.
+- `test_config.py`, `test_cli.py`, `test_evaluation.py`: kiểm tra hợp lệ file TOML, các lệnh CLI và quy trình đánh giá đa model.
+- `test_media.py`, `test_publish.py`, `test_tiktok_auth.py`, `test_ui.py`: chia phụ đề, xuất gói đăng bài, OAuth PKCE TikTok và máy chủ web UI local (Host/CSRF/CSP/duyệt đăng).
 
 ## Báo cáo và demo
 
