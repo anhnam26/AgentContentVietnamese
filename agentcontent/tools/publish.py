@@ -11,6 +11,8 @@ from pathlib import Path
 import shutil
 import time
 
+import httpx
+
 from agentcontent.harness import ToolError, ToolResult
 
 
@@ -36,6 +38,8 @@ MB = 1_000_000
 def upload_plan(size, chunk_size=10 * MB):
     """Chunks for TikTok FILE_UPLOAD: whole file when ≤ 64 MB, otherwise fixed chunks with the trailing
     bytes merged into the last one. Returns (chunk_size, [(first_byte, last_byte), ...])."""
+    if size <= 0:
+        raise ToolError("Video rỗng (0 byte), không thể tải lên TikTok")
     if size <= 64 * MB:
         return size, [(0, size - 1)]
     count = size // chunk_size
@@ -61,13 +65,15 @@ class TikTokPublisher:
 
     def _http(self):
         if self.client is None:
-            import httpx
             self.client = httpx.Client(timeout=120, trust_env=False)
         return self.client
 
     def _api(self, path, body=None):
-        response = self._http().post(TIKTOK_API + path, json=body, headers={
-            "Authorization": f"Bearer {self.access_token}", "Content-Type": "application/json; charset=UTF-8"})
+        try:
+            response = self._http().post(TIKTOK_API + path, json=body, headers={
+                "Authorization": f"Bearer {self.access_token}", "Content-Type": "application/json; charset=UTF-8"})
+        except httpx.HTTPError as exc:
+            raise ToolError(f"TikTok API {path} lỗi kết nối: {exc}") from exc
         try:
             payload = response.json()
         except ValueError:
@@ -82,9 +88,12 @@ class TikTokPublisher:
         with open(video, "rb") as handle:
             for first, last in ranges:
                 handle.seek(first)
-                response = self._http().put(url, content=handle.read(last - first + 1), headers={
-                    "Content-Type": "video/mp4", "Content-Length": str(last - first + 1),
-                    "Content-Range": f"bytes {first}-{last}/{size}"})
+                try:
+                    response = self._http().put(url, content=handle.read(last - first + 1), headers={
+                        "Content-Type": "video/mp4", "Content-Length": str(last - first + 1),
+                        "Content-Range": f"bytes {first}-{last}/{size}"})
+                except httpx.HTTPError as exc:
+                    raise ToolError(f"Tải video lên TikTok lỗi kết nối ở đoạn {first}-{last}: {exc}") from exc
                 if response.status_code not in (201, 206):
                     raise ToolError(f"Tải video lên TikTok lỗi HTTP {response.status_code} ở đoạn {first}-{last}")
 
