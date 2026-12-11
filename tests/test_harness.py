@@ -130,7 +130,9 @@ class AgentLoopTests(unittest.TestCase):
 
     def test_json_written_as_text_counts_as_finish_when_valid(self):
         schema = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
-        gate = lambda out: [] if out["n"] > 3 else ["n quá nhỏ"]
+
+        def gate(out):
+            return [] if out["n"] > 3 else ["n quá nhỏ"]
         agent, model = self.agent(['Kết quả:\n```json\n{"n": 1}\n```', 'Đây: {"n": 7}'])
         result = agent.run("sys", "go", finish_schema=schema, validator=gate)
         self.assertEqual((result.status, result.output), ("finished", {"n": 7}))

@@ -116,6 +116,26 @@ def cite_sentences(text, store, min_words=5):
 
 
 # -- runners ---------------------------------------------------------------------------------------
+def write_stats_from_transcript(run_dir):
+    """Write-phase stats rebuilt from transcript.jsonl, for a task that failed before script.json was saved."""
+    stats = {"steps": 0, "tool_calls": 0, "invalid_tool_calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+    path = Path(run_dir) / "transcript.jsonl"
+    if not path.exists():
+        return stats
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("event") != "structured_output" or event.get("phase") != "write":
+            continue
+        stats["steps"] += 1
+        stats["invalid_tool_calls"] += 0 if event.get("ok") else 1
+        stats["prompt_tokens"] += event.get("prompt_tokens") or 0
+        stats["completion_tokens"] += event.get("completion_tokens") or 0
+    return stats
+
+
 def run_model(model_name, tasks, config, profile, out_root, log=print, model=None):
     """Run Write + Verify for every task with one Ollama/OpenAI-compatible model."""
     from agentcontent.llm import ModelError, create_model
@@ -137,7 +157,7 @@ def run_model(model_name, tasks, config, profile, out_root, log=print, model=Non
         except ModelError as exc:
             result = {"status": "failed", "error": str(exc)}
         topic = Workspace(workspace.dir, "topic-1")
-        write = (topic.read_json("script.json", {}) or {}).get("stats", {})
+        write = (topic.read_json("script.json", {}) or {}).get("stats") or write_stats_from_transcript(workspace.dir)
         verified = topic.read_json("verified.json")
         row = {"model": model_name, "task": task["name"], "completed": result["status"] == "ok",
                "error": result.get("error", ""), "seconds": round(time.monotonic() - started, 1),

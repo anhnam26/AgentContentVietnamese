@@ -249,7 +249,9 @@ class Workflow:
                       "", "Các câu bị đánh giá chưa đúng với nguồn. Sửa cho đúng ghi chú hoặc bỏ câu đó; giữ nguyên "
                       "các câu khác; không thêm dữ kiện mới để bù độ dài:"] + [f"- {f}" for f in feedback]
         system = playbooks.load("write", self.profile, min_words=min_words, max_words=max_words)
-        line_problem = lambda error: error.startswith(("hook:", "body["))  # Verify rewrites or drops such lines
+
+        def line_problem(error):  # Verify rewrites or drops such lines
+            return error.startswith(("hook:", "body["))
         script, stats = self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write",
                                          soft=line_problem)
         return tidy_script(script, keep_tags=self.profile.publish.hashtags), stats
