@@ -1,5 +1,6 @@
 """Read-only views of runs, evaluation reports and system status for the web UI (plain JSON-able dicts)."""
 
+import contextlib
 import json
 from pathlib import Path
 import time
@@ -180,14 +181,15 @@ def model_status(config, client=None):
     info = {"provider": config.model.provider, "name": config.model.name, "reachable": False, "installed": None}
     try:
         import httpx
-        http = client or httpx.Client(timeout=2, trust_env=False)
-        if config.model.provider == "ollama":
-            names = {m["name"] for m in http.get(config.model.base_url + "/api/tags").json().get("models", [])}
-            info["reachable"] = True
-            info["installed"] = config.model.name in names or f"{config.model.name}:latest" in names
-            info["models"] = sorted(names)
-        else:
-            info["reachable"] = http.get(config.model.base_url.rstrip("/") + "/models").status_code < 500
+        client_cm = contextlib.nullcontext(client) if client is not None else httpx.Client(timeout=2, trust_env=False)
+        with client_cm as http:
+            if config.model.provider == "ollama":
+                names = {m["name"] for m in http.get(config.model.base_url + "/api/tags").json().get("models", [])}
+                info["reachable"] = True
+                info["installed"] = config.model.name in names or f"{config.model.name}:latest" in names
+                info["models"] = sorted(names)
+            else:
+                info["reachable"] = http.get(config.model.base_url.rstrip("/") + "/models").status_code < 500
     except Exception:  # noqa: BLE001 - a status probe must not break the page
         pass
     return info

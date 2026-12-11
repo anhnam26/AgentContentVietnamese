@@ -8,6 +8,7 @@ import threading
 import time
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from agentcontent.config import AgentConfig, CreatorProfile, PathConfig
 from agentcontent.ui import data
@@ -97,6 +98,16 @@ class DataTest(unittest.TestCase):
                 raise OSError("down")
         status = data.model_status(AgentConfig(), client=Broken())
         self.assertFalse(status["reachable"])
+
+    def test_model_status_closes_default_httpx_client(self):
+        fake = mock.MagicMock()
+        fake.__enter__.return_value = fake
+        fake.get.return_value.json.return_value = {"models": [{"name": "qwen3:4b-instruct"}]}
+        with mock.patch("httpx.Client", return_value=fake):
+            status = data.model_status(AgentConfig())
+        self.assertTrue(status["reachable"])
+        self.assertTrue(status["installed"])
+        fake.__exit__.assert_called_once()
 
 
 class ApprovalsTest(unittest.TestCase):
@@ -257,7 +268,30 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(response.status, 202)
         self.assertEqual(json.loads(raw)["kind"], "run")
         wait_done(self.jobs)
-        response, _ = self.request("POST", "/api/publish", {"run_id": "../x", "topic": 1})
+        for bad_id in ("../x", "..", "."):
+            response, _ = self.request("POST", "/api/publish", {"run_id": bad_id, "topic": 1})
+            self.assertEqual(response.status, 400, bad_id)
+            response, _ = self.request("POST", "/api/run", {"run_id": bad_id})
+            self.assertEqual(response.status, 400, bad_id)
+        response, _ = self.request("GET", "/api/runs/..")
+        self.assertEqual(response.status, 400)
+        response, _ = self.request("POST", "/api/publish", {"run_id": self.run.name, "topic": 0})
+        self.assertEqual(response.status, 400)
+
+    def test_rejects_invalid_after_query_and_negative_content_length(self):
+        response, _ = self.request("GET", f"/api/runs/{self.run.name}/events?after=abc")
+        self.assertEqual(response.status, 400)
+
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.putrequest("POST", "/api/run")
+        conn.putheader("Host", f"127.0.0.1:{self.port}")
+        conn.putheader("Content-Type", "application/json")
+        conn.putheader("X-Requested-With", "agentcontent")
+        conn.putheader("Content-Length", "-1")
+        conn.endheaders()
+        response = conn.getresponse()
+        response.read()
+        conn.close()
         self.assertEqual(response.status, 400)
 
     def test_video_supports_range_requests_and_blocks_traversal(self):

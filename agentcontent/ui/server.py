@@ -29,7 +29,7 @@ CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self'; object-src '
        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 MAX_BODY_BYTES = 256 * 1024
 CHUNK = 256 * 1024
-RUN_ID = re.compile(r"^[\w.-]{1,80}$")
+RUN_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$")
 
 
 class App:
@@ -103,8 +103,8 @@ class Handler(BaseHTTPRequestHandler):
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
             raise PermissionError("Chỉ nhận JSON")
         length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY_BYTES:
-            raise ValueError("Nội dung quá lớn")
+        if length < 0 or length > MAX_BODY_BYTES:
+            raise ValueError("Nội dung quá lớn hoặc Content-Length không hợp lệ")
         return json.loads(self.rfile.read(length) or b"{}")
 
     # -- routing ----------------------------------------------------------------------------------
@@ -140,7 +140,10 @@ class Handler(BaseHTTPRequestHandler):
                 detail = data.run_detail(app.runs_root, parts[1])
                 return self._send(HTTPStatus.OK, detail) if detail else self._error(HTTPStatus.NOT_FOUND, "Không có run")
             if parts[2:] == ["events"]:
-                after = max(0, int(query.get("after", 0)))
+                try:
+                    after = max(0, int(query.get("after", 0)))
+                except ValueError:
+                    return self._error(HTTPStatus.BAD_REQUEST, "Tham số after không hợp lệ")
                 return self._send(HTTPStatus.OK, data.run_events(app.runs_root, parts[1], after))
         if parts == ["eval"]:
             return self._send(HTTPStatus.OK, data.eval_reports(app.eval_root))
@@ -179,7 +182,10 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["publish"]:
             if not RUN_ID.match(str(body["run_id"])):
                 raise ValueError("run id")
-            return self._send(HTTPStatus.ACCEPTED, jobs.start_publish(body["run_id"], int(body["topic"])))
+            topic = int(body["topic"])
+            if topic < 1:
+                raise ValueError("topic")
+            return self._send(HTTPStatus.ACCEPTED, jobs.start_publish(body["run_id"], topic))
         if parts == ["chat"]:
             message = str(body.get("message", "")).strip()
             if not message:

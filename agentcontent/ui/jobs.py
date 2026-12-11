@@ -106,7 +106,8 @@ class Jobs:
 
     def _session(self, job, run_id=None, **kwargs):
         session = self.open_session(run_id, approver=self.approvals.ask, **kwargs)
-        job["run_id"] = session.workspace.run_id
+        with self._lock:
+            job["run_id"] = session.workspace.run_id
         return session
 
     # -- jobs -------------------------------------------------------------------------------------
@@ -139,7 +140,8 @@ class Jobs:
                 session = self._session(job, prefix="chat-")
                 self._chat = (session, session.agent(), [])
             session, agent, history = self._chat
-            job["run_id"] = session.workspace.run_id
+            with self._lock:
+                job["run_id"] = session.workspace.run_id
             result = agent.run(playbooks.load("chat", session.profile), message, require_finish=False,
                                messages=history)
             self._chat = (session, agent, result.messages)
