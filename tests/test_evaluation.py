@@ -52,6 +52,15 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(summary[0]["completed"], 1)
         self.assertIn("| fake | 1/1 |", evaluation.markdown(summary, "judge"))
 
+    def test_failed_write_keeps_stats_from_transcript(self):
+        evaluation.snapshot(self.root / "runs" / "run1", self.root / "tasks")
+        tasks = evaluation.load_tasks(self.root / "tasks")
+        model = ScriptedModel(["không phải JSON"] * 3)
+        rows = evaluation.run_model("fake", tasks, AgentConfig(), profile(), self.root / "eval",
+                                    log=lambda _: None, model=model)
+        self.assertFalse(rows[0]["completed"])
+        self.assertEqual((rows[0]["write_steps"], rows[0]["invalid_tool_calls"], rows[0]["tokens"]), (3, 3, 45))
+
     def test_offline_web_blocks_new_pages(self):
         with self.assertRaises(Exception):
             evaluation.OfflineWeb().article("https://example.com")
