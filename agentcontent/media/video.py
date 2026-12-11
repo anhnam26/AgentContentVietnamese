@@ -112,6 +112,8 @@ def render_video(cues, audio_path, output_path, *, title, channel, line_images, 
                  size=(1080, 1920), fps=30, music_path="", work_dir=None):
     """cues: [{line, start, end, text}]; line_images/line_sources: per spoken line index."""
     output_path = Path(output_path)
+    if music_path and not Path(music_path).is_file():
+        raise VideoError(f"Không tìm thấy tệp nhạc nền: {music_path}")
     work = Path(work_dir or output_path.parent / "frames")
     work.mkdir(parents=True, exist_ok=True)
     backgrounds = {}
@@ -141,7 +143,8 @@ def render_video(cues, audio_path, output_path, *, title, channel, line_images, 
         command += ["-map", "0:v", "-map", "1:a"]
     command += ["-vf", f"fps={fps},format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
                 "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(output_path.resolve())]
-    completed = subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=900)
+    completed = subprocess.run(command, cwd=work, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=900)
     if completed.returncode != 0:
         raise VideoError(f"ffmpeg lỗi: {completed.stderr[-800:]}")
     return output_path

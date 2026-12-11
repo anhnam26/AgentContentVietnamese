@@ -109,7 +109,8 @@ def synthesize(engine, lines, directory, output_name="voice.mp3"):
     output = directory / output_name
     command = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listing.name,
                "-c:a", "libmp3lame", "-b:a", "128k", str(output.resolve())]
-    completed = subprocess.run(command, cwd=parts_dir, capture_output=True, text=True, timeout=300)
+    completed = subprocess.run(command, cwd=parts_dir, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=300)
     if completed.returncode != 0:
         raise TTSError(f"Ghép âm thanh lỗi: {completed.stderr[-500:]}")
     # Re-time lines from measured part durations so drift cannot accumulate.
