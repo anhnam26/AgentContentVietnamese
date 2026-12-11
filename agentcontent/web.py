@@ -1,7 +1,7 @@
 """Safe public web access: Google Trends RSS, Bing search RSS and article extraction.
 
-Every request resolves the host and refuses private/loopback addresses, follows at most five
-redirects without HTTPS downgrade, caps response size and time, and honours robots.txt for pages.
+Every request resolves the host and refuses private/loopback addresses, follows at most four
+redirects (five requests) without HTTPS downgrade, caps response size and time, and honours robots.txt for pages.
 """
 
 from dataclasses import dataclass
