@@ -67,13 +67,13 @@ Sau đó cài Ollama và tải model mặc định (`ollama pull qwen3:4b-instru
 | `agentcontent/` | Mã nguồn | Có |
 | `configs/` | `profile.toml` (hồ sơ kênh), `agent.toml` (model và harness) | Có |
 | `tests/` | Kiểm thử tự động | Có |
-| `docs/` | Báo cáo Word/PDF và hình | Có |
 | `requirements.txt`, `requirements-optional.txt` | Thư viện bắt buộc; thư viện chỉ cần cho model 110M và tạo lại kho báo | Có |
 | `.env.example` | Mẫu khai báo khóa TikTok | Có |
 | `runs/` | Kết quả chạy và đánh giá mẫu dùng trong báo cáo | Không |
 | `data/archive.sqlite` | Kho báo offline | Không |
 | `data/eval_tasks/` | Bộ task đánh giá | Không |
 | `models/agentcontent-110m/` | Model 110M nhóm tự huấn luyện, dùng làm baseline | Không |
+| `docs/` | Báo cáo cuối kỳ (PDF/Word) và hình minh họa | Không |
 
 Phần "Không" chỉ có trong file zip bàn giao, vì quá lớn hoặc chứa trích đoạn báo. Chương trình vẫn chạy khi thiếu chúng.
 
@@ -308,7 +308,7 @@ Các nhóm kiểm thử chính trong `tests/`:
 
 ## Báo cáo và demo
 
-- Báo cáo cuối kỳ (tiếng Anh, bản nộp): [docs/BaoCao_TLCN_AgentContent_EN.pdf](docs/BaoCao_TLCN_AgentContent_EN.pdf). Bản nháp tiếng Việt trước đó: [docs/BaoCao_AgentContent.docx](docs/BaoCao_AgentContent.docx) ([PDF](docs/BaoCao_AgentContent.pdf)). Hình minh họa nằm trong `docs/images/`.
+- Báo cáo cuối kỳ (tiếng Anh, bản nộp): `docs/Group22_PoseAI_Report.pdf` và bản Word `docs/Group22_PoseAI_Report.docx`, nộp kèm file zip bàn giao. Thư mục `docs/` (báo cáo và hình minh họa trong `docs/images/`) không đưa lên git.
 - Kịch bản demo khoảng 10 phút:
   1. Chạy `UI.cmd`.
   2. Ở tab Bảng điều khiển, chỉ ra trạng thái model, TikTok và kho báo.

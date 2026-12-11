@@ -3,6 +3,7 @@
 /models/
 /data/
 /dist/
+/docs/
 
 # Secrets and local environments must never be handed over.
 .env
