@@ -308,7 +308,7 @@ Các nhóm kiểm thử chính trong `tests/`:
 
 ## Báo cáo và demo
 
-- Báo cáo: [docs/BaoCao_AgentContent.docx](docs/BaoCao_AgentContent.docx) (bản PDF: [docs/BaoCao_AgentContent.pdf](docs/BaoCao_AgentContent.pdf)). Hình minh họa nằm trong `docs/images/`.
+- Báo cáo cuối kỳ (tiếng Anh, bản nộp): [docs/BaoCao_TLCN_AgentContent_EN.pdf](docs/BaoCao_TLCN_AgentContent_EN.pdf). Bản nháp tiếng Việt trước đó: [docs/BaoCao_AgentContent.docx](docs/BaoCao_AgentContent.docx) ([PDF](docs/BaoCao_AgentContent.pdf)). Hình minh họa nằm trong `docs/images/`.
 - Kịch bản demo khoảng 10 phút:
   1. Chạy `UI.cmd`.
   2. Ở tab Bảng điều khiển, chỉ ra trạng thái model, TikTok và kho báo.
