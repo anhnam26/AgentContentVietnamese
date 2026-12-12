@@ -1,6 +1,8 @@
 """Claim verification for scripts: deterministic checks first, then the model as a strict judge."""
 
 import json
+import re
+import unicodedata
 
 from agentcontent.harness import ToolResult
 from agentcontent.llm.base import ModelError
@@ -76,9 +78,27 @@ def static_check(store, script, notes_text=""):
     return problems
 
 
-def judge(model, store, script):
+def _plain(value):
+    return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", value or "").casefold()))
+
+
+def quote_found(quote, source_text):
+    """True when the judge's quote occurs in the cited source, ignoring case, punctuation and spacing.
+    Diacritics are kept: a quote is meant to be copied verbatim. A quote joined with "..." passes when
+    every piece occurs."""
+    haystack = f" {_plain(source_text)} "
+    pieces = [_plain(piece) for piece in re.split(r"\.{3}|…", quote or "")]
+    pieces = [piece for piece in pieces if piece]
+    return bool(pieces) and all(f" {piece} " in haystack for piece in pieces)
+
+
+def judge(model, store, script, trace=None):
     """Ask the model, one sourced line at a time, whether the line is supported. Returns problems; a line
-    the judge could not answer for is reported with part "judge" (the judge failed, not the line)."""
+    the judge could not answer for is reported with part "judge" (the judge failed, not the line).
+
+    A "supported" verdict whose quote does not occur in the cited title or passages is rejected: the
+    judge must point at real evidence, not paraphrase it from memory. An empty quote is allowed (the
+    prompt asks for it on generic lines with no fact). `trace`, if given, receives one record per verdict."""
     problems = []
     for line in script_lines(script):
         cited = [store.passage(pid) for pid in line["sources"]]
@@ -86,6 +106,7 @@ def judge(model, store, script):
         if not cited:
             continue
         titles = list(dict.fromkeys(source.get("title", "") for source, _ in cited))
+        evidence = "\n".join(titles + [p["text"] for _, p in cited])
         item = {"câu": line["text"], "tiêu đề bài": " | ".join(t for t in titles if t),
                 "đoạn nguồn": "\n".join(p["text"] for _, p in cited)[:JUDGE_SOURCE_CHARS]}
         messages = [{"role": "system", "content": JUDGE},
@@ -104,9 +125,19 @@ def judge(model, store, script):
         if verdict is None:
             problems.append({"part": "judge", "line": line["part"],
                              "reason": f"không chạy được bước kiểm chứng bằng model: {error}"})
-        elif not verdict["supported"]:
+            continue
+        quote = str(verdict.get("quote") or "").strip()
+        found = quote_found(quote, evidence) if quote else None
+        if trace is not None:
+            trace.append({"part": line["part"], "text": line["text"], "sources": line["sources"],
+                          "supported": verdict["supported"], "quote": quote, "quote_found": found,
+                          "reason": verdict.get("reason", "")})
+        if not verdict["supported"]:
             problems.append({"part": line["part"],
                              "reason": verdict.get("reason") or "model kiểm chứng không xác nhận câu này"})
+        elif found is False:
+            problems.append({"part": line["part"],
+                             "reason": "đoạn trích model kiểm chứng đưa ra không có trong nguồn"})
     return problems
 
 
