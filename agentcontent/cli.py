@@ -115,16 +115,19 @@ def evaluate(args):
     if not tasks:
         print(f"Chưa có task trong {task_dir}. Tạo từ một run đã xong: python -m agentcontent eval --snapshot <run_id>")
         return 1
-    out_root = config.paths.resolve("eval_runs") / new_run_id()
     models = args.models or [config.model.name]
+    if getattr(args, "adversarial", None):
+        return adversarial_check(args, config, tasks, models)
+    out_root = config.paths.resolve("eval_runs") / new_run_id()
     rows = []
     print(f"Đánh giá {len(models)} model trên {len(tasks)} task → {out_root}")
     profile = load_profile()
     for name in models:  # one model at a time: an 8 GB GPU cannot hold several
-        try:
-            rows += evaluation.run_model(name, tasks, config, profile, out_root)
-        except ModelError as exc:
-            print(f"  Bỏ qua {name}: {exc}")
+        for verify in (True, False) if args.ablation else (True,):
+            try:
+                rows += evaluation.run_model(name, tasks, config, profile, out_root, verify=verify)
+            except ModelError as exc:
+                print(f"  Bỏ qua {name}: {exc}")
     if args.baseline:
         try:
             rows += evaluation.run_baseline(config.paths.resolve("baseline_model"), tasks)
@@ -145,6 +148,36 @@ def evaluate(args):
                                                      indent=1), encoding="utf-8")
     (out_root / "report.md").write_text(table + "\n", encoding="utf-8")
     print("\n" + table + f"\n\nChi tiết: {out_root / 'report.json'}")
+    return 0
+
+
+def adversarial_check(args, config, tasks, models):
+    """Re-check altered copies of the verified sentences of a finished eval run."""
+    from dataclasses import replace
+    import json
+    from agentcontent import adversarial
+    from agentcontent.llm import ModelError, create_model
+    run_dir = config.paths.resolve("eval_runs") / args.adversarial
+    report = run_dir / "report.json"
+    if not report.exists():
+        print(f"Không thấy {report}")
+        return 1
+    rows = [row for row in json.loads(report.read_text(encoding="utf-8"))["rows"] if row["model"] in models]
+    judge_name = args.judge or config.model.name
+    judge = create_model(replace(config.model, name=judge_name))
+    try:
+        judge.ensure_ready()
+    except ModelError as exc:
+        print(f"Không chạy được giám khảo {judge_name}: {exc}")
+        return 1
+    cases = adversarial.run(rows, tasks, judge)
+    summary = adversarial.summarize(cases)
+    table = adversarial.markdown(summary, judge_name)
+    (run_dir / "adversarial.json").write_text(json.dumps({"judge": judge_name, "models": models,
+                                                          "summary": summary, "cases": cases},
+                                                         ensure_ascii=False, indent=1), encoding="utf-8")
+    (run_dir / "adversarial.md").write_text(table + "\n", encoding="utf-8")
+    print("\n" + table + f"\n\nChi tiết: {run_dir / 'adversarial.json'}")
     return 0
 
 

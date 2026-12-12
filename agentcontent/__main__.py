@@ -29,7 +29,12 @@ def main(argv=None):
     evaluate = commands.add_parser("eval", help="So sánh các model trên bộ task cố định")
     evaluate.add_argument("--models", nargs="*", help="Danh sách model Ollama, ví dụ qwen3:4b qwen3:1.7b")
     evaluate.add_argument("--baseline", action="store_true", help="Thêm model 110M tự train làm baseline")
+    evaluate.add_argument("--ablation", action="store_true",
+                          help="Chạy thêm mỗi model ở chế độ chỉ Write (không Verify/Rewrite) để so sánh")
     evaluate.add_argument("--judge", help="Model giám khảo chung cho mọi model (mặc định: model trong agent.toml)")
+    evaluate.add_argument("--adversarial", metavar="EVAL_ID",
+                          help="Biến đổi các câu đã qua kiểm chứng của một lần eval (phủ định, thực thể, số liệu, "
+                               "thời gian) rồi kiểm tra lại bằng hai tầng kiểm chứng")
     evaluate.add_argument("--snapshot", metavar="RUN_ID", help="Lưu các chủ đề đã nghiên cứu của một run thành task")
 
     commands.add_parser("tiktok-login", help="Đăng nhập TikTok một lần để agent đăng video (token tự làm mới)")

@@ -52,6 +52,30 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(summary[0]["completed"], 1)
         self.assertIn("| fake | 1/1 |", evaluation.markdown(summary, "judge"))
 
+    def test_write_only_ablation_scores_the_draft_without_verify(self):
+        evaluation.snapshot(self.root / "runs" / "run1", self.root / "tasks")
+        tasks = evaluation.load_tasks(self.root / "tasks")
+        model = ScriptedModel([json.dumps(SCRIPT)])  # one Write call, no judge call during the run
+        rows = evaluation.run_model("fake", tasks, AgentConfig(), profile(), self.root / "eval",
+                                    log=lambda _: None, model=model, verify=False)
+        self.assertEqual(rows[0]["model"], "fake" + evaluation.WRITE_ONLY)
+        self.assertTrue(rows[0]["completed"])
+        self.assertNotIn("draft_problems", rows[0])
+        self.assertEqual(rows[0]["final_script"]["title"], SCRIPT["title"])
+        self.assertEqual(len(model.seen), 1)
+
+    def test_shared_gate_and_supported_lines_per_task(self):
+        evaluation.snapshot(self.root / "runs" / "run1", self.root / "tasks")
+        tasks = evaluation.load_tasks(self.root / "tasks")
+        rows = [{"model": "m", "task": tasks[0]["name"], "completed": True, "final_script": SCRIPT},
+                {"model": "m", "task": tasks[0]["name"], "completed": False}]
+        bad = json.dumps({"quote": "", "supported": False, "reason": "sai"})
+        evaluation.add_scores(rows, tasks, ScriptedModel([OK] * 4 + [bad]), log=lambda _: None)
+        summary = evaluation.summarize(rows)[0]
+        self.assertEqual((rows[0]["supported_lines"], rows[0]["all_supported"]), (4, False))
+        self.assertEqual((summary["gate_passed"], summary["supported_per_task"]), (0, 2.0))
+        self.assertEqual(summary["quote_found"], 1.0)
+
     def test_failed_write_keeps_stats_from_transcript(self):
         evaluation.snapshot(self.root / "runs" / "run1", self.root / "tasks")
         tasks = evaluation.load_tasks(self.root / "tasks")
