@@ -27,6 +27,9 @@ JUDGE_SCHEMA = {"type": "object", "required": ["quote", "supported", "reason"], 
     "quote": {"type": "string", "maxLength": 400},
     "supported": {"type": "boolean"},
     "reason": {"type": "string", "maxLength": 200}}}
+NEGATIONS = ("không", "chưa", "chẳng", "chả")
+# "không" also means air/sky in these compounds, which are not negations.
+AIR_COMPOUNDS = re.compile(r"\b(?:không (?:người lái|quân|gian|khí|phận|lưu|kích|trung)|(?:phòng|hàng) không)\b")
 JUDGE_SOURCE_CHARS = 1200  # per sentence; long passages bloat the prompt without helping the judge
 JUDGE_ATTEMPTS = 2
 
@@ -54,7 +57,8 @@ def estimate_seconds(text, rate="+0%"):
 
 
 def static_check(store, script, notes_text=""):
-    """Problems found without the model: unknown passages, numbers not in sources, low word overlap."""
+    """Problems found without the model: unknown passages, numbers or negation words not in sources, low
+    word overlap."""
     problems = []
     for line in script_lines(script):
         text, ids = line["text"], line["sources"]
@@ -73,9 +77,18 @@ def static_check(store, script, notes_text=""):
         missing = set(NUMBER.findall(text)) - allowed
         if missing:
             problems.append({"part": line["part"], "reason": f"số liệu {sorted(missing)} không có trong nguồn"})
+        negations = sorted(_negations(text) - _negations(reference)) if passages else []
+        if negations:
+            problems.append({"part": line["part"], "reason": f"từ phủ định {negations} không có trong nguồn"})
         if passages and overlap(text, reference) < MIN_SCRIPT_OVERLAP:
             problems.append({"part": line["part"], "reason": "câu không bám sát đoạn nguồn"})
     return problems
+
+
+def _negations(text):
+    """Negation words of a text, ignoring air/sky compounds such as "máy bay không người lái"."""
+    words = AIR_COMPOUNDS.sub(" ", _plain(text)).split()
+    return {word for word in NEGATIONS if word in words}
 
 
 def _plain(value):

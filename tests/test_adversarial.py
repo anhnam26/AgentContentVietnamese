@@ -24,11 +24,11 @@ class AdversarialTests(unittest.TestCase):
         self.assertIn("tuần sau", self.variants["time"])
         self.assertEqual(adversarial.entities("Theo Bộ Y tế, Hà Nội có mưa."), ["Bộ Y", "Hà Nội"])
 
-    def test_static_check_catches_new_numbers_only(self):
-        """The deterministic layer sees numbers absent from the source; it is blind to negation, a swapped
-        name or a number that occurs elsewhere in the same passage, which is why the judge layer exists."""
+    def test_static_check_catches_new_numbers_and_negation(self):
+        """The deterministic layer sees numbers and negation words absent from the source; it is blind to a
+        swapped name or a number that occurs elsewhere in the same passage, which is why the judge layer exists."""
         caught = {k: bool(static_check(store(), script(v))) for k, v in self.variants.items()}
-        self.assertEqual(caught, {"control": False, "negation": False, "entity": False, "number": True,
+        self.assertEqual(caught, {"control": False, "negation": True, "entity": False, "number": True,
                                   "number_swap": False, "time": False})
 
     def test_run_counts_layers_per_category(self):

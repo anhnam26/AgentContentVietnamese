@@ -2,7 +2,7 @@ import json
 import unittest
 
 from agentcontent.sources import SourceStore
-from agentcontent.tools.verify import judge, quote_found
+from agentcontent.tools.verify import judge, quote_found, static_check
 from tests.fakes import ScriptedModel
 
 PASSAGE = ("Hà Nội ghi nhận 1.250 ca mắc sốt xuất huyết trong tuần trước, tăng 12% so với tuần liền kề. "
@@ -22,6 +22,27 @@ def script(text):
 
 def verdict(quote, supported=True):
     return json.dumps({"quote": quote, "supported": supported, "reason": "" if supported else "sai"})
+
+
+class NegationCheckTests(unittest.TestCase):
+    def test_negation_absent_from_the_source_is_flagged(self):
+        problems = static_check(store(), script("Hà Nội không ghi nhận 1.250 ca sốt xuất huyết trong tuần trước."))
+        self.assertEqual([p["part"] for p in problems], ["hook"])
+        self.assertIn("phủ định", problems[0]["reason"])
+        self.assertTrue(static_check(store(), script("Hà Nội chưa ghi nhận 1.250 ca sốt xuất huyết trong tuần trước.")))
+
+    def test_negation_that_the_source_also_uses_passes(self):
+        source = SourceStore()
+        source.sources = {"S1": {"id": "S1", "title": "Giá xăng", "passages": [
+            {"id": "S1-P1", "text": "Giá xăng RON 95 không thay đổi trong kỳ điều hành hôm nay."}]}}
+        self.assertEqual(static_check(source, script("Giá xăng RON 95 không thay đổi trong kỳ điều hành hôm nay.")), [])
+
+    def test_air_compounds_are_not_negation(self):
+        source = SourceStore()
+        source.sources = {"S1": {"id": "S1", "title": "Triển lãm", "passages": [
+            {"id": "S1-P1", "text": "Viettel giới thiệu máy bay UAV trinh sát và tổ hợp phòng thủ tầm thấp tại triển lãm."}]}}
+        line = "Viettel giới thiệu máy bay không người lái trinh sát và tổ hợp phòng không tầm thấp tại triển lãm."
+        self.assertFalse(any("phủ định" in p["reason"] for p in static_check(source, script(line))))
 
 
 class QuoteCheckTests(unittest.TestCase):
