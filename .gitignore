@@ -4,6 +4,7 @@
 /data/
 /dist/
 /docs/
+/videos/
 
 # Secrets and local environments must never be handed over.
 .env

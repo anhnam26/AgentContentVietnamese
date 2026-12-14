@@ -73,7 +73,9 @@ Sau đó cài Ollama và tải model mặc định (`ollama pull qwen3:4b-instru
 | `data/archive.sqlite` | Kho báo offline | Không |
 | `data/eval_tasks/` | Bộ task đánh giá | Không |
 | `models/agentcontent-110m/` | Model 110M nhóm tự huấn luyện, dùng làm baseline | Không |
-| `docs/` | Báo cáo cuối kỳ (PDF/Word) và hình minh họa | Không |
+| `docs/` | Báo cáo cuối kỳ (PDF/Word), hình minh họa (`docs/images/`), slide và kịch bản thuyết trình (`docs/presentation/`) | Không |
+| `videos/` | Bản sao các video đã tạo, đặt tên theo ngày và chủ đề để xem nhanh; bản gốc nằm trong `runs/agent/` | Không |
+| `dist/` | File zip bàn giao | Không |
 
 Phần "Không" chỉ có trong file zip bàn giao, vì quá lớn hoặc chứa trích đoạn báo. Chương trình vẫn chạy khi thiếu chúng.
 
@@ -308,7 +310,7 @@ Các nhóm kiểm thử chính trong `tests/`:
 
 ## Báo cáo và demo
 
-- Báo cáo cuối kỳ (tiếng Anh, bản nộp): `docs/Group22_PoseAI_Report.pdf` và bản Word `docs/Group22_PoseAI_Report.docx`, nộp kèm file zip bàn giao. Thư mục `docs/` (báo cáo và hình minh họa trong `docs/images/`) không đưa lên git.
+- Báo cáo cuối kỳ (tiếng Anh, bản nộp): `docs/Group22_PoseAI_Report.pdf` và bản Word `docs/Group22_PoseAI_Report.docx`, nộp kèm file zip bàn giao. Thư mục `docs/` (báo cáo, hình minh họa trong `docs/images/`, slide và kịch bản thuyết trình tiếng Anh/tiếng Việt trong `docs/presentation/`) không đưa lên git.
 - Kịch bản demo khoảng 10 phút:
   1. Chạy `UI.cmd`.
   2. Ở tab Bảng điều khiển, chỉ ra trạng thái model, TikTok và kho báo.
