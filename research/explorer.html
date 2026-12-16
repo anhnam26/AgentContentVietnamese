@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>AgentContent · Sổ đối chứng</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#122c3d;--muted:#455e6b;--rule:#cbd9d9;--ok:#00615e;--bg:#f5f6f3;--blue:#15597d;--brick:#8e3f25;--mint:#def1eb;--warn:#fff0e4}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+header{background:#102d40;color:white}
+.wrap{max-width:1470px;margin:auto;padding:0 4vw}
+h1,h2,h3,p,blockquote{margin:0 0 .65rem}
+h1{font-size:clamp(1.8rem,3.3vw,2.7rem);letter-spacing:-.035em;line-height:1.16;margin:.4rem 0 .75rem;font-weight:630}
+h2{font-size:1.4rem;line-height:1.3;letter-spacing:-.017em}
+h3{font-size:1.06rem;line-height:1.37;margin:.2rem 0 .6rem}
+p:last-child{margin-bottom:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;padding:1.4rem 0 1rem}
+.small,small{font-size:.875rem;color:var(--muted)}
+.head .small{color:#c9dbe1}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7fdccb}
+nav{display:flex;flex-wrap:wrap;gap:.3rem 1.4rem}
+button,select{font:inherit;cursor:pointer;min-width:0;color:inherit}
+button{background:none;border:0;padding:.4rem .7rem;border-radius:3px}
+nav button{border-radius:0;font-weight:600;color:#d5e2e8;padding:.65rem 0;border-bottom:4px solid transparent}
+nav button:hover,nav button[aria-pressed=true]{color:white;border-color:#7fdccb}
+:focus-visible{outline:3px solid #d07e23;outline-offset:2px}
+#top{display:flex;flex-wrap:wrap;align-items:end;gap:.65rem;margin:1.35rem 0}
+label{font-size:.84rem;font-weight:650;display:block;color:var(--muted);min-width:0}
+select{font-size:1rem;font-weight:500;display:block;margin:.18rem 0 0;padding:.4rem .6rem;border:1px solid #93abae;color:var(--ink);border-radius:5px;background:white;width:100%;height:2.75rem}
+.flex{flex:1;min-width:0}
+.navbtn{border:1px solid #93abae;height:2.75rem;background:white;font-size:1.28rem;width:2.8rem}
+.navbtn:hover{background:var(--mint)}
+.meters{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid #a5b9bc;margin-bottom:1.35rem;padding:.9rem 0;gap:.5rem}
+.metric{padding:0 1.1rem;border-left:1px solid var(--rule)}
+.metric:first-child{border:0;padding-left:0}
+.metric strong{font-size:clamp(1.25rem,2vw,1.65rem);font-weight:650;color:var(--blue);letter-spacing:-.03em;display:block}
+.layout{display:grid;grid-template-columns:1fr 1fr 1.12fr;gap:1.1rem;align-items:start}
+.pane,aside{background:white;padding:1.15rem;border:1px solid var(--rule);border-radius:7px;min-width:0}
+aside{border-top:4px solid var(--ok);position:sticky;top:10px;max-height:calc(100vh - 18px);overflow:auto;scrollbar-width:thin}
+.pane h2,aside h2{font-size:1.18rem}
+.tag{font-size:.79rem;display:inline-block;font-weight:650;color:var(--blue);background:#ebf2f6;border-radius:4px;padding:.15rem .44rem;margin:0 .36rem .24rem 0;line-height:1.44}
+.good{background:var(--mint);color:var(--ok)}
+.bad{background:var(--warn);color:var(--brick)}
+.unit{display:block;text-align:left;width:100%;border-left:3px solid transparent;border-radius:0;padding:1rem .58rem;line-height:1.58;border-top:1px solid #d9e1e4}
+.unit:hover{background:#f1f6f5}
+.unit[aria-pressed=true]{border-left-color:var(--ok);background:#edf7f3}
+.unit .small{display:block;margin-top:.42rem}
+.evidence{padding:.18rem 0 .18rem .72rem;border-left:3px solid #a8c5c4;font-family:Georgia,'Times New Roman',serif;font-size:1.09rem;white-space:pre-line}
+.split{margin:1.05rem 0 .72rem;border-top:1px solid var(--rule);padding-top:1rem}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+.info{margin:.75rem 0 1.25rem;padding:.75rem .95rem;background:#e4eeef;border-left:3px solid var(--blue);font-size:.94rem}
+.callout{margin:.6rem 0 1rem;padding:.76rem 1rem;border-left:3px solid #bb7941;background:#fff6e9}
+code{font-size:.81rem}
+details{margin:1.05rem 0}
+summary{cursor:pointer;color:var(--blue);font-weight:600}
+.list{margin:.6rem 0}
+.list p{padding-top:.5rem;border-top:1px solid #e1e5e1}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.97rem}
+th,td{text-align:left;padding:.6rem;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--muted)}
+footer{padding:1rem 0 2.6rem;margin-top:2rem;border-top:1px solid var(--rule)}
+.jump{display:none;color:var(--blue);border:1px solid var(--rule)}
+@media(max-width:1000px){
+ .layout{grid-template-columns:1fr 1fr}.layout aside{grid-column:1/-1;position:static;max-height:none}
+ .jump{display:block}.head{align-items:start}.head>p{display:none}
+}
+@media(max-width:735px){
+ .layout,.twocol{grid-template-columns:1fr}.meters{grid-template-columns:1fr 1fr;row-gap:1rem}
+ .metric:nth-child(3){padding-left:0;border:0}.metric{padding:0 .55rem}
+ .wrap{padding:0 4.2vw}nav{display:grid;grid-template-columns:1fr 1fr;gap:.3rem 1rem}
+ nav button{text-align:left;padding:.43rem 0;font-size:.93rem}
+ .flex{flex:auto;width:100%;order:5}#top label:first-child{flex:1}
+ .pane,aside{padding:.95rem}#top{margin:.85rem 0}select{max-width:100%}
+}
+.rank{display:grid;grid-template-columns:minmax(8rem,1fr) 2.25fr 7.5rem;align-items:center;gap:.85rem;padding:.5rem 0;line-height:1.3;border-bottom:1px solid #e2e9ea}
+.rank span:last-child{text-align:right;font-weight:600}
+.rail{border-radius:2px;background:#ecf1f3;height:.86rem;overflow:hidden}
+.rail div{height:100%;background:var(--blue);min-width:1px}
+.plot{width:100%;display:block;height:300px;touch-action:pan-y;cursor:crosshair}
+.slider{width:100%;accent-color:var(--ok);height:2rem}
+.legend{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem 1.6rem;margin:0 0 1rem}
+.legend span:before{content:"";display:inline-block;height:.8rem;width:.8rem;background:var(--c);border-radius:50%;margin-right:.38rem;vertical-align:-1px}
+.plotRow{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.plotRow button,.actions button,.reveal{color:var(--blue);font-weight:600;background:#e5eef3}
+.actions{display:flex;gap:.65rem;flex-wrap:wrap;margin:.5rem 0}
+.actions button:hover,.actions button[aria-pressed=true],.reveal:hover{background:#12597a;color:white}
+@media(max-width:735px){.rank{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 5.7rem;font-size:.88rem;gap:.46rem}.plot{height:245px}.legend{font-size:.87rem}.scroll{max-width:100%}.pane{min-width:0}}
+@media print{
+ nav,.navbtn,.jump{display:none}.layout{display:block}aside{position:static;max-height:none;overflow:visible}
+ header{background:white;color:var(--ink)}.head .small,.eyebrow{color:var(--muted)}
+ .unit,blockquote,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+ <div class="head">
+  <div><div class="eyebrow">AgentContent &nbsp; / &nbsp; Nhóm 22</div>
+  <h1>Sổ đối chứng</h1>
+  <p class="small">Chọn một câu để đọc lại bằng chứng, thay đổi và kết quả kiểm tra.</p></div>
+  <p class="small">Đợt đối chứng tháng 12.2026<br>Hoạt động ngoại tuyến</p>
+ </div>
+ <nav aria-label="Thí nghiệm" id="nav"></nav>
+</div>
+</header>
+<main class="wrap">
+ <div id="top"></div>
+ <div id="stage"></div>
+ <footer>
+  <h3>Cách đọc nhãn</h3>
+  <p>F · hỗ trợ đầy đủ &nbsp; P · hỗ trợ một phần &nbsp; U · thiếu căn cứ cho ý chính &nbsp; C · mâu thuẫn.</p>
+  <p class="small">Qwen3 4B là mô hình viết và tự kiểm. Llama 3.2 3B chấm độc lập, ẩn nhánh và đã bác nhầm 5/12 câu đối chứng đúng. Rà soát AI được thực hiện sau khi xem kết quả. Các nhãn này không thay thế phiếu chấm của con người. Các trích đoạn phục vụ đối chiếu nội bộ, quyền bài báo thuộc chủ thể gốc.</p>
+ </footer>
+</main>
+<script type="application/json" id="record">__RECORDS__</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('record').textContent);
+const topbar=document.getElementById('top'), main=document.getElementById('stage'), nav=document.getElementById('nav');
+const tag=(text,cls='')=>el('span',text,'tag '+cls);
+function el(name,txt,cls){
+ const a=document.createElement(name);
+ if(txt!=null)a.textContent=txt;
+ if(cls)a.className=cls;
+ return a;
+}
+function add(par,name,text,cls){const n=el(name,text,cls);par.append(n);return n}
+const p=(par,text,cls)=>add(par,'p',text,cls), box=(par,cls)=>add(par,'div',null,cls);
+const num=(x,n=0)=>x==null?'—':Number(x).toLocaleString('vi-VN',{maximumFractionDigits:n,minimumFractionDigits:n});
+const phases={delivered:'Có đầu ra',floor:'Dưới 22,5 giây',no_survivors:'Không còn câu đạt',http:'Lỗi HTTP',write_or_rewrite:'Lỗi khi viết'};
+const groups={archive:'Kho báo',original:'Bốn đề gốc',stress:'Ghi chú sai số',historical:'Bản nộp cũ'};
+const kinds={control:'Đúng',negation:'Phủ định',entity:'Thực thể',time:'Thời gian',role:'Quan hệ',swap:'Gán sai số',new_number:'Số lạ'};
+const captions=['Kịch bản W → V','Phép thử lỗi','Gán số liệu','Điều kiện Research'];
+let tab=0;
+function dropdown(label,choices,current,cb,flex=false){
+ const parent=add(topbar,'label',label,flex?'flex':'');
+ const select=add(parent,'select');
+ for(const [value,label] of choices)select.add(new Option(label,value));
+ select.value=current;select.onchange=()=>cb(select.value);
+ return select;
+}
+function arrows(sel){
+ for(const i of [-1,1]){
+  const b=add(topbar,'button',i<0?'←':'→','navbtn');b.setAttribute('aria-label',i<0?'Trường hợp trước':'Trường hợp sau');
+  b.onclick=()=>{sel.selectedIndex=(sel.selectedIndex+i+sel.length)%sel.length;sel.onchange()};
+ }
+}
+function meter(parent,arr){
+ const row=box(parent,'meters');
+ arr.forEach(([title,value,note])=>{let m=box(row,'metric');add(m,'div',title,'small');add(m,'strong',value);if(note)add(m,'div',note,'small')});
+}
+function grid(parent,h,rs){
+ const sc=box(parent,'scroll'),t=add(sc,'table'),tr=add(add(t,'thead'),'tr');
+ h.forEach(l=>add(tr,'th',l));const body=add(t,'tbody');
+ rs.forEach(r=>{const line=add(body,'tr');r.forEach(l=>add(line,'td',l))});
+}
+function review(parent,oid,from){
+ const v=data.items[oid];parent.replaceChildren();parent.scrollTop=0;
+ add(parent,'h2','Bằng chứng · '+from);p(parent,v.text,'info');
+ for(const k of v.refs){
+  let doc=data.refs[k];
+  parent.append(tag(doc.pid),tag(doc.domain));
+  add(parent,'h3',doc.title);
+  add(parent,'blockquote',doc.text,'evidence');
+ }
+ add(parent,'h3','Kiểm tra lại từng câu','split');
+ parent.append(tag(v.static?'Static cảnh báo':'Static qua',v.static?'bad':'good'));
+ parent.append(tag(v.q.raw==null?'Qwen thiếu nhãn':v.q.raw?'Qwen đồng ý':'Qwen bác',v.q.raw?'good':'bad'));
+ if(v.q.raw)parent.append(v.q.quote_found==null?tag('Qwen để trống trích dẫn'):tag(v.q.quote_found?'Có trích đoạn khớp':'Trích dẫn không khớp',v.q.quote_found?'good':'bad'));
+ if(v.q.quote)p(parent,'Qwen trích “'+v.q.quote+'”','small');
+ if(v.q.reason)p(parent,v.q.reason,'small');
+ for(const [n,s] of [['Llama 3.2',v.l],['Rà soát AI',v.a]]){
+  if(!s)continue;
+  add(parent,'h3',n+' · '+(s.label||'Thiếu nhãn'),'split');
+  p(parent,s.reason&&s.reason.trim()!==s.label?s.reason:'Mô hình chỉ trả về nhãn, thiếu diễn giải.','small')
+ }
+ const more=add(parent,'details');add(more,'summary','Mã đối chiếu');
+ add(more,'code',oid);p(more,'SHA-256 · '+v.hash,'small');
+}
+function jump(from,to){
+ const b=add(from,'button','Xem bằng chứng ↓','jump');
+ b.onclick=()=>to.scrollIntoView({block:'start'});
+}
+function keyrow(parent,entry,key){
+ const a=entry[key],c=entry.costs;
+ const cost=c[key+'_tokens'];
+ add(parent,'h2',key==='W'?'W · Bản nháp đã nhận':'V · Sau Verify/Rewrite');
+ if(!a.released){p(parent,phases[entry[key+'_outcome']]||'Không có đầu ra','callout');return}
+ p(parent,a.lines+' câu có dẫn nguồn · '+num(a.duration,1)+' giây ước tính','small');
+ const info=add(parent,'details');add(info,'summary','Chi phí và nhãn F');
+ p(info,num(cost)+' token · '+num(c[key+'_s'],2)+' giây xử lý','small');
+ if(entry.group==='historical')p(info,'Log cũ chỉ tách token viết và viết lại.','small');
+ const vs=a.units.map(id=>data.items[id]);
+ p(info,'Llama '+a.F+'/'+a.lines+' F · AI '+vs.filter(v=>v.a.label==='F').length+'/'+a.lines+' F','small');
+}
+
+function pairView(group='archive',name='archive-20261216-archive-14'){
+ topbar.replaceChildren();main.replaceChildren();
+ const rows=data.pairs.filter(x=>x.group===group);
+ const r=rows.find(x=>x.name===name)||rows[0];
+ dropdown('Tập dữ liệu',Object.entries(groups).map(([k,v])=>[k,v+' · '+data.pairs.filter(x=>x.group===k).length]),group,x=>pairView(x,''));
+ const topicKey=x=>x.anchors+(x.group==='original'?' · seed '+x.name.split('-')[1]:'');
+ arrows(dropdown('Đề và lượt sinh',rows.map(x=>[x.name,topicKey(x)+' · '+x.topic]),r.name,k=>pairView(group,k),true));
+ add(main,'h2',r.topic);
+ const c=r.costs, edits=r.edits, w=r.W,v=r.V;
+ meter(main,[['Câu có nguồn · W → V',w.lines+' → '+v.lines,'Chỉ tính lời có trích dẫn'],
+ ['Đổi / bỏ / thêm',edits?[edits.revised.length,edits.removed.length,edits.added.length].join(' / '):'—',edits?edits.identical.length+' câu giữ nguyên':'Thiếu một nhánh'],
+ ['Thời gian tăng',num(c.extra_s,2)+' s','Từ W sang V'],
+ ['Token tăng',num(c.extra_tokens),group==='historical'?'Thiếu log toàn bộ Judge':'Gồm cả lần thử lại']]);
+ let notices=['Hai cột dùng chung bản nháp. Nhãn ở ô bằng chứng được chấm lại sau thí nghiệm.'];
+ if(group==='historical')notices.push('W được khôi phục từ bản ghi Write đã nhận ở lần nộp cũ.');
+ if(group==='stress')notices.push('Một con số trong ghi chú đã được thay có chủ đích.');
+ if(c.judge_calls===0&&v.released)notices.push('Lượt này không gọi Judge trong quy trình.');
+ if(r.policy?.retained_static)notices.push('Đối chiếu bản lưu cho thấy vòng được chọn chỉ chạy Static Check.');
+ if(!v.released)notices.push('Không có V. Không tính toàn bộ nháp là câu bị xóa.');
+ p(main,notices.join(' '),'info');
+ const layout=box(main,'layout'),left=box(layout,'pane'),right=box(layout,'pane'),side=add(layout,'aside');
+ side.setAttribute('aria-label','Đoạn nguồn và nhãn đánh giá');
+ const buttons=[];
+ for(const [k,par] of [['W',left],['V',right]]){
+  keyrow(par,r,k);
+  for(const id of r[k].units){
+   const u=data.items[id],idx=id.split('/').at(-1);
+   const btn=add(par,'button',null,'unit');
+   const state=edits?(edits.identical.some(a=>a[k==='W'?0:1]===idx)?'Giữ nguyên':
+       edits.revised.some(a=>a[k==='W'?'from':'to']===idx)?(k==='W'?'Trước sửa':'Sau sửa'):(k==='W'?'Bị bỏ':'Thêm')):'';
+   btn.append(tag(idx==='hook'?'Mở đầu':('Câu '+(+idx.match(/\d+/)[0]+1))));
+   if(state)btn.append(tag(state,state==='Bị bỏ'?'bad':state==='Giữ nguyên'?'':'good'));
+   add(btn,'div',u.text);add(btn,'span',u.refs.map(z=>data.refs[z].pid).join(' · '),'small');
+   const select=()=>{
+    for(const b of buttons)b.setAttribute('aria-pressed',String(b===btn));
+    review(side,id,k+' / '+idx);
+   };
+   btn.onclick=()=>{
+    select();
+    if(innerWidth<=1000)side.scrollIntoView({block:'start'});
+   };
+   btn.activate=select;buttons.push(btn);
+  }
+  if(r[k].released)jump(par,side);
+ }
+ if(buttons.length)buttons[0].activate();else p(side,'Cả hai nhánh đều không có kịch bản để chấm.');
+ const below=add(main,'details');add(below,'summary','Bốn dấu hiệu thông tin và vị trí trích dẫn');
+ p(below,'Có cụm từ cùng xuất hiện chỉ là chỉ báo giữ thông tin. Một câu khớp vẫn có thể sai.','small');
+ const state=(a,i)=>!a.released?'—':a.anchors.cited.includes(i)?'Có, đúng mã':a.anchors.spoken.includes(i)?'Có cụm từ':'Vắng';
+ grid(below,['Nội dung','Đoạn đích','W','V'],Object.entries(data.anchors[r.anchors]).map(([i,a])=>[a.proposition,a.passage,state(w,i),state(v,i)]));
+ if(r.policy){
+  const pol=r.policy, ct=pol.timing, det=add(main,'details');
+  add(det,'summary','Nếu chỉ bỏ câu lỗi ở vòng đầu (D)');
+  p(det,'D là phương án tính lại từ kết quả kiểm tra đầu tiên. Chi phí dưới đây chỉ gồm thời gian chờ gọi mô hình dùng chung.','small');
+  grid(det,['Nhánh','Số câu nguồn','Số gọi','Giây gọi','Token'],['W','D','V'].map(k=>[k,k==='D'?pol.D_total:r[k].lines,ct[k+'_calls'],num(ct[k+'_seconds'],2),num(ct[k+'_tokens'])]));
+  if(pol.rounds.length){
+   p(det,'Vòng được chọn suy ra từ nhật ký · '+(pol.inferred_round??'không có đầu ra'),'small');
+   grid(det,['Vòng','Dòng có nguồn','Gọi Judge','Dòng còn nếu lọc'],pol.rounds.map(x=>[x.i,x.source_lines,x.calls,x.kept]));
+  }
+ }
+ p(main,'Mã lượt · '+r.name,'small');
+}
+function adversarial(control=4,kind='role'){
+ topbar.replaceChildren();main.replaceChildren();
+ const base=data.challenge.filter(x=>x.kind==='control').sort((a,b)=>a.control-b.control);
+ const sample=base.find(x=>x.control===control);
+ const test=data.challenge.find(x=>x.kind===kind&&x.control===control);
+ dropdown('Biến đổi',Object.entries(kinds).slice(1),kind,x=>adversarial(control,x));
+ arrows(dropdown('Câu đối chứng',base.map(x=>[String(x.control),x.id.slice(0,3)+' · '+x.text]),String(control),x=>adversarial(+x,kind),true));
+ const pair=[sample,test],same=data.challenge.filter(x=>x.kind===kind);
+ const totals=[['Static',v=>v.static],['Qwen thô',v=>!v.q.raw],['Hai lớp',v=>v.static||v.q.label==='reject'],['Llama',v=>v.l.label!=='F']];
+ add(main,'h2',kinds[kind]+' · tỷ lệ phát hiện theo loại lỗi');
+ meter(main,totals.map(([t,f])=>[t,same.filter(x=>f(data.items[x.id])).length+'/12','Báo nhầm '+base.filter(x=>f(data.items[x.id])).length+'/12 câu đúng']));
+ p(main,'Cùng một đoạn nguồn. Đổi “'+test.old+'” thành “'+test.new+'”. Hai lớp cảnh báo nếu Static hoặc Qwen kèm kiểm tra trích dẫn bác câu.','info');
+ const deck=box(main,'twocol');
+ pair.forEach((r,i)=>{
+  const a=data.items[r.id],pane=box(deck,'pane');
+  const caught=a.static||a.q.label==='reject';
+  pane.append(tag(i?'Câu cài lỗi':'Câu đối chứng'),tag(caught?'Hai lớp cảnh báo':'Hai lớp cho qua',caught===Boolean(i)?'good':'bad'));
+  if(r.static_reasons.length)p(pane,r.static_reasons.join(' · '),'small');
+  review(box(pane),r.id,r.id);
+ });
+}
+function slotView(key='B01'){
+ topbar.replaceChildren();main.replaceChildren();
+ const r=data.slots[key];
+ arrows(dropdown('Bài thuộc tập validation của mô hình 110M',Object.entries(data.slots).map(([k,x])=>[k,k+' · '+x.title]),key,x=>slotView(x),true));
+ add(main,'h2',r.title);
+ p(main,[r.source,r.excerpt.id,r.role].join(' · '),'small');
+ add(main,'blockquote',r.excerpt.text,'evidence');
+ p(main,'Mỗi bài có ba kịch bản cùng năm câu và cùng ghi chú đúng. Chỉ thay một số ở câu đích. Thử trực tiếp từ Verify.','info');
+ const deck=box(main,'layout'),kinds={value:'Đúng theo đoạn',swap:'Số đúng, gán sai',novel:'Số mới'};
+ for(const [id,title] of Object.entries(kinds)){
+  const trial=r.trials.find(x=>x.kind===id),pane=box(deck,'pane');
+  add(pane,'h2',title);
+  p(pane,trial.before);
+  pane.append(tag(trial.static==='True'?'Static bác':'Static qua'),tag(trial.flagged==='True'?'Vòng đầu bắt lỗi':'Vòng đầu cho qua'));
+  const status={exact_reference:'Khớp nguyên câu và mã',unchanged_error:'Giữ nguyên câu sai',both:'Còn cả câu sai và đúng',blocked:'Chặn cả kịch bản',other:'Khác hoặc đã bỏ câu'};
+  add(pane,'h3','Sau kiểm chứng','split');
+  pane.append(tag(status[trial.V_outcome],trial.V_outcome==='exact_reference'?'good':'bad'));
+  const matches=trial.after.filter(x=>x.sources.includes(r.excerpt.id)||x.text===trial.before);
+  if(trial.error)p(pane,trial.error,'small');
+  else if(!matches.length)p(pane,'Không còn câu dẫn mã ban đầu. Đọc toàn bộ lời có dẫn nguồn bên dưới.','small');
+  else matches.forEach(x=>p(pane,x.text));
+  const det=add(pane,'details','', 'list');add(det,'summary','Toàn bộ '+trial.after.length+' câu có nguồn');
+  trial.after.forEach(x=>p(det,x.sources.join(' · ')+' · '+x.text));
+  p(pane,trial.rounds+' vòng · '+num(trial.seconds,2)+' s · '+num(trial.tokens)+' token','small');
+ }
+ p(main,'Đo bằng so khớp chính xác. Ở B22, sửa về đúng số nhưng thiếu dấu chấm cuối câu vẫn thuộc nhóm “Khác”. Một câu sai biến mất cũng có thể do bị xóa.','info');
+ const lower=box(main,'pane');
+ add(lower,'h2','Thử nghiệm bổ sung · che số tại vị trí đã biết');
+ p(lower,'Qwen đọc cùng đoạn nguồn, chọn một số hoặc “?” khi thiếu căn cứ. Hai lần hỏi đảo thứ tự danh sách số. Câu thứ hai được tạo riêng để thiếu căn cứ.','small');
+ grid(lower,['Câu hỏi','Đáp án','Thuận','Đảo'],[[r.masked.question,r.masked.ref,r.masked.forward,r.masked.reverse],[r.control.question,'?',r.control.forward,r.control.reverse]]);
+ const warn={same_number:'Cả hai lần chọn cùng một số dù nguồn không đủ căn cứ.',mixed:'Mô hình đổi lựa chọn khi đảo thứ tự.',both_abstain:'Cả hai lần mô hình đều từ chối điền số vào câu thiếu căn cứ.',missing:'Thiếu phản hồi.'};
+ p(lower,warn[r.control.status],r.control.status==='both_abstain'?'info':'callout');
+ p(lower,'Thử nghiệm này biết trước vị trí cần kiểm tra. Kết quả không được dùng để tự động sửa các kịch bản bên trên.','small');
+}
+function research(condition='gate'){
+ topbar.replaceChildren();main.replaceChildren();
+ dropdown('Chỉ dẫn về kho báo',[['gate','Điều kiện ban đầu'],['explained','Có giải thích địa chỉ .invalid']],condition,x=>research(x),true);
+ const {counts:c,records:rs,cost:s}=data[condition];
+ add(main,'h2','Từ đề nghị kết thúc đến bộ ghi chú được nhận');
+ if(condition==='explained')p(main,'Chỉ dẫn thêm cho biết .invalid là mã kho lưu trữ. So với lần đầu, R06, R08 và R10 có đầu ra mới nhưng mất R02 và R09. Đây là phân tích bổ sung trên cùng 12 đề.','callout');
+ p(main,'So lần nộp finish đầu đúng cấu trúc với kết quả sau kiểm tra trên cùng lịch sử. Cần ít nhất bốn ghi chú từ ba bài thuộc ít nhất hai tên miền.','info');
+ meter(main,[['Lần đầu đủ điều kiện',c.first_ok+'/'+rs.length,'Có đề nghị '+c.first_result+' lần'],
+ ['Cuối cùng đủ điều kiện',c.released+'/'+rs.length,'Tự tổng hợp '+c.fallback+' lần'],
+ ['Số gọi mô hình',s.m0.sum+' → '+s.m1.sum,'Tổng trên 12 đề'],
+ ['Thời gian trung bình',num(s.t0.mean,1)+' → '+num(s.t1.mean,1)+' s','Trên mỗi đề']]);
+ const pane=box(main,'pane');
+ const view=(r,n)=>r['n'+n]==null?'—':[r['n'+n],r['sources'+n],r['domains'+n]].join(' / ');
+ grid(pane,['Đề','Lần đầu','Cuối','Cách kết thúc','Số gọi','Giây tăng'],rs.map(r=>[r.key+' · '+r.topic,view(r,0),view(r,1),!r.released?'Dừng':r.fallback?'Tự tổng hợp':'Mô hình nộp',r.m0+' → '+r.m1,num(r.t1-r.t0,2)]));
+ p(main,'Đọc từng bộ ba theo số ghi chú / bài / tên miền. Dấu gạch ngang chỉ trường hợp không có đề nghị hoặc kết quả. Số nguồn là điều kiện hình thức. Muốn kết luận về nội dung cần đọc từng đoạn.','info');
+}
+const renderers=[pairView,adversarial,slotView,research];
+__CHARTS__
+captions.forEach((title,i)=>{
+ const btn=add(nav,'button',title);
+ btn.onclick=()=>{
+ tab=i;
+ Array.from(nav.children).forEach((b,n)=>b.setAttribute('aria-pressed',String(tab===n)));
+ renderers[i]();
+ };
+});
+nav.firstElementChild.click();
+</script>
+</body>
+</html>

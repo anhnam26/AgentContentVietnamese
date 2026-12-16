@@ -123,11 +123,14 @@ def evaluate(args):
     print(f"Đánh giá {len(models)} model trên {len(tasks)} task → {out_root}")
     profile = load_profile()
     for name in models:  # one model at a time: an 8 GB GPU cannot hold several
-        for verify in (True, False) if args.ablation else (True,):
-            try:
-                rows += evaluation.run_model(name, tasks, config, profile, out_root, verify=verify)
-            except ModelError as exc:
-                print(f"  Bỏ qua {name}: {exc}")
+        try:
+            if args.ablation:
+                from agentcontent.paired import run_paired
+                rows += run_paired(name, tasks, config, profile, out_root)
+            else:
+                rows += evaluation.run_model(name, tasks, config, profile, out_root)
+        except ModelError as exc:
+            print(f"  Bỏ qua {name}: {exc}")
     if args.baseline:
         try:
             rows += evaluation.run_baseline(config.paths.resolve("baseline_model"), tasks)
@@ -144,7 +147,8 @@ def evaluate(args):
     summary = evaluation.summarize(rows)
     table = evaluation.markdown(summary, judge_name)
     out_root.mkdir(parents=True, exist_ok=True)
-    (out_root / "report.json").write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False,
+    (out_root / "report.json").write_text(json.dumps({"judge": judge_name, "paired": args.ablation,
+                                                       "summary": summary, "rows": rows}, ensure_ascii=False,
                                                      indent=1), encoding="utf-8")
     (out_root / "report.md").write_text(table + "\n", encoding="utf-8")
     print("\n" + table + f"\n\nChi tiết: {out_root / 'report.json'}")

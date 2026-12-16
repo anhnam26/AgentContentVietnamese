@@ -268,7 +268,8 @@ function topicView(runId, d) {
   d.sources.forEach((s) => Object.entries(s.passages).forEach(([id, text]) => { passages[id] = {text, source: s}; }));
   const chip = (pid) => h("button", {class: "chip", title: (passages[pid] || {}).text || pid,
     onclick: () => showPassage(pid, passages[pid])}, pid);
-  const flagged = new Set(d.problems.map((p) => p.part));
+  const unchecked = new Set(d.unchecked_sourced_lines || []);
+  const firstIssues = new Set(d.problems.filter((p) => p.attempt === 0).map((p) => p.part));
 
   const progress = h("div", {class: "phasebar"}, PHASES.slice(1).map((p) =>
     h("span", {class: d.phases.includes(p) ? "on" : ""}, PHASE_VI[p])));
@@ -282,15 +283,26 @@ function topicView(runId, d) {
     h("div", {class: "publish"}, h("span", {}, publishLabel(d.publish)),
       d.files["video.mp4"] ? h("button", {class: "primary small", onclick: () => publishTopic(runId, d.index)}, "Đăng lên TikTok…") : null));
 
-  const lines = d.lines.length ? h("ol", {class: "script"}, d.lines.map((line) => h("li", {class: flagged.has(line.part) ? "warn" : "ok"},
-    h("span", {class: "part"}, line.part === "hook" ? "HOOK" : line.part.replace("body", "Câu ")),
-    h("p", {}, line.text), h("div", {class: "chips"}, (line.sources || []).map(chip)))))
-    : h("p", {class: "hint"}, d.draft ? "Có bản nháp nhưng chưa qua kiểm chứng." : "Chưa viết kịch bản.");
+  function scriptList(items, issues, draft) {
+    return h("ol", {class: "script"}, items.map((line, i) => {
+      const marked = issues.has(line.part);
+      const hint = draft ? "Cảnh báo ở lần kiểm tra đầu" : "Thiếu phán quyết của mô hình";
+      return h("li", {class: marked ? "warn" : "neutral"},
+        h("span", {class: "part"}, i === 0 ? "HOOK" : "Câu " + i),
+        h("p", {}, line.text), h("div", {class: "chips"}, (line.sources || []).map(chip)),
+        marked ? h("small", {}, hint) : null);
+    }));
+  }
+  const lines = d.lines.length ? scriptList(d.lines, unchecked, false)
+    : h("p", {class: "hint"}, d.draft ? "Có bản viết nhưng chưa có kịch bản sau kiểm tra." : "Chưa viết kịch bản.");
+  const before = d.draft_lines && d.draft_lines.length ? h("details", {class: "before-script"},
+    h("summary", {}, "Xem bản nháp trước Verify (" + d.draft_lines.length + " câu)"),
+    scriptList(d.draft_lines, firstIssues, true)) : null;
 
   const checks = d.problems.length ? h("details", {class: "problems"},
-    h("summary", {}, `Kiểm chứng đã phát hiện và sửa ${d.problems.length} vấn đề`),
+    h("summary", {}, `Đã ghi nhận ${d.problems.length} cảnh báo qua các vòng kiểm tra`),
     h("ul", {}, d.problems.map((p) => h("li", {}, `Lần ${p.attempt} · ${p.part}: ${p.reason || p.problem || JSON.stringify(p)}`))))
-    : (d.script ? h("p", {class: "good"}, "✓ Mọi câu qua kiểm chứng ngay lần đầu") : null);
+    : (d.script && !d.judge_incomplete ? h("p", {class: "hint"}, "Không có cảnh báo nào được ghi nhận.") : null);
 
   const research = d.research ? h("div", {},
     h("p", {}, d.research.summary),
@@ -308,8 +320,12 @@ function topicView(runId, d) {
     h("div", {class: "topichead"}, h("h2", {}, `#${d.index} ${d.topic.query || ""}`), progress),
     d.topic.angle ? h("p", {class: "angle"}, `Góc khai thác: ${d.topic.angle}`) : null,
     h("div", {class: "topicgrid"}, media, h("div", {},
-      h("h3", {}, "Kịch bản đã kiểm chứng", d.estimated_seconds ? h("small", {}, ` ~${Math.round(d.estimated_seconds)}s`) : null),
-      lines, checks,
+      h("h3", {}, "Kịch bản sau kiểm tra tự động", d.estimated_seconds ? h("small", {}, ` ~${Math.round(d.estimated_seconds)}s`) : null),
+      d.judge_incomplete ? h("p", {class: "hint", role: "alert"}, "Giám khảo thiếu kết quả. Hãy kiểm tra từng đoạn dẫn trước khi sử dụng.") : null,
+      d.script ? h("p", {class: "hint"}, "Mở từng mã đoạn để đối chiếu chủ thể, số liệu, thời gian và các ý trong câu.") : null,
+      d.script && d.unchecked_sourced_lines == null ? h("p", {class: "hint"},
+        "Lượt chạy cũ không lưu trạng thái chấm của từng câu.") : null,
+      lines, before, checks,
       research ? h("h3", {}, "Tóm tắt nghiên cứu") : null, research, notes,
       h("h3", {}, `Nguồn (${d.sources.length})`), sources)));
 }
@@ -405,7 +421,7 @@ const EVAL_COLUMNS = [
   ["model", "Model", (v) => v], ["completed", "Hoàn thành", (v, r) => `${v}/${r.tasks}`],
   ["write_steps", "Lượt gọi (Write)", fmt.num], ["invalid_outputs", "Output không đạt", fmt.num],
   ["tokens", "Token", fmt.num], ["seconds", "Giây", fmt.num], ["lines", "Số câu", fmt.num],
-  ["static_supported", "Qua kiểm tra tĩnh", fmt.pct], ["judged_supported", "Giám khảo xác nhận", fmt.pct]];
+  ["static_supported", "Qua kiểm tra tĩnh", fmt.pct], ["judged_supported", "Qua bộ chấm", fmt.pct]];
 
 async function loadEval() {
   const reports = await api("/api/eval").catch((e) => { toast(e.message, "bad"); return []; });
@@ -420,11 +436,11 @@ async function loadEval() {
       h("span", {class: "barname"}, row.model),
       barCell("Hoàn thành", row.tasks ? row.completed / row.tasks : null),
       barCell("Kiểm tra tĩnh", row.static_supported),
-      barCell("Giám khảo", row.judged_supported)))),
+      barCell("Bộ chấm tự động", row.judged_supported)))),
     h("div", {class: "tablewrap"}, h("table", {},
       h("thead", {}, h("tr", {}, EVAL_COLUMNS.map(([, label]) => h("th", {}, label)))),
       h("tbody", {}, rep.summary.map((row) => h("tr", {}, EVAL_COLUMNS.map(([key, , f]) => h("td", {}, f(row[key], row)))))))),
-    h("p", {class: "hint"}, "Hoàn thành: viết được kịch bản hợp schema và qua validator. Kiểm tra tĩnh: câu khớp từ khóa/số liệu với đoạn nguồn. Giám khảo: model giám khảo xác nhận câu được nguồn hỗ trợ."))));
+    h("p", {class: "hint"}, "Hoàn thành tùy nhánh chạy. Với 110M chỉ yêu cầu sinh được văn bản. Tỷ lệ là trung bình trên các kịch bản có kết quả, không đo độ chính xác thực tế. Cần đối chiếu độc lập với nguồn."))));
 }
 
 function barCell(label, value) {

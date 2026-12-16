@@ -28,6 +28,8 @@ class HarnessConfig:
     keep_recent_tool_results: int = 6
     time_budget_seconds: float = 1200.0
     max_retries: int = 2
+    strip_citation_echo: bool = False
+    explicit_script_types: bool = False
 
 
 @dataclass
@@ -135,6 +137,10 @@ def load_agent_config(path=ROOT / "configs/agent.toml"):
         raise ValueError("model.provider phải là 'ollama' hoặc 'openai'")
     if config.model.tool_mode not in {"native", "prompt"}:
         raise ValueError("model.tool_mode phải là 'native' hoặc 'prompt'")
+    if not isinstance(config.harness.strip_citation_echo, bool):
+        raise ValueError("harness.strip_citation_echo phải là true hoặc false")
+    if not isinstance(config.harness.explicit_script_types, bool):
+        raise ValueError("harness.explicit_script_types phải là true hoặc false")
     return config
 
 

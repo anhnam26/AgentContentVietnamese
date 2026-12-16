@@ -12,12 +12,14 @@ Metrics per model:
 - gate_passed: the final script exists and every sourced line passes both the deterministic checks and the
   judge, i.e. the same acceptance rule applied to every model's output after the fact;
 - supported_per_task: judge-confirmed sourced lines per task, counting a task with no script as 0;
-- harness use: steps, tool calls, invalid tool calls, tokens and time in the Write phase;
+- harness use: in paired mode W counts all Write attempts. V adds all in-loop judge
+  and rewrite calls. The separate scoring pass is excluded. The legacy runner only
+  counts Write/Rewrite tokens;
 - draft problems: lines flagged at the first verification (deterministic checks + self-check);
 - kept: share of script lines that survived verification;
 - supported: share of final sourced lines that pass the deterministic checks, and share confirmed by
-  one fixed judge model (the same judge for every model, run after all models have finished); a
-  "supported" verdict counts only if the judge's quote really occurs in the cited source;
+  one fixed judge model (the same judge for every model, run after all models have finished).
+  A non-empty quote must occur in the visible excerpt. Empty quotes remain possible;
 - quote_found: share of the judge's non-empty quotes that occur in the cited source.
 The 110M model cannot call tools, so it continues a news-style prompt built from the same notes; each
 of its sentences is cited to its best-matching passage and scored with the same checks.
@@ -98,21 +100,23 @@ def score(script, store, judge_model=None):
         return {"lines": 0, "static_supported": 0.0, "judged_supported": None, "supported_lines": 0,
                 "all_supported": False}
     sourced = {line["part"] for line in lines}
-    static_bad = {p["part"] for p in static_check(store, script)} & sourced
+    static_problems = {p["part"] for p in static_check(store, script)}
+    static_bad = static_problems & sourced
     result = {"lines": len(lines), "static_supported": round(1 - len(static_bad) / len(lines), 3),
               "judged_supported": None, "supported_lines": None, "all_supported": None}
     if judge_model is not None:
         trace = []
         problems = judge(judge_model, store, script, trace=trace)
-        if not any(p["part"] == "judge" for p in problems):
+        result["verdicts"] = trace
+        result["missing_verdicts"] = len(lines) - len(trace)
+        if len(trace) == len(lines) and not any(p["part"] == "judge" for p in problems):
             judged_bad = {p["part"] for p in problems} & sourced
             quotes = [v["quote_found"] for v in trace if v["quote_found"] is not None]
             result.update({
                 "judged_supported": round(1 - len(judged_bad) / len(lines), 3),
                 "supported_lines": len(lines) - len(judged_bad),
-                "all_supported": not judged_bad and not static_bad,
-                "quote_found": round(sum(quotes) / len(quotes), 3) if quotes else None,
-                "verdicts": trace})
+                "all_supported": not judged_bad and not static_problems,
+                "quote_found": round(sum(quotes) / len(quotes), 3) if quotes else None})
     return result
 
 
@@ -238,6 +242,8 @@ def summarize(rows):
         def mean(key, items=group):
             values = [row[key] for row in items if row.get(key) is not None]
             return round(sum(values) / len(values), 3) if values else None
+        # No script contributes zero output. A missing verdict is not a negative verdict.
+        complete = all(row.get("supported_lines") is not None for row in scored)
         summary.append({
             "model": name, "tasks": len(group), "completed": sum(row["completed"] for row in group),
             # Write is one schema-constrained call per attempt: an attempt that fails schema or validator
@@ -246,8 +252,10 @@ def summarize(rows):
             "tokens": mean("tokens"), "seconds": mean("seconds"), "draft_problems": mean("draft_problems"),
             "lines": mean("lines", scored), "static_supported": mean("static_supported", scored),
             "judged_supported": mean("judged_supported", scored), "quote_found": mean("quote_found", scored),
-            "gate_passed": sum(bool(row.get("all_supported")) for row in group),
-            "supported_per_task": round(sum(row.get("supported_lines") or 0 for row in group) / len(group), 3)})
+            "unjudged": sum(row.get("supported_lines") is None for row in scored),
+            "gate_passed": sum(bool(row.get("all_supported")) for row in group) if complete else None,
+            "supported_per_task": (round(sum(row["supported_lines"] for row in scored) / len(group), 3)
+                                   if complete else None)})
     return summary
 
 
@@ -257,13 +265,15 @@ def markdown(summary, judge_name):
             return "–"
         return f"{value * 100:.0f}%" if percent else f"{value:g}"
     lines = [f"Giám khảo: {judge_name}", "",
+             "Tỷ lệ tự động chỉ mô tả các phép kiểm tra đã chạy. Cần đối chiếu độc lập từng câu với nguồn.",
+             "Khi so cặp, token và giây gồm cả giám khảo trong Verify, loại lần chấm sau thí nghiệm.", "",
              "| Model | Hoàn thành | Lượt gọi model (Write) | Output không đạt | Token | Giây | Lỗi bản nháp | Câu có nguồn "
-             "| Qua kiểm tra tĩnh | Giám khảo xác nhận | Quote có trong nguồn | Đạt chuẩn chung | Câu đúng/task |",
+             "| Qua kiểm tra tĩnh | Giám khảo đồng ý | Trích dẫn khớp | Qua hai lớp | Câu được máy chấp nhận/task |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for row in summary:
         lines.append(f"| {row['model']} | {row['completed']}/{row['tasks']} | {fmt(row['write_steps'])} | "
                      f"{fmt(row['invalid_outputs'])} | {fmt(row['tokens'])} | {fmt(row['seconds'])} | "
                      f"{fmt(row['draft_problems'])} | {fmt(row['lines'])} | {fmt(row['static_supported'], True)} | "
                      f"{fmt(row['judged_supported'], True)} | {fmt(row.get('quote_found'), True)} | "
-                     f"{row.get('gate_passed', 0)}/{row['tasks']} | {fmt(row.get('supported_per_task'))} |")
+                     f"{fmt(row.get('gate_passed'))}/{row['tasks']} | {fmt(row.get('supported_per_task'))} |")
     return "\n".join(lines)

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Đối chiếu hai phiếu chấm độc lập</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#152d3d;font:16px/1.55 "Segoe UI",Arial,sans-serif}
+main{max-width:1100px;margin:auto;padding:34px clamp(14px,4vw,54px)}h1{font-size:clamp(25px,4vw,36px);line-height:1.25}
+h2{font-size:22px;margin:30px 0 10px}p{max-width:83ch}header{border-top:5px solid #147364;padding-top:10px}
+.flex{display:flex;gap:18px;flex-wrap:wrap;align-items:end}label{font-weight:600;display:block;min-width:0}
+button,input,select,textarea{font:inherit;color:inherit;max-width:100%;display:block;background:white;border:1px solid #a1b3bb;border-radius:5px;padding:8px 11px;margin-top:6px}
+input{width:295px}button{background:#126457;color:white;border:1px solid #0b564d;font-weight:600;padding:10px 20px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}.muted{color:#526775}table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;background:#fff}
+th,td{border-bottom:1px solid #d5dee4;padding:8px;vertical-align:top;text-align:right}th{background:#dfe8eb}td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto}strong{color:#0d6054}article{padding:14px 20px;background:white;margin:12px 0;border-left:4px solid #c37e37;overflow-wrap:anywhere}
+article p{margin:5px 0}details{padding:10px 0}summary{cursor:pointer}textarea{width:100%;min-height:74px}
+#status{color:#834019;font-weight:600}#stats{font-size:19px;font-variant-numeric:tabular-nums}
+small{display:block;margin-top:12px}input:focus,button:focus,select:focus,textarea:focus{outline:3px solid #349eae;outline-offset:2px}
+@media(max-width:620px){td,th{font-size:14px;padding:6px}input{font-size:14px}article{padding:12px}}
+</style></head><body>
+<main><header><h1>Đối chiếu hai phiếu độc lập</h1>
+<p>Chỉ mở sau khi cả hai người đã chấm riêng. Chọn hai tệp JSON gốc từ phiếu A và B của cùng đợt. Công cụ chạy ngoại tuyến trên thiết bị này.</p>
+<p class="muted" id="batch"></p></header>
+<div class="flex"><label>Phiếu A<input type="file" id="a" accept=".json"></label><label>Phiếu B<input type="file" id="b" accept=".json"></label><button id="go">Tính đồng thuận</button></div>
+<p id="status" role="status"></p>
+<section id="review" hidden>
+<h2>Đồng thuận trước phân xử</h2><p id="stats"></p>
+<div class="scroll" id="matrix"></div>
+<p class="muted">Hàng là người A, cột là người B. F là đủ căn cứ, P là một phần, U là thiếu căn cứ, C là mâu thuẫn. κ là hệ số Cohen không trọng số trên bốn nhãn. Nếu cả hai chỉ dùng một nhãn giống nhau thì κ không xác định.</p>
+<h2>Phân bố theo nhánh</h2><div class="scroll" id="arms"></div>
+<p class="muted">W dùng bản nháp sau Write. V dùng đầu ra sau Verify/Rewrite. Bảng đếm lượt xuất hiện của câu có trích dẫn, kể cả câu xuất hiện ở cả hai nhánh. Các bản bị chặn không đóng góp lượt nào.</p>
+<h2>So sánh trên các lượt có đủ hai bản</h2>
+<p class="muted">Chỉ tính lượt có cả W và V. Điểm phần trăm thay đổi bằng tỷ lệ F gộp của V trừ tỷ lệ F gộp của W. Xem cả tử số và mẫu số để nhận ra khi tỷ lệ tăng do bớt câu.</p>
+<div class="scroll" id="paired"></div>
+<div class="flex"><button id="original">Tải kết quả trước phân xử</button></div>
+<h2 id="count"></h2><p>Đối chiếu các đoạn nguồn cùng nhau và ghi căn cứ cho từng nhãn cuối. Giữ nguyên phiếu gốc. Nội dung phân xử chỉ giữ đến khi đóng hoặc tải lại trang.</p>
+<div id="disputes"></div>
+<div id="agreed" hidden><h2>Kết quả sau phân xử</h2><div class="scroll" id="totals"></div><p id="summary"></p></div>
+<div class="flex"><button disabled id="final">Tải kết quả đã phân xử</button></div>
+<small>Hai tệp xuất lưu riêng phần trước và sau phân xử. Tỷ lệ F chỉ đo hỗ trợ theo trích dẫn trong mẫu được chấm.</small>
+</section>
+</main><script>
+"use strict";
+const {pool,mapping,batch}=@REVIEW@;
+const el=id=>document.getElementById(id), labels=["F","P","U","C"], ids=Object.keys(pool), occurrences=Object.keys(mapping);
+const p=x=>x===null?"Không xác định":(100*x).toLocaleString("vi-VN",{maximumFractionDigits:1})+"%";
+const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
+el("batch").textContent=ids.length+" câu duy nhất · "+occurrences.length+" lượt · Mã bộ "+batch.slice(0,12);
+function table(box,rows){
+ const t=document.createElement("table");
+ rows.forEach((r,i)=>{const tr=document.createElement("tr");for(const v of r)tr.append(node(i===0?"th":"td",v));t.append(tr)});el(box).replaceChildren(t);
+}
+function check(form,role){
+ if(form?.form!==role||form?.batch!==batch||!form.answers||Object.keys(form.answers).length!==ids.length)throw Error("Phiếu "+role+" không đúng vai trò, bộ dữ liệu hoặc số câu.");
+ for(const id of ids){let r=form.answers[id];if(!labels.includes(r?.label)||typeof r?.note!=="string"||!r.note.trim())throw Error("Phiếu "+role+" thiếu nhãn hoặc căn cứ hợp lệ.");}
+}
+function score(left,right){
+ let n=left.length,m=labels.map(()=>labels.map(()=>0));
+ for(let i=0;i<n;i++)m[labels.indexOf(left[i])][labels.indexOf(right[i])]++;
+ let a=m.map(r=>r.reduce((s,x)=>s+x,0)),b=labels.map((_,j)=>m.reduce((s,r)=>s+r[j],0));
+ let po=m.reduce((s,r,i)=>s+r[i],0)/n,pe=a.reduce((s,x,i)=>s+x*b[i],0)/(n*n);
+ return {n,labels,matrix:m,agreement:po,expected:pe,cohen_kappa:pe===1?null:(po-pe)/(1-pe)};
+}
+const dist=vals=>Object.fromEntries(labels.map(k=>[k,vals.filter(v=>v===k).length]));
+function pairedCounts(grades){
+ const which=arm=>new Set(occurrences.filter(k=>k.includes("-"+arm+"-")).map(k=>k.split("-")[0]));
+ const v=which("V"),keep=new Set([...which("W")].filter(k=>v.has(k)));
+ const result={pairs:keep.size};
+ for(const arm of ["W","V"]){
+ const vals=occurrences.filter(k=>k.includes("-"+arm+"-")&&keep.has(k.split("-")[0])).map(k=>grades[mapping[k]]);
+ const counts=dist(vals);result[arm]={counts,n:vals.length,full_rate:vals.length?counts.F/vals.length:null};
+ }
+ result.delta_points=keep.size?(result.V.full_rate-result.W.full_rate)*100:null;
+ return result;
+}
+const rowHeaders=["Người","Cặp","F ở W","F ở V","Tỷ lệ W","Tỷ lệ V","Chênh lệch (điểm %)"];
+function pairedRow(role,r){
+ return [role,r.pairs,r.W.counts.F+"/"+r.W.n,r.V.counts.F+"/"+r.V.n,p(r.W.full_rate),p(r.V.full_rate),
+ r.delta_points===null?"—":r.delta_points.toLocaleString("vi-VN",{maximumFractionDigits:2,signDisplay:"exceptZero"})];
+}
+let report,decisions;
+function download(value,filename){
+ const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));
+ link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function reset(){el("review").hidden=true;el("status").textContent="";report=undefined;decisions={};}
+for(const field of ["a","b"])el(field).onchange=reset;
+el("go").onclick=async()=>{
+ reset();const fa=el("a").files[0],fb=el("b").files[0];
+ try{
+ if(!fa||!fb)throw Error("Chọn đủ phiếu A và B.");
+ const [a,b]=await Promise.all([fa,fb].map(async f=>JSON.parse(await f.text())));
+ if(fa!==el("a").files[0]||fb!==el("b").files[0])return;
+ check(a,"A");check(b,"B");
+ const evalIds=ks=>score(ks.map(k=>a.answers[k].label),ks.map(k=>b.answers[k].label));
+ const s=evalIds(ids);
+ const diff=ids.filter(k=>a.answers[k].label!==b.answers[k].label);
+ report={batch,unique:s,by_condition:{},disagreements:diff,originals:{A:a.answers,B:b.answers}};
+ el("stats").textContent=(ids.length-diff.length)+" / "+ids.length+" trùng nhãn ("+p(s.agreement)+")   ·   Kỳ vọng "+p(s.expected)+"   ·   κ = "+(s.cohen_kappa===null?"không xác định":s.cohen_kappa.toFixed(3));
+ table("matrix",[["A / B",...labels],...s.matrix.map((r,i)=>[labels[i],...r])]);
+ let rows=[["Nhánh","Người",...labels,"Tỷ lệ F"]];
+ for(const arm of ["W","V"]){
+ const ks=occurrences.filter(k=>k.includes("-"+arm+"-")).map(k=>mapping[k]);
+ const data=evalIds(ks);
+ for(const author of [a,b]){
+ const stats=dist(ks.map(k=>author.answers[k].label));data[author.form]=stats;
+ rows.push([arm,author.form,...labels.map(l=>stats[l]),p(stats.F/ks.length)]);
+ }
+ report.by_condition[arm]=data;
+ }
+ const grades=who=>Object.fromEntries(ids.map(k=>[k,who.answers[k].label]));
+ report.paired={A:pairedCounts(grades(a)),B:pairedCounts(grades(b))};
+ table("paired",[rowHeaders,pairedRow("A",report.paired.A),pairedRow("B",report.paired.B)]);
+ table("arms",rows);el("original").onclick=()=>download(report,"Dong_thuan_"+batch.slice(0,8)+".json");
+ el("count").textContent="Còn "+diff.length+" câu khác nhãn";const box=el("disputes");box.replaceChildren();
+ const adjudication=()=>Object.fromEntries(ids.map(k=>[k,decisions[k]?.label||a.answers[k].label]));
+ const refresh=()=>{
+ const left=diff.filter(id=>!(decisions[id]?.label&&decisions[id]?.basis.trim())).length;
+ el("agreed").hidden=left>0;
+ if(!left){
+ const c=adjudication(),pools=pairedCounts(c);
+ table("totals",[rowHeaders,pairedRow("Thống nhất",pools)]);
+ const full=arm=>occurrences.filter(k=>k.includes("-"+arm+"-")).map(k=>c[mapping[k]]);
+ const part=arm=>{const data=full(arm);return dist(data).F+"/"+data.length+" ("+p(dist(data).F/data.length)+")"};
+ el("summary").textContent="Trên toàn bộ câu có nguồn sau phân xử, W có "+part("W")+" câu F và V có "+part("V")+
+ " câu F. Đồng thuận trước phân xử được tính trên "+s.n+" câu duy nhất. Kết quả thuộc riêng bộ "+batch.slice(0,12)+".";
+ }
+ el("final").disabled=left>0;el("count").textContent="Đã phân xử "+(diff.length-left)+" / "+diff.length+" câu khác nhãn";};
+ for(const id of diff){
+ const item=pool[id],d=document.createElement("article");d.append(node("strong",item.text));
+ for(const form of [a,b])d.append(node("p",form.form+" · "+form.answers[id].label+" · "+form.answers[id].note));
+ const det=node("details","");det.append(node("summary","Đọc lại trích dẫn"));
+ for(const ev of item.evidence){det.append(node("strong",ev.id+" · "+ev.title),node("p",ev.text));}d.append(det);
+ const choice=node("select","");choice.setAttribute("aria-label","Nhãn sau phân xử");choice.append(new Option("Chọn nhãn cuối",""));
+ for(const k of labels)choice.append(new Option(k,k));
+ const note=node("textarea","");note.placeholder="Ghi căn cứ thống nhất";note.setAttribute("aria-label",note.placeholder);
+ const change=()=>{decisions[id]={label:choice.value,basis:note.value};refresh()};
+ choice.onchange=change;note.oninput=change;d.append(choice,note);box.append(d);
+ }
+ refresh();
+ el("final").onclick=()=>{
+ const consensus=adjudication();
+ const sides=Object.fromEntries(["W","V"].map(arm=>[arm,dist(occurrences.filter(k=>k.includes("-"+arm+"-")).map(k=>consensus[mapping[k]]))]));
+ download({...report,decisions,consensus,consensus_by_condition:sides,consensus_paired:pairedCounts(consensus)},"Phan_xu_"+batch.slice(0,8)+".json");
+ };
+ el("review").hidden=false;
+ }catch(e){el("status").textContent=e instanceof SyntaxError?"Tệp không phải JSON hợp lệ.":e.message}
+};
+</script></body></html>

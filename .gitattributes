@@ -2,3 +2,8 @@
 * text=auto
 # cmd.exe needs CRLF to find labels reliably
 *.cmd text eol=crlf
+*.py text eol=lf
+research/** text eol=lf
+# Preserve the exact bytes of the handoff and measurement records.
+pretraining/** -text
+evidence/** -text

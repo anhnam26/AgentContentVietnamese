@@ -32,6 +32,28 @@ NEGATIONS = ("không", "chưa", "chẳng", "chả")
 AIR_COMPOUNDS = re.compile(r"\b(?:không (?:người lái|quân|gian|khí|phận|lưu|kích|trung)|(?:phòng|hàng) không)\b")
 JUDGE_SOURCE_CHARS = 1200  # per sentence; long passages bloat the prompt without helping the judge
 JUDGE_ATTEMPTS = 2
+CITATION_ECHO = re.compile(r"\s+\((S[1-9]\d*-P[1-9]\d*(?:,\s*S[1-9]\d*-P[1-9]\d*)*)\)\s*$")
+
+
+def strip_citation_echo(store, script):
+    """Strip only a terminal parenthesis that repeats the exact, resolved citation list.
+
+    Preserve the original draft. Do not repair, add, reorder, or infer any reference.
+    """
+    changed = []
+
+    def clean(row, part):
+        text = row["text"]
+        match = CITATION_ECHO.search(text)
+        if match and text[:match.start()].strip():
+            ids = [pid.strip() for pid in match[1].split(",")]
+            if ids == row.get("sources") and all(store.passage(pid)[1] for pid in ids):
+                changed.append(part)
+                return {**row, "text": text[:match.start()].rstrip()}
+        return row
+
+    return {**script, "hook": clean(script["hook"], "hook"),
+            "body": [clean(row, f"body[{i}]") for i, row in enumerate(script["body"])]}, changed
 
 
 def script_lines(script):
@@ -119,9 +141,10 @@ def judge(model, store, script, trace=None):
         if not cited:
             continue
         titles = list(dict.fromkeys(source.get("title", "") for source, _ in cited))
-        evidence = "\n".join(titles + [p["text"] for _, p in cited])
         item = {"câu": line["text"], "tiêu đề bài": " | ".join(t for t in titles if t),
                 "đoạn nguồn": "\n".join(p["text"] for _, p in cited)[:JUDGE_SOURCE_CHARS]}
+        # Only allow a quote from the exact excerpt the judge saw.
+        evidence = item["tiêu đề bài"] + "\n" + item["đoạn nguồn"]
         messages = [{"role": "system", "content": JUDGE},
                     {"role": "user", "content": json.dumps(item, ensure_ascii=False)}]
         verdict, error = None, None
@@ -157,12 +180,16 @@ def judge(model, store, script, trace=None):
 def verify_claims(ctx, script):
     store = source_store(ctx)
     problems = static_check(store, script)
-    if not problems and ctx.model is not None:
-        problems = judge(ctx.model, store, script)
+    run_judge = not problems and ctx.model is not None
+    trace = []
+    if run_judge:
+        problems = judge(ctx.model, store, script, trace=trace)
+    meta = {"judge_attempted": run_judge, "verdicts": trace}
     if not problems:
-        return ToolResult(True, "Mọi câu đều được nguồn hỗ trợ.", data={"ok": True, "problems": []})
+        return ToolResult(True, "Không phát hiện lỗi qua các phép kiểm tra đã chạy. Cần đối chiếu nguồn.",
+                          data={"ok": True, "problems": [], **meta})
     lines = [f"- {p['part']}: {p['reason']}" for p in problems]
-    return ToolResult(True, "Các câu cần sửa:\n" + "\n".join(lines), data={"ok": False, "problems": problems})
+    return ToolResult(True, "Các câu cần sửa:\n" + "\n".join(lines), data={"ok": False, "problems": problems, **meta})
 
 
 SCRIPT_SCHEMA = {"type": "object", "required": ["title", "hook", "body", "cta", "caption", "hashtags"], "properties": {

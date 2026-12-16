@@ -70,6 +70,24 @@ class DataTest(unittest.TestCase):
         self.assertEqual({s["id"]: s["cited"] for s in detail["sources"]}, {"S1": True, "S2": False})
         self.assertEqual(detail["files"]["video.mp4"], f"/files/{self.run.name}/topic-1/video.mp4")
 
+    def test_checked_draft_and_legacy_script_are_not_confused(self):
+        topic = self.run / "topic-1"
+        detail = data.topic_detail(self.run, 1)
+        self.assertIsNone(detail["unchecked_sourced_lines"])
+        self.assertEqual(detail["draft_lines"], [])
+        old = json.loads((topic/"script.json").read_text("utf-8"))
+        old["hook"]["text"] = "Bản nháp ban đầu."
+        (topic/"draft.json").write_text(json.dumps(old),encoding="utf-8")
+        info = json.loads((topic/"verified.json").read_text("utf-8"))
+        info.update(selected_round=2,judge_incomplete=True,unchecked_sourced_lines=["hook"])
+        (topic/"verified.json").write_text(json.dumps(info),encoding="utf-8")
+        result = data.topic_detail(self.run,1)
+        self.assertEqual(result["draft_lines"][0]["text"],"Bản nháp ban đầu.")
+        self.assertEqual(result["lines"][0]["text"],"Giá vàng tăng.")
+        self.assertEqual(result["unchecked_sourced_lines"],["hook"])
+        self.assertTrue(result["judge_incomplete"])
+        self.assertEqual(result["selected_round"],2)
+
     def test_run_events_pages_by_line(self):
         first = data.run_events(self.root, self.run.name, after=0, limit=2)
         self.assertEqual(first["next"], 2)

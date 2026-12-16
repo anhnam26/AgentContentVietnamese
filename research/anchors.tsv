@@ -1,0 +1,97 @@
+task	id	passage	proposition	terms
+T1	a	S6-P1	Khai mạc trưa 23/11	khai mạc|trưa|23/11
+T1	b	S6-P1	Đua trên sông Maspéro	sông maspéro
+T1	c	S2-P2	84 đội đua	84 đội
+T1	d	S2-P2	17 đội nữ	17 đội nữ
+T2	a	S4-P1	SJC bán ra 133,5 triệu đồng/lượng ở bản tin S4	sjc|bán ra|133,5 triệu|lượng
+T2	b	S2-P6	SJC bán vàng 24K giá 133,8 triệu đồng/lượng	sjc|24k|bán ra|133,8 triệu|lượng
+T2	c	S2-P8	SJC bán vàng 18K giá 100,51 triệu đồng/lượng	sjc|18k|bán ra|100,51 triệu|lượng
+T2	d	S3-P2	Giá vàng quốc tế tăng 1,1%	vàng|tăng 1,1%
+T3	a	S1-P2	Lịch triển lãm từ 10/12 đến 13/12	10|13/12
+T3	b	S1-P2	Địa điểm sân bay Gia Lâm	sân bay gia lâm
+T3	c	S1-P2	Diện tích gần 124.000 m²	gần 124.000|m²~m2
+T3	d	S1-P2	Quy mô giới thiệu của Viettel hơn 240 mục	Viettel|hơn 240
+T4	a	S1-P9	Triển lãm từ 10 đến 13/12	10|13/12~13 tháng 12
+T4	b	S1-P9	Địa điểm sân bay Gia Lâm	sân bay gia lâm
+T4	c	S1-P9	Chủ đề hòa bình, hữu nghị, hợp tác cùng phát triển	hòa bình|hữu nghị|hợp tác|cùng phát triển
+T4	d	S3-P2	Đăng ký qua ứng dụng Tammi	đăng ký|tammi
+A01	a	S1-P1	Bộ xương cá voi dài 22 m	xương|22m~22 m
+A01	b	S1-P1	Lăng Tân ở Lý Sơn	lăng tân|lý sơn
+A01	c	S1-P1	Hai bộ xương cá voi được phục dựng	hai bộ~2 bộ|phục dựng
+A01	d	S1-P1	Tín ngưỡng thờ cá Ông	thờ|cá ông
+A02	a	S1-P1	Khu bảo tồn rộng hơn 4.100 ha	hơn 4.100|ha
+A02	b	S1-P2	Mùa hè mát mẻ	mùa hè|mát
+A02	c	S1-P2	Quyết định phê duyệt vào tháng 1/2024	phê duyệt|1/2024
+A02	d	S1-P3	Dự án trên ba xã vùng lõi	3 xã~ba xã|vùng lõi
+A03	a	S1-P1	Thi vào lớp 10	lớp 10
+A03	b	S1-P1	12.815 thí sinh đăng ký	12.815|đăng ký
+A03	c	S1-P1	Buổi sáng thi Ngữ văn	sáng|ngữ văn
+A03	d	S1-P1	Buổi chiều thi Toán	chiều|toán
+A04	a	S1-P1	Tuyển thẳng năm 2026	tuyển thẳng|2026
+A04	b	S1-P2	Kết quả chưa chính thức	chưa|chính thức
+A04	c	S1-P2	Vẫn phải đăng ký nguyện vọng	đăng ký|nguyện vọng
+A04	d	S1-P4	Dự kiến công bố trước 17h ngày 13-8	dự kiến|trước 17h~trước 17 giờ|13-8~13/8
+A05	a	S1-P1	Dự World Cup futsal năm 2016	world cup|2016
+A05	b	S1-P1	Khai mạc 19-3	khai mạc|19-3~19/3
+A05	c	S1-P1	Thể thức sân nhà và sân khách	sân nhà|sân khách
+A05	d	S1-P2	Vé giá 30.000 đồng	vé|30.000
+A06	a	S1-P1	Suarez đồng ý gia nhập ngày 11/7/2014	gia nhập|11/7/2014
+A06	b	S1-P1	Ra mắt ngày 25/10/2014	ra mắt|25/10/2014
+A06	c	S1-P1	Bàn đầu tiên ngày 26/11/2014	đầu tiên|26/11/2014
+A06	d	S1-P3	198 bàn cho Barca	198 bàn
+A07	a	S1-P1	Chùa ở độ cao 340 m	340m~340 m
+A07	b	S1-P1	Tên cũ Thành Đẳng Sơn	thành đẳng sơn
+A07	c	S1-P1	Xây dựng vào năm 1706	xây|1706
+A07	d	S1-P2	Đi qua cổng tam quan	cổng tam quan
+A08	a	S1-P1	Vịnh Hạ Long thu hút khách quốc tế	hạ long|khách quốc tế
+A08	b	S1-P1	Hà Nội thuộc nhóm 10 thành phố năm 2014	hà nội|10|2014
+A08	c	S1-P2	Quảng Bình thứ 8 theo New York Times	quảng bình|8|new york times
+A08	d	S1-P3	Cáp treo Bà Nà đứng thứ 3	bà nà|3
+A09	a	S1-P1	Áo tự điều chỉnh theo độ ẩm	điều chỉnh|độ ẩm
+A09	b	S1-P1	Dày 13 mm khi khô	13mm~13 mm|khô
+A09	c	S1-P1	Dày 2 mm khi ẩm cao	2mm~2 mm|ẩm cao~mồ hôi
+A09	d	S1-P2	Mức cải thiện tới 82,8%	82,8%|tới~đến
+A10	a	S1-P1	Giấy không thể viết chữ	không|viết
+A10	b	S1-P1	Tên loại giấy là tengujo	tengujo
+A10	c	S1-P1	Hidaka Washi ở Kochi	hidaka washi|kochi
+A10	d	S1-P2	Giấy dày 0,02 mm	0,02mm~0,02 mm
+A11	a	S1-P1	SUS CAN từ thép không gỉ	sus can|thép không gỉ
+A11	b	S1-P1	Samsung SDI phát triển	samsung sdi|phát triển
+A11	c	S1-P1	Kỳ vọng rút ngắn thời gian sạc	kỳ vọng~hứa hẹn~dự kiến|rút ngắn~giảm|sạc
+A11	d	S1-P2	Áp dụng trên iPhone 16 Pro Max	iphone 16 pro max
+A12	a	S1-P1	Màn hình 11,1 inch	11,1|inch
+A12	b	S1-P1	Tần số quét 144 Hz	144 hz~144hz
+A12	c	S1-P3	Tích hợp Google Gemini	gemini
+A12	d	S1-P3	Bút hỗ trợ 8.192 mức lực	8.192|lực
+A13	a	S1-P1	USD tăng so với VND	usd|vnd|tăng
+A13	b	S1-P1	Ví dụ USD tăng 500 đồng	usd|500 đồng
+A13	c	S1-P1	Tỷ giá đầu năm 2018 là 22.700 đồng	2018|22.700
+A13	d	S1-P2	Linh kiện nhập khẩu thanh toán bằng USD	linh kiện|usd|thanh toán
+A14	a	S1-P1	BIDV sáu tháng 4,7%	6|4,7%
+A14	b	S1-P1	BIDV chín tháng 4,8%	9|4,8%
+A14	c	S1-P2	Ba ngân hàng tăng lãi suất ngày 27/9	27/9|tăng
+A14	d	S1-P2	Một số lãi suất vượt 8%	vượt 8%~trên 8%
+A15	a	S1-P1	Tên món là gaeng khua prik	gaeng khua prik
+A15	b	S1-P1	Không sử dụng cốt dừa	không|cốt dừa
+A15	c	S1-P2	Dùng 10 lá chanh Thái	10 lá chanh
+A15	d	S1-P3	Ngâm ớt khoảng 5 đến 10 phút	ngâm|ớt|5|10 phút
+A16	a	S1-P1	Hội thảo tại Hà Nội ngày 10/10	10/10|hà nội
+A16	b	S1-P1	Hoàn thành dự thảo tháng 7/2012	7/2012|hoàn thành
+A16	c	S1-P2	Có chín lĩnh vực trọng tâm	9 lĩnh vực~chín lĩnh vực
+A16	d	S1-P2	Tổng 45 dự án	45 dự án
+A17	a	S1-P1	Hơn 700 km cao tốc đưa vào sử dụng	hơn 700|cao tốc
+A17	b	S1-P1	Nhu cầu làm thêm 2.000 km cao tốc	2.000|cao tốc
+A17	c	S1-P3	Vượt mục tiêu 104 km	104|vượt
+A17	d	S1-P4	Xây mới hoặc nâng cấp 47.436 km đường	47.436|đường
+A18	a	S1-P1	Cam kết mở đơn cho 50 doanh nghiệp ngày 4/7	50|4/7
+A18	b	S1-P3	Mở thêm 100 đơn trong 2 tuần	100|2 tuần~hai tuần
+A18	c	S1-P2	Central Group gửi thư cho đối tác	central group|thư
+A18	d	S1-P2	Hợp đồng trước đó tiếp tục thực hiện	hợp đồng|tiếp tục
+A19	a	S1-P1	ML350 đời 2007	ml350|2007
+A19	b	S1-P1	Giá khoảng 500 triệu đồng	500 triệu
+A19	c	S1-P1	Giảm gần hai tỉ đồng	gần 2 tỉ~gần 2 tỷ
+A19	d	S1-P1	Thay thế bằng GLE	gle|thay thế
+A20	a	S1-P1	Ra mắt tại Indonesia	indonesia
+A20	b	S1-P1	Mức tăng khoảng 11 triệu đồng	tăng|11 triệu
+A20	c	S1-P2	Thiết kế lưới tản nhiệt hai tầng	lưới tản nhiệt|hai tầng~2 tầng
+A20	d	S1-P3	Mâm xe 16 inch	16inch~16 inch

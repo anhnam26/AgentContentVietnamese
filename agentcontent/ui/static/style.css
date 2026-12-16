@@ -175,6 +175,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--blue); outline-
 .script { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
 .script li { position: relative; padding: .6rem .8rem .6rem 4.6rem; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 8px; }
 .script li.warn { border-left-color: var(--amber); }
+.script li.neutral { border-left-color: var(--line); }
+.before-script { margin: .85rem 0; }
+.before-script summary { font-weight: 600; cursor: pointer; margin-bottom: .65rem; }
 .script .part { position: absolute; left: .7rem; top: .7rem; font: 700 .68rem var(--mono); color: var(--muted); }
 .script p { margin: 0 0 .3rem; }
 .chips { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
@@ -238,6 +241,21 @@ dialog::backdrop { background: rgba(22, 21, 15, .55); backdrop-filter: blur(2px)
   .runlist, .media { position: static; }
   .media { max-width: 340px; }
   nav { overflow-x: auto; }
+}
+@media (max-width: 900px) {
+  .topbar { flex-wrap: wrap; gap: .6rem; padding: .6rem .8rem; position: static; }
+  .brand { flex: 1; }
+  .brand small { display: none; }
+  nav { flex: 0 0 100%; order: 2; }
+  nav button { flex: none; white-space: nowrap; }
+  .jobchip { max-width: 26vw; }
+  .split, .grid2, .topicgrid, .barrow, .cards { grid-template-columns: minmax(0, 1fr); }
+  .detail, .topicgrid > *, .panel, .card, .runitem div { min-width: 0; overflow-wrap: anywhere; }
+  .panel, main { padding: .8rem; }
+  .runlist { max-height: 36vh; }
+  .media { width: 100%; }
+  .barrow { gap: .25rem; }
+  .phasebar { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

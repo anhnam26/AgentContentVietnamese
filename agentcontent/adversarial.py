@@ -151,7 +151,8 @@ def run(rows, tasks, judge_model, seed=20261212, log=print):
                 failed = any(p["part"] == "judge" for p in verdict)
                 cases.append({"task": row["task"], "part": line["part"], "category": category,
                               "original": line["text"], "text": text, "sources": line["sources"],
-                              "static_caught": static, "judge_caught": None if failed else bool(verdict)})
+                              "static_caught": static,
+                              "judge_caught": None if failed or judge_model is None else bool(verdict)})
     log(f"  Đã kiểm tra {len(cases)} câu (gốc + biến đổi)")
     return cases
 
@@ -164,17 +165,19 @@ def summarize(cases):
             continue
         judged = [c for c in group if c["judge_caught"] is not None]
         summary.append({"category": category, "cases": len(group),
-                        "static": sum(c["static_caught"] for c in group),
+                        "static": sum(c["static_caught"] for c in group), "judged": len(judged),
+                        "either_observed": sum(c["static_caught"] or c["judge_caught"] is not None for c in group),
                         "judge": sum(c["judge_caught"] for c in judged),
                         "either": sum(c["static_caught"] or bool(c["judge_caught"]) for c in group)})
     return summary
 
 
 def markdown(summary, judge_name):
-    lines = [f"Giám khảo: {judge_name}. Với câu gốc, số bị bắt là số lần bác nhầm (càng thấp càng tốt).", "",
+    lines = [f"Giám khảo: {judge_name}. Mẫu số chỉ tính kết quả quan sát được. Các câu gốc và biến thể "
+             "cần được kiểm tra nhãn độc lập trước khi diễn giải tỷ lệ bác bỏ.", "",
              "| Loại | Số câu | Kiểm tra tĩnh bắt | Giám khảo bắt | Hai tầng bắt |", "|---|---|---|---|---|"]
     for row in summary:
         n = row["cases"]
-        lines.append(f"| {LABELS[row['category']]} | {n} | {row['static']} ({row['static'] / n:.0%}) | "
-                     f"{row['judge']} ({row['judge'] / n:.0%}) | {row['either']} ({row['either'] / n:.0%}) |")
+        lines.append(f"| {LABELS[row['category']]} | {n} | {row['static']}/{n} | "
+                     f"{row['judge']}/{row['judged']} | {row['either']}/{row['either_observed']} |")
     return "\n".join(lines)

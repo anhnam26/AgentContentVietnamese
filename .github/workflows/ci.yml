@@ -26,7 +26,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyarrow coverage ruff
       - name: Ruff (E4, E7, E9, F)
-        run: ruff check --select E4,E7,E9,F agentcontent tests
+        run: ruff check --select E4,E7,E9,F agentcontent tests research
       - name: Kiểm thử và độ phủ
         run: |
           coverage run --source=agentcontent -m unittest discover -s tests -t .

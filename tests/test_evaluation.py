@@ -14,7 +14,7 @@ from tests.test_workflow import NOTES, OK, SCRIPT, URL, profile
 ALL_SUPPORTED = [OK] * 5
 
 
-class EvaluationTests(unittest.TestCase):
+class EvaluationFixture:
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -29,6 +29,8 @@ class EvaluationTests(unittest.TestCase):
                                         for i, (c, p) in enumerate(NOTES, 1)])
         self.root = root
 
+
+class EvaluationTests(EvaluationFixture, unittest.TestCase):
     def test_snapshot_round_trip(self):
         written = evaluation.snapshot(self.root / "runs" / "run1", self.root / "tasks")
         self.assertEqual([p.name for p in written], ["run1-topic-1.json"])

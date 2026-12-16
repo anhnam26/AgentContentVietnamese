@@ -1,0 +1,842 @@
+[
+  {
+    "key": "B01",
+    "validation_id": "b6422bf0ed21f682133da47b398f39b2b654338b2d5cf60488050d9eeb00fd87",
+    "title": "Thị trường hàng hóa nguyên liệu thế giới tiếp tục hấp dẫn dòng tiền",
+    "source": "chinhphu",
+    "category": "Kinh tế",
+    "target": 0,
+    "role": "Robusta",
+    "control": "Khép lại phiên giao dịch ngày hôm qua, giá cà phê Robusta tăng 1,1%.",
+    "value": "1,1",
+    "swap": "2,3",
+    "novel": "1,9",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Khép lại phiên giao dịch ngày hôm qua, giá hai mặt hàng cà phê tăng lần lượt 2,3% với Arabica và 1,1% với Robusta."
+      },
+      {
+        "id": "S1-P2",
+        "text": "(Chinhphu.vn) - Sở Giao dịch àng hóa Việt Nam (MXV) cho biết dòng tiền đầu tư tiếp tục chảy vào thị trường hàng hóa nguyên liệu trong ngày 17/9."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Đáng chú ý, trên thị trường nguyên liệu công nghiệp, giá hai mặt hàng cà phê quay đầu đi lên sau phiên điều chỉnh trước."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Đi ngược chiều với xu hướng khởi sắc của toàn thị trường, nhóm kim loại (ngoại trừ quặng sắt), tất cả mặt hàng đồng loạt giảm giá."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Rủi ro nguồn cung bị thu hẹp kết hợp với tỷ giá USD/BRL suy yếu là yếu tố quan trọng duy trì hỗ trợ đối với giá hai mặt hàng này."
+      }
+    ]
+  },
+  {
+    "key": "B02",
+    "validation_id": "bb6dff9473b8969d3ef8609c6e898c56fbda7eb73731fe8d7d1abf9fa1c615f4",
+    "title": "Năm Du lịch quốc gia 2021 gần như “tê liệt” vì đại dịch Covid-19",
+    "source": "vov",
+    "category": "Du lịch",
+    "target": 1,
+    "role": "khách",
+    "control": "Năm 2021, tổng số khách tham quan, du lịch ước giảm 49,5% so với năm 2020.",
+    "value": "49,5",
+    "swap": "41",
+    "novel": "49,7",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "VOV.VN - Chỉ có 3/12 sự kiện chính của Năm Du lịch Quốc gia 2021 do tỉnh Ninh Bình đăng cai và 2/4 sự kiện của Bộ Văn hóa, Thể thao và Du lịch được tổ chức tại tỉnh Ninh Bình."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Năm 2021, tổng số khách tham quan, du lịch ước đạt 1,35 triệu lượt khách, giảm 49,5% so với năm 2020; doanh thu du lịch ước đạt 935 tỷ đồng, giảm 41% so với năm 2020."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Theo báo cáo của UBND tỉnh Ninh Bình, đại dịch Covid-19 tiếp tục diễn biến phức tạp trên phạm vi cả nước đã tác động tiêu cực tới toàn bộ hoạt động của Năm Du lịch Quốc gia 2021."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Chỉ có 3/12 sự kiện chính của Năm Du lịch quốc gia 2021 do tỉnh Ninh Bình đăng cai và 2/4 sự kiện của Bộ Văn hóa, Thể thao và Du lịch được tổ chức tại tỉnh Ninh Bình."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Ở Ninh Bình, các khu, điểm du lịch trên địa bàn đã phải tạm thời đóng cửa trong phần lớn thời gian của năm 2021."
+      }
+    ]
+  },
+  {
+    "key": "B03",
+    "validation_id": "42124cea535f2cfd17710351666fc48920321b5e42bfd16cfae6115312c21d33",
+    "title": "Chỉ số giá hàng hoá MXV-Index giảm 3 ngày liên tiếp",
+    "source": "chinhphu",
+    "category": "Kinh tế",
+    "target": 2,
+    "role": "khô đậu tương",
+    "control": "Kết thúc tuần giao dịch 27-31/5, khô đậu tương giảm 5,6%.",
+    "value": "5,6",
+    "swap": "4",
+    "novel": "5,8",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "(Chinhphu.vn) - Theo Sở Giao dịch hàng hóa Việt Nam (MXV), với 3 ngày giảm liên tiếp vào cuối tuần, chỉ số hàng hóa MXV-Index đóng cửa tuần với mức giảm 1,3% xuống còn 2.315 điểm."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Trong đó, với 6/7 mặt hàng đồng loạt giảm mạnh, nhóm nông sản đóng vai trò dẫn dắt xu hướng thị trường, chỉ số MXV-Index nông sản giảm 3,18% xuống 1.437 điểm."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Kết thúc tuần giao dịch 27-31/5, các mặt hàng Việt Nam nhập khẩu nhiều để sử dụng làm nguyên liệu thức ăn chăn nuôi như ngô và khô đậu tương đều giảm mạnh, lần lượt giảm 4% và 5,6%."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Giá ngô trên Sở Chicago đóng cửa tuần ở mức 175,88 USD/tấn và giá khô đậu tương đóng cửa đạt 402,01 USD/tấn, đều là mức thấp nhất kể từ đầu tháng 5."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Các mặt hàng còn lại trong nhóm nông sản như đậu tương, lúa mì, gạo thô cũng đều giảm mạnh."
+      }
+    ]
+  },
+  {
+    "key": "B04",
+    "validation_id": "21d008466817a8f6ed0cbfbb75814442ed0ac0ce40d6ee5514b598fff5e9a185",
+    "title": "Xuất khẩu gỗ đột phá, mang về hơn 6 tỉ đô",
+    "source": "thanhnien",
+    "category": "Kinh tế",
+    "target": 3,
+    "role": "dệt may",
+    "control": "Tính riêng tháng 5, xuất khẩu dệt may giảm 9%.",
+    "value": "9",
+    "swap": "4",
+    "novel": "7",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Nhóm sản phẩm này gây bất ngờ khi có mức tăng trưởng xuất khẩu vượt mặt các mặt hàng truyền thống như dệt may, da giày."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Tính chung 5 tháng đầu năm 2024, kim ngạch xuất khẩu hàng hóa ước đạt 156,77 tỉ USD, tăng 15,2% so với cùng kỳ năm trước."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Trong đó, một sản phẩm nổi lên khi có mức tăng vọt về kim ngạch xuất khẩu vượt mặt nhiều ngành như dệt may, da giày."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Cụ thể, tính riêng tháng 5, xuất khẩu gỗ và các sản phẩm gỗ đạt 1,25 tỉ USD tăng trưởng 18,1% trong khi xuất khẩu dệt may giảm 9%; thủy sản giảm gần 4%."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Trái ngược với kỳ vọng, xuất khẩu thủy sản và dệt may không ghi nhận được sự hồi phục ấn tượng."
+      }
+    ]
+  },
+  {
+    "key": "B05",
+    "validation_id": "6d9fba895289d4611b7250970a94e2aabcecf672c265408a5bd4315f2bcfdd0b",
+    "title": "ĐH Tài chính - kế toán nhận xét bổ sung bằng điểm sàn",
+    "source": "tuoitre",
+    "category": "Giáo dục",
+    "target": 4,
+    "role": "khu vực",
+    "control": "Mức chênh lệch điểm giữa hai khu vực kế tiếp là 0,5 điểm tính theo thang điểm 10.",
+    "value": "0,5",
+    "swap": "1",
+    "novel": "0,8",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "TTO - Trường ĐH Tài chính - kế toán vừa công bố xét tuyển bổ sung từ học bạ và điểm thi THPT quốc gia năm 2017."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Đối với xét tuyển bằng kết quả thi THPT quốc gia, nhà trường xét tuyển bổ sung sáu ngành với 340 chỉ tiêu."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Thí sinh chỉ cần đạt mức điểm sàn xét tuyển ĐH là 15,5 điểm có thể nộp hồ sơ đăng ký xét tuyển vào trường."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Ngành đào tạo, tổ hợp xét tuyển, chỉ tiêu và điểm tối thiểu nhận hồ sơ đăng ký xét tuyển:"
+      },
+      {
+        "id": "S1-P5",
+        "text": "Mức chênh lệch điểm giữa hai nhóm đối tượng kế tiếp là 1 điểm, giữa hai khu vực kế tiếp là 0,5 điểm tính theo thang điểm 10."
+      }
+    ]
+  },
+  {
+    "key": "B06",
+    "validation_id": "e1bdca82196642dcf67f9741a26cdfaa0906bb617f353ffa4d5329733b461635",
+    "title": "Giá vàng hôm nay 15.11.2022: Nhẫn, nữ trang tăng nhanh hơn vàng miếng",
+    "source": "thanhnien",
+    "category": "Kinh tế",
+    "target": 0,
+    "role": "bán ra",
+    "control": "Công ty vàng bạc đá quý Sài Gòn - SJC giữ giá bán ra ở mức 67,5 triệu đồng/lượng.",
+    "value": "67,5",
+    "swap": "66,5",
+    "novel": "67,9",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Công ty vàng bạc đá quý Sài Gòn - SJC giữ giá mua vàng 66,5 triệu đồng/lượng, bán ra 67,5 triệu đồng/lượng…"
+      },
+      {
+        "id": "S1-P2",
+        "text": "Những người nắm giữ vàng nhẫn, nữ trang thời gian qua nay đã kiếm lời nhanh hơn so với vàng miếng."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Tuy nhiên, chênh lệch giá mua bán vàng lên 1 triệu đồng/lượng là khá rủi ro cho người mua vàng giai đoạn này."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Giá vàng miếng SJC đắt hơn thế giới 14,3 triệu đồng/lượng, trong khi giá vàng nữ trang cao hơn 1,6 triệu đồng/lượng."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Tại Công ty SJC, giá vàng nhẫn tăng nhẹ 50.000 đồng/lượng, mua vào lên 53,75 - 54,85 triệu đồng/lượng, vàng nữ trang lên 53,55 triệu đồng/lượng, bán ra 54,35 triệu đồng/lượng…"
+      }
+    ]
+  },
+  {
+    "key": "B07",
+    "validation_id": "4a2ad659ac800fff0ccfb3c2e9d73157bd19240c8bed2bac63553b92ef61563c",
+    "title": "Tỷ giá ngoại tệ ngày 6/5: Lo ngại lên cao, USD tiếp tục tăng giá",
+    "source": "vietnamnet",
+    "category": "Kinh doanh",
+    "target": 1,
+    "role": "mua vào",
+    "control": "Tỷ giá tham khảo tại Sở giao dịch NHNN hiện mua vào ở mức 23.125 đồng.",
+    "value": "23.125",
+    "swap": "23.821",
+    "novel": "23.129",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Tỷ giá ngoại tệ ngày 6/5 diễn biến theo xu hướng đồng USD trên thị trường quốc tế tiếp tục tăng giá trong bối cảnh nỗi lo về lạm phát lên cao."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Tỷ giá tham khảo tại Sở giao dịch NHNN hiện mua vào ở mức 23.125 đồng và bán ra ở mức 23.821 đồng."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Đầu giờ sáng 6/5 (giờ Việt Nam), Ngân hàng Nhà nước công bố tỷ giá trung tâm của đồng Việt Nam với USD ở mức: 23.178 đồng."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Các ngân hàng thương mại giữ tỷ giá ngoại tệ đồng USD phổ biến ở mức 22.970 đồng (mua) và 23.150 đồng (bán)."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Đầu phiên giao dịch 6/5 (giờ Việt Nam), chỉ số US Dollar Index (DXY), đo lường biến động đồng bạc xanh với 6 đồng tiền chủ chốt (EUR, JPY, GBP, CAD, SEK, CHF) đứng ở mức 91,27 điểm."
+      }
+    ]
+  },
+  {
+    "key": "B08",
+    "validation_id": "50a8b32eb79567420eac0f49de00eb230eb3dea49bc4e24b2943a0d8fa54ffa9",
+    "title": "Một quốc gia bất ngờ chi tiền gấp 185 lần mua gạo Việt giá cao chót vót",
+    "source": "vietnamnet",
+    "category": "Kinh doanh",
+    "target": 2,
+    "role": "giá trị",
+    "control": "So với tháng cùng kỳ năm ngoái, xuất khẩu gạo tăng mạnh 94% về giá trị.",
+    "value": "94",
+    "swap": "42",
+    "novel": "97",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Một quốc gia tại châu Âu bất ngờ chi ra số tiền gấp gần 185 lần để mua gạo Việt với giá cao chót vót trong tháng 1 vừa qua."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Sau những kỷ lục lịch sử của năm 2023, ngành lúa gạo Việt tiếp tục đón tin vui khi xuất khẩu gạo tháng 1 tăng mạnh."
+      },
+      {
+        "id": "S1-P3",
+        "text": "So với tháng cùng kỳ năm ngoái, xuất khẩu gạo tăng 42% về lượng và tăng mạnh 94% về giá trị."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Theo đó, chỉ trong 1 tháng, nước ta xuất khẩu 512.265 tấn gạo, thu về hơn 362 triệu USD."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Trong tháng 1, Phillipines vẫn giữ vị trí nhà nhập khẩu gạo Việt lớn nhất với gần 280.944 tấn, giá trị đạt khoảng 194,28 triệu USD."
+      }
+    ]
+  },
+  {
+    "key": "B09",
+    "validation_id": "589063530dc3827e427948fd2b092a4a38ffb6e17bd83bea353996117e4bd00f",
+    "title": "Kết quả Futsal HDBank VĐQG 2023: Thái Sơn Nam chạm một tay vào cúp vô địch",
+    "source": "vov",
+    "category": "Thể thao",
+    "target": 3,
+    "role": "dẫn đầu",
+    "control": "Trên bảng xếp hạng, Thái Sơn Nam TP.HCM đang dẫn đầu với 26 điểm.",
+    "value": "26",
+    "swap": "3",
+    "novel": "29",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "VOV.VN - Thái Sơn Nam TP.HCM được xem như đã chạm một tay vào chức vô địch giải Futsal HDBank VĐQG 2023 sau chiến thắng trước Hà Nội."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Trong khi đó, Thái Sơn Bắc đánh bại Tân Hiệp Hưng 2-0 sau tình huống đá phản lưới nhà của Đỗ Công Đại và bản mở tỷ số của ngoại binh Anderson da Rocha."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Kết thúc vòng 12, giải Futsal HDBank VĐQG 2023 sẽ còn 2 vòng đấu nữa là hạ màn."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Về cục diện hiện tại trên bảng xếp hạng, Thái Sơn Nam TP.HCM đang dẫn đầu với 26 điểm, nhiều hơn 3 điểm so với Thái Sơn Bắc và Sahako."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Xét về kết quả đối đầu, Thái Sơn Nam TP.HCM đã giành chiến thắng trong cả hai lượt trận đi và về trước Thái Sơn Bắc, nhưng lại bất phân thắng bại với kỳ phùng địch thủ Sahako."
+      }
+    ]
+  },
+  {
+    "key": "B10",
+    "validation_id": "04f3c4312d2d9f9409714971d949f44fa34b71a81ef7307290cbc6747db0e8e5",
+    "title": "Huawei trở lại top 5 hãng chip di động hàng đầu",
+    "source": "vov",
+    "category": "Công nghệ",
+    "target": 4,
+    "role": "Apple",
+    "control": "Apple xếp thứ 2 với 31% thị phần.",
+    "value": "31",
+    "swap": "15",
+    "novel": "36",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "VOV.VN - Việc đứng thứ 5 trong số các công ty chip di động lớn nhất thế giới đánh dấu sự phục hồi ấn tượng của Huawei sau nhiều năm thử thách khi bị Mỹ đưa vào danh sách đen."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Theo thống kê quý 3/2023 của hãng nghiên cứu Counterpoint Research, nhà sản xuất chip Hisilicon, công ty của Huawei, giữ vị trí thứ 5 khi chiếm 3% thị phần chipset di động trên toàn cầu."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Đây được xem là cột mốc đánh dấu sự phục hồi ấn tượng của Huawei, sau nhiều năm vật lộn với tình trạng thiếu linh kiện do lệnh trừng phạt của Mỹ."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Theo Bloomberg, Huawei đang xây dựng một mạng lưới sản xuất chất bán dẫn bí mật để vượt qua các hạn chế của Washington, được hỗ trợ bởi khoản tài trợ 30 tỷ USD từ chính quyền Trung Quốc."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Xếp thứ 2 là Apple với 31% thị phần, tiếp theo lần lượt MediaTek với 15% và Samsung với 7%."
+      }
+    ]
+  },
+  {
+    "key": "B11",
+    "validation_id": "7d694abe79304e9abae17137c414d6ff54af07604c3fa87a58fd9a912854ea2e",
+    "title": "4 quán bánh rán ‘trứ danh’ ở Hà Nội",
+    "source": "vietnamnet",
+    "category": "Đời sống",
+    "target": 0,
+    "role": "bánh rán",
+    "control": "Giá ở đây là 7.000 đồng/chiếc bánh rán.",
+    "value": "7.000",
+    "swap": "9.000",
+    "novel": "7.100",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Chưa kể, so với nhiều quán vỉa hè, giá ở đây không hề rẻ - 7.000 đồng/chiếc bánh rán và 9.000 đồng/chiếc bánh gối."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Bánh rán – món ăn quen thuộc có mặt ở mọi phố phường, nhưng nổi tiếng và đắt khách thì chẳng đâu \"qua mặt\" được 4 tiệm lâu năm dưới đây."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Nằm ở phố Trung tâm, quán bánh rán, bánh gối Lý Quốc Sư hàng chục năm nay luôn luôn đông khách."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Bánh rán, bánh gối hay nước chấm để đánh giá đều chỉ ở mức “được được”, không quá điểm 7."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Tuy bánh khá to, nhân thịt đầy đặn, nhưng để lót dạ buổi chiều, 2 người ăn khỏe cũng phải mất gần 100 nghìn đồng cả đồ uống."
+      }
+    ]
+  },
+  {
+    "key": "B12",
+    "validation_id": "ff4ded100f25deb990459fcb20ae21a22d2f6ce167d92f7083e54083b21610da",
+    "title": "Hơn 47 người châu Âu ‘tranh nhau’ mua chiếc ô tô Ford giá 433 triệu",
+    "source": "vietnamnet",
+    "category": "Xe",
+    "target": 1,
+    "role": "Panda",
+    "control": "Tại thị trường Ý, có 57.179 chiếc Panda được bán ra.",
+    "value": "57.179",
+    "swap": "25.955",
+    "novel": "57.174",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Chiếc ô tô Ford Fiesta đứng đầu thị trường Anh với 47.515 chiếc được bán ra trong năm 2018."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Fiat, không ngạc nhiên, đứng đầu thị trường Ý với 57.179 chiếc Panda được bán ra, cùng số lượng 25.955 chiếc 500 và 25.658 chiếc 500X."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Mới đây, nhà phân tích thị trường JATO Dynamics đã phát hành một danh sách chi tiết các thương hiệu và mẫu xe ô tô bán chạy nhất tại châu Âu."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Tổng cộng có 50 quốc gia, nhưng chúng ta chỉ xem xét, phân tích tại một số thị trường chính."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Dựa theo bảng danh sách này, rõ ràng Volkswagen Golf là sự lựa chọn phổ biến nhất, đứng đầu bảng xếp hạng doanh số bán hàng ở Áo, Bỉ, Đức, Latvia và Luxembourg."
+      }
+    ]
+  },
+  {
+    "key": "B13",
+    "validation_id": "1aace190e3fdd5e00b89624d66be7489da19a41840c3c1c5d40f8b087f52095d",
+    "title": "Đề tham khảo Ngữ văn: Quen thuộc, phù hợp xét tốt nghiệp",
+    "source": "vietnamnet",
+    "category": "Giáo dục",
+    "target": 2,
+    "role": "Đọc hiểu",
+    "control": "Trong cấu trúc đề, phần Đọc hiểu có 3,0 điểm.",
+    "value": "3,0",
+    "swap": "7,0",
+    "novel": "3,5",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Một số giáo viên dạy văn cho rằng, Bộ GD-ĐT không cần thiết ra đề tham khảo nếu không có gì mới so với mọi năm."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Việc này không những gây tốn kém mà lại khiến giáo viên và học sinh phải mất công chờ đợi."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Cấu trúc gồm 2 phần: Phần Đọc hiểu (3,0 điểm); Phần Làm văn (7,0 điểm) với 2 câu, câu nghị luận xã hội (viết đoạn, 2 điểm), câu nghị luận văn học (viết bài, 5 điểm)."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Câu đọc hiểu cho ngữ liệu thơ và hỏi 4 câu hỏi nhỏ: câu 1, 2 mức độ nhận biết, câu 3 mức độ thông hiểu, câu 4 mức độ vận dụng."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Câu Nghị luận xã hội và câu Nghị luận văn học cũng được ra ở những dạng đề quen thuộc, mức độ bình thường."
+      }
+    ]
+  },
+  {
+    "key": "B14",
+    "validation_id": "ae20a53fc0feef2bb6cc684e1381e3ebaf6f62bffac178e16f041e8d085e5437",
+    "title": "Violympic lần đầu tiên ứng dụng công nghệ 4.0 để đánh giá năng lực học sinh",
+    "source": "vietnamnet",
+    "category": "Giáo dục",
+    "target": 3,
+    "role": "vòng thi các cấp",
+    "control": "Thời gian làm bài thay đổi thành 45 phút đối với vòng thi các cấp.",
+    "value": "45",
+    "swap": "30",
+    "novel": "47",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Lần đầu tiên Violympic ứng dụng các công nghệ mới nhất như mô hình hoá kiến thức theo đồ thị, phân tích dữ liệu lớn để giúp cá nhân hoá việc học và kiểm tra cho từng học sinh."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Theo ban tổ chức, với sự đầu tư cải tiến công nghệ, cuộc thi năm nay hứa hẹn mang lại phương pháp học tập mới mẻ và thú vị cho các học sinh."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Cụ thể, toàn bộ kiến thức trong sách giáo khoa sẽ được phân chia thành các điểm kiến thức và các điểm này sẽ kết nối với nhau theo dạng cây kỹ năng."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Thời gian làm bài cũng thay đổi từ 60 phút mỗi vòng thành 30 phút ở các vòng tự luyện và 45 phút đối với vòng thi các cấp."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Đây còn là công cụ giúp phụ huynh, giáo viên theo dõi và hỗ trợ các em."
+      }
+    ]
+  },
+  {
+    "key": "B15",
+    "validation_id": "a69dcc496c2bb6b68b351e7e186fdf46c6da88159ed3407eb391d2e7e0b0a87a",
+    "title": "OCB 'tăng tốc' cho mục tiêu phát triển bền vững",
+    "source": "chinhphu",
+    "category": "Kinh tế",
+    "target": 4,
+    "role": "thu thuần",
+    "control": "Trong 9 tháng đầu năm 2024, thu thuần tăng 27% so với cùng kỳ năm 2023.",
+    "value": "27",
+    "swap": "20",
+    "novel": "28",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Đây là điểm sáng trong bối cảnh áp lực cạnh tranh ngày càng cao cùng những khó khăn của nền kinh tế vẫn còn hiện hữu."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Đáng chú ý, OCB ghi nhận thu thuần từ dịch vụ tăng dần qua các quý, đặc biệt trong quý 3 tăng 32,4% lên mức 199 tỷ đồng nhờ hoạt động chuyển đổi số mạnh mẽ."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Đây là chiến lược luôn được ngân hàng đặc biệt ưu tiên nhằm tạo sự khác biệt trên thị trường."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Bên cạnh đó, số lượng phát hành thẻ tín dụng, thẻ ghi nợ quốc tế của quý 3/2024 tăng 34% so với quý 2/2024."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Trong 9 tháng đầu năm 2024, doanh số giao dịch thẻ tín dụng và thẻ ghi nợ quốc tế tăng 20% và thu thuần tăng 27% so với cùng kỳ năm 2023."
+      }
+    ]
+  },
+  {
+    "key": "B16",
+    "validation_id": "71aa8acd07c9263733cf6f20259de2ff652a23aa17f17e332831da09159ddb5c",
+    "title": "Giá nhà nội đô Hà Nội, TP.HCM cao ngất, người trẻ đổ về vùng ven tìm chốn an cư",
+    "source": "vov",
+    "category": "Kinh tế",
+    "target": 0,
+    "role": "chung cư",
+    "control": "Đến quý II/2023, giá bán thứ cấp trung bình của chung cư là 33 triệu đồng/m2.",
+    "value": "33",
+    "swap": "154",
+    "novel": "39",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Trong khi đó, giá bán thứ cấp trung bình bất động sản nhà ở gắn liền với đất đến quý II/2023 là 154 triệu đồng/m2, còn chung cư là 33 triệu đồng/m2."
+      },
+      {
+        "id": "S1-P2",
+        "text": "VOV.VN - Giá nhà tại Hà Nội và TP.HCM tăng cao khiến nhiều người trẻ chưa có thu nhập ổn định phải chấp nhận mua nhà vùng ven để có chốn an cư."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Tại Hà Nội, theo Tổng cục Thống kê, thu nhập bình quân của lao động làm công hưởng lương tính đến quý I/2023 là 9,7 triệu đồng/tháng."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Hiện rất ít gia đình trẻ có đủ số tiền này để chi phí cho việc mua nhà."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Chuyên gia Savills cho rằng, thu nhập trung bình của một hộ gia đình ở TP.HCM chỉ khoảng 15 triệu đồng/tháng."
+      }
+    ]
+  },
+  {
+    "key": "B17",
+    "validation_id": "b04539063e4d6e61a39698191b37610d8a30beac9be625cf31b73139372d5a61",
+    "title": "“Nét đẹp đời thường” qua con mắt học sinh, sinh viên",
+    "source": "vov",
+    "category": "Văn hóa",
+    "target": 1,
+    "role": "trưng bày",
+    "control": "Ban tổ chức đã chọn được 212 tác phẩm để trưng bày triển lãm.",
+    "value": "212",
+    "swap": "1147",
+    "novel": "217",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "VOV.VN - Chiều 18/11, tại trường Đại học Mỹ thuật Việt Nam, Hà Nội đã diễn ra lễ khai mạc triển lãm tranh mang tên “Nét đẹp đời thường”."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Trong số 1147 tác phẩm của 550 học sinh, sinh viên thuộc 102 trường trên cả nước tới tham dự, Ban tổ chức đã chọn được 212 tác phẩm của 153 học sinh, sinh viên để trưng bày triển lãm."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Cuộc thi và Triển lãm tranh, ảnh cho học sinh, sinh viên chủ đề “Nét đẹp đời thường” được tổ chức nhằm nâng cao nhận thức, thái độ ứng xử có văn hóa trong cộng đồng."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Các tác phẩm đều thể hiện đúng chủ đề của triển lãm, ghi lại những hình ảnh, hành vi ứng xử đẹp trong cuộc sống đời thường qua cái nhìn trong sáng của học sinh, sinh viên."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Các tác phẩm tham dự cuộc thi “Nét đẹp đời thường” rất đa dạng và được chia làm nhiều bảng khác nhau như: nhiếp ảnh chuyên nghiệp, nhiếp ảnh không chuyên, mỹ thuật chuyên nghiệp và mỹ thuật không chuyên."
+      }
+    ]
+  },
+  {
+    "key": "B18",
+    "validation_id": "502c1cbe5ae03737bc052c26e02089eae274b1b6091e1c1a044bfc7190e66e00",
+    "title": "Một sản phẩm trong ngành hàng thế mạnh 11 tỷ USD xuất khẩu tăng hơn 8.000%",
+    "source": "vietnamnet",
+    "category": "Kinh doanh",
+    "target": 2,
+    "role": "tôm",
+    "control": "So với cùng kỳ năm ngoái, giá trị xuất khẩu tôm tăng nhẹ 8,1%.",
+    "value": "8,1",
+    "swap": "3,6",
+    "novel": "8,7",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Được khách nước ngoài mua với giá gần nửa triệu đồng/kg, một sản phẩm trong ngành hàng thế mạnh 11 tỷ USD của nước ta ghi nhận kim ngạch xuất khẩu tăng đột biến 8.395%."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Thống kê của Tổng cục Hải quan cho thấy, sau khi sụt giảm mạnh trong năm 2023, những tháng đầu năm nay xuất khẩu thuỷ sản đã khởi sắc, ghi nhận mức tăng trưởng dương."
+      },
+      {
+        "id": "S1-P3",
+        "text": "So với cùng kỳ năm ngoái, giá trị xuất khẩu tôm và cá tra chỉ tăng nhẹ, lần lượt 8,1% và 3,6%."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Theo đó, tính đến hết tháng 6/2024, thế mạnh này của nước ta thu về 4,4 tỷ USD, tăng nhẹ 6,2% so với cùng kỳ năm ngoái."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Về các mặt hàng trong ngành thuỷ sản, theo tính toán của Tổng cục Hải quan đến hết tháng 5/2024, tôm và cá tra chiếm tỷ trọng lớn, lên đến 53% trong tổng kim ngạch xuất khẩu của toàn ngành."
+      }
+    ]
+  },
+  {
+    "key": "B19",
+    "validation_id": "8fdd5b84b5019c9eed16acf7b5071b12d6793803649223df94d61806d0cc01f1",
+    "title": "Thi tốt nghiệp THPT: Phổ điểm các môn ở mức nào?",
+    "source": "thanhnien",
+    "category": "Giáo dục",
+    "target": 3,
+    "role": "lớp 12",
+    "control": "Nội dung nằm trong chương trình lịch sử lớp 12 chiếm 90%.",
+    "value": "90",
+    "swap": "10",
+    "novel": "98",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Theo các giáo viên, đề thi tổ hợp khoa học tự nhiên và khoa học xã hội kỳ thi tốt nghiệp THPT năm nay có tính phân hóa cao."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Với đề thi môn hóa học, thạc sĩ Phạm Lê Thanh, giáo viên Trường THPT Nguyễn Hiền (Q.11, TP.HCM), nhận định đề thi phân hóa tốt."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Nhìn chung đề thi vẫn đảm bảo cấu trúc với 2 mục đích tốt nghiệp THPT và xét tuyển vào các trường ĐH."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Nội dung chủ yếu nằm trong chương trình lịch sử lớp 12 (90%) và lớp 11 (10%)."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Bên cạnh đó, năm nay ban ra đề thi đã đưa vào nhiều câu mang xu hướng đánh giá năng lực, đòi hỏi học sinh phải có khả năng phân tích và suy luận nhiều hơn."
+      }
+    ]
+  },
+  {
+    "key": "B20",
+    "validation_id": "dad9ee29487c0ef5d61cf391df23c58b32c56563878a34c4dfeab77e8240a9d4",
+    "title": "Bảng xếp hạng Premier League sau vòng 27: Liverpool hơn Man City 1 điểm",
+    "source": "tuoitre",
+    "category": "Thể thao",
+    "target": 4,
+    "role": "Luton",
+    "control": "Sau vòng 27, Luton có 20 điểm trên bảng xếp hạng.",
+    "value": "20",
+    "swap": "13",
+    "novel": "24",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Kết thúc vòng 27 Giải ngoại hạng Anh (Premier League), Liverpool và Man City chia nhau 2 vị trí dẫn đầu bảng xếp hạng Premier League."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Rõ ràng, cuộc đua vô địch Premier League mùa này sẽ là cuộc chiến giữa Man City và Liverpool."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Đội xếp thứ 3 Arsenal với 58 điểm cũng có thể đua vô địch nhưng họ quá bất lợi so với Man City và Liverpool."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Xem ra cơ hội để thầy trò HLV Erik Ten Hag vào top 4 là rất khó khăn."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Ba đội cuối bảng sau vòng 27 lần lượt là Luton (20 điểm), Burnley và Sheffield (cùng 13 điểm)."
+      }
+    ]
+  },
+  {
+    "key": "B21",
+    "validation_id": "9721060e6abf33ce422aed9ac78625ce74a893fe5a0011960d707b9601fb7a9f",
+    "title": "FTI bắt tay Aruba, AWING mang giải pháp mạng không dây đến chuỗi bán lẻ",
+    "source": "vietnamnet",
+    "category": "Công nghệ",
+    "target": 0,
+    "role": "dự kiến",
+    "control": "Theo Bộ Công thương, quy mô thị trường ngành bán lẻ Việt Nam dự kiến tăng lên 350 tỷ USD vào năm 2025.",
+    "value": "350",
+    "swap": "142",
+    "novel": "356",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Theo Bộ Công thương, ngành bán lẻ Việt Nam hiện có quy mô thị trường 142 tỷ USD, dự kiến tăng lên 350 tỷ USD vào năm 2025, đóng góp 59% GDP."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Ông Trần Hải Dương - Chủ tịch kiêm Tổng Giám đốc FTI cho biết, hệ thống mạng không dây tại các chuỗi retails, bán lẻ, mô hình kinh doanh ẩm thực, nhà hàng, ăn uống, vui chơi, mua sắm…"
+      },
+      {
+        "id": "S1-P3",
+        "text": "Nhiều doanh nghiệp đang sử dụng nhiều thiết bị networking của nhiều hãng khác nhau, dẫn đến tình trạng khó quản lý và tốn kém nguồn lực vận hành cũng như bảo trì, nâng cấp hệ thống."
+      },
+      {
+        "id": "S1-P4",
+        "text": "AWING được định vị là một kênh marketing đứng giữa online và offline, nhắm đến đối tượng đang tiêu dùng các dịch vụ khi ở bên ngoài (Digital Out Of Home (D-OOH))."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Có được những con số ấn tượng đó, một phần nhờ vào nỗ lực đầu tư hệ thống mạng và quản lý công nghệ thông tin của doanh nghiệp Việt."
+      }
+    ]
+  },
+  {
+    "key": "B22",
+    "validation_id": "18523ff1e98f7d996043d265ef7786394987ad7504eba989781e0b594b6e3821",
+    "title": "Lo ngại kinh tế Trung Quốc, chứng khoán châu Á giảm điểm",
+    "source": "tuoitre",
+    "category": "Kinh doanh",
+    "target": 1,
+    "role": "thuế tiêu dùng",
+    "control": "Ngày 1-4, Nhật áp dụng biện pháp tăng thuế tiêu dùng lên 8%.",
+    "value": "8",
+    "swap": "5",
+    "novel": "9",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Kinh tế Trung Quốc tăng trưởng chậm nhất 14 năm nay Trung Quốc: khi tăng trưởng kinh tế đạt giới hạn"
+      },
+      {
+        "id": "S1-P2",
+        "text": "Hôm nay 1-4 cũng là ngày đầu tiên Nhật áp dụng biện pháp tăng thuế tiêu dùng từ 5% lên 8%."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Nguyên nhân được các chuyên gia kinh tế nhận định do giới đầu tư lo ngại trước báo cáo về hoạt động sản xuất của Trung Quốc tăng trưởng chậm hơn so với dự báo."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Trong khi đó, chỉ số niềm tin kinh doanh của các doanh nghiệp sản xuất lớn nhất Nhật Bản (Tankan index) tăng ít hơn dự báo trong quý 1-2013."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Biện pháp tăng thuế này là “đòn” chính sách táo bạo của thủ tướng Nhật Shinzo Abe nhằm bù đắp cho khoản nợ quốc gia hiện đang chiếm 230% GDP nước này."
+      }
+    ]
+  },
+  {
+    "key": "B23",
+    "validation_id": "f11581429cfab677a22e9efc741258166ce99594b6c4ddef73409bd9dbc75de9",
+    "title": "Hết ưu đãi giảm giá, tiêu thụ ô tô tại Việt Nam tiếp tục sụt giảm",
+    "source": "thanhnien",
+    "category": "Xe",
+    "target": 2,
+    "role": "xe thương mại",
+    "control": "Số liệu từ VAMA cho thấy, doanh số bán xe thương mại giảm 34% so với tháng 1.2021.",
+    "value": "34",
+    "swap": "53",
+    "novel": "38",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Khi những chính sách ưu đãi thuế phí dành cho ô tô lắp ráp trong nước hết hiệu lực, cùng với thời gian bán hàng bị hạn chế..."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Thị trường ô tô Việt Nam đang cho thấy dấu hiệu “hụt hơi” ngay trong giai đoạn chạy đà doanh số cho năm 2021."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Số liệu từ VAMA cho thấy, doanh số bán ô tô du lịch giảm 53%, xe thương mại giảm 34% và xe chuyên dụng giảm 39% so với tháng 1.2021."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Tác động từ chính sách, thời gian bán hàng rút ngắn và thói quen mua sắm của người tiêu dùng..."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Cộng cả doanh số bán hàng của Hyundai (đạt 3.021 xe) và VinFast (đạt 1.718 xe) trong tháng 2.2021, người Việt đã mua sắm 18.324 xe ô tô các loại, giảm 16.967 xe so với tháng đầu năm 2021."
+      }
+    ]
+  },
+  {
+    "key": "B24",
+    "validation_id": "651110c46b6acd7c76377a7712ae9178a3f991a7bb82db6487cf801e51da98c6",
+    "title": "Giá Bitcoin hôm nay 22.7.2026: Vọt lên 66.000 USD khi cổ phiếu AI mất đà tăng",
+    "source": "thanhnien",
+    "category": "Công nghệ",
+    "target": 3,
+    "role": "American Bitcoin",
+    "control": "Cổ phiếu American Bitcoin tăng 14%.",
+    "value": "14",
+    "swap": "12",
+    "novel": "19",
+    "excerpts": [
+      {
+        "id": "S1-P1",
+        "text": "Giá Bitcoin hôm nay tăng mạnh lên trên 66.000 USD khi các giao dịch cổ phiếu ngành AI chậm lại."
+      },
+      {
+        "id": "S1-P2",
+        "text": "Tính đến 6 giờ 45 ngày 22.7 (giờ Việt Nam), mỗi Bitcoin (BTC) được giao dịch quanh mốc 66.281 USD, tăng 1,67% trong vòng 24 giờ qua."
+      },
+      {
+        "id": "S1-P3",
+        "text": "Ethereum, tiền mã hóa lớn thứ hai thế giới, tăng 1,19% so với hôm qua, đạt 1.900 USD mỗi token."
+      },
+      {
+        "id": "S1-P4",
+        "text": "Cổ phiếu các công ty liên quan đến tiền mã hóa cũng tăng mạnh, trong đó cổ phiếu Coinbase tăng 12%, American Bitcoin tăng 14% và Cipher Digital tăng 17%."
+      },
+      {
+        "id": "S1-P5",
+        "text": "Theo CoinTelegraph, thị trường phục hồi trong bối cảnh đạo luật quan trọng về tiền mã hóa có tiến triển được thông qua."
+      }
+    ]
+  }
+]

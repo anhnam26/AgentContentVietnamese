@@ -1,5 +1,6 @@
 # Dữ liệu chạy, model và dữ liệu lớn chỉ giữ ở máy local.
 /runs/
+/evidence/
 /models/
 /data/
 /dist/

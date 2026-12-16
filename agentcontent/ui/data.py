@@ -87,11 +87,13 @@ def topic_detail(run_dir, index):
     topic_dir = Path(run_dir) / f"topic-{index}"
     if not topic_dir.is_dir():
         return None
-    script = _read_json(topic_dir / "script.json")
+    original = _read_json(topic_dir / "draft.json")
+    script = original or _read_json(topic_dir / "script.json")
     verified = _read_json(topic_dir / "verified.json")
     final = verified["script"] if verified else None
     notes = _read_json(topic_dir / "notes.json", [])
-    problems = [problem | {"attempt": check["attempt"]} for check in (verified or {}).get("checks", [])
+    history = (verified or {}).get("checks") or _read_json(topic_dir / "verify_attempts.json", [])
+    problems = [problem | {"attempt": check["attempt"]} for check in history
                 for problem in check.get("problems", [])]
     files = {name: f"/files/{Path(run_dir).name}/{topic_dir.name}/{name}"
              for name in ("video.mp4", "voice.mp3", "subs.srt") if (topic_dir / name).exists()}
@@ -100,6 +102,11 @@ def topic_detail(run_dir, index):
         "research": _read_json(topic_dir / "research.json"), "notes": notes,
         "sources": _cited_sources(_read_json(topic_dir / "sources.json", []), final or script, notes),
         "draft": script, "script": final, "lines": _script_lines(final), "problems": problems,
+        "draft_lines": _script_lines(original) if original and original.get("hook") else [],
+        "unchecked_sourced_lines": (verified or {}).get("unchecked_sourced_lines"),
+        "selected_round": (verified or {}).get("selected_round"),
+        "judge_incomplete": bool((verified or {}).get("judge_incomplete") or
+                                 any(p["part"] == "judge" for p in problems)),
         "estimated_seconds": (verified or {}).get("estimated_seconds"),
         "produce": _read_json(topic_dir / "produce.json"), "publish": _read_json(topic_dir / "publish.json"),
         "files": files,

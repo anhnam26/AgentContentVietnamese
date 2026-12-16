@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Đối chiếu nguồn · Phiếu @ROLE@</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 'Segoe UI',Arial,sans-serif;color:#182e3a;background:#f5f6f4}
+main,header div{width:min(1160px,94%);margin:auto}header{color:#fff;background:#153647}header div,.bar,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header div{padding:14px 0}header b{letter-spacing:.03em}header span{color:#c4e7de}
+h1,h2,p,fieldset{margin:0}h1{font-size:clamp(23px,3.5vw,33px);line-height:1.17}h2,legend,label[for=note]{font-size:17px;font-weight:650}
+main{padding:clamp(14px,3vw,32px) 0}.bar{padding-bottom:14px;border-bottom:1px solid #c4cfd2}
+progress{width:150px;accent-color:#11695f;vertical-align:middle}#totals{font-size:15px;margin-right:10px;font-variant-numeric:tabular-nums}
+details{margin:14px 0 18px;color:#355061}summary{cursor:pointer;font-weight:600}details p{max-width:88ch;margin-top:8px}
+article{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:clamp(18px,3.5vw,42px)}
+section{min-width:0;overflow-wrap:anywhere}#claim{font-size:clamp(20px,2.2vw,25px);line-height:1.43;font-weight:600;margin:8px 0 23px}
+#passages div{border-left:3px solid #1c7871;background:white;padding:15px 19px;margin:8px 0 16px}#passages strong{color:#166662}#passages p{font-family:Cambria,'Times New Roman',serif;font-size:18px;line-height:1.5;margin:10px 0 0}
+fieldset{border:0;padding:0}legend{padding:0 0 8px}fieldset label{display:flex;gap:11px;align-items:flex-start;border:1px solid #c6d1d3;background:#fff;cursor:pointer;padding:10px 14px;margin-bottom:7px;border-radius:6px}
+fieldset label:has(input:checked){border-color:#12665c;background:#e1f2eb;box-shadow:inset 0 0 0 1px #12665c}
+input{margin:5px 0 0;accent-color:#12665c;min-width:18px;height:18px}small{display:block;color:#435e69;font-size:14px}
+label[for=note]{display:block;margin:13px 0 5px}textarea{width:100%;padding:11px;resize:vertical;min-height:89px}
+button,select,textarea{font:inherit;color:inherit;border:1px solid #aabec1;border-radius:5px;background:#fff}
+button,select{padding:8px 13px;cursor:pointer;font-weight:600;min-height:43px}button:disabled{opacity:.48;cursor:default}button:not(:disabled):hover,select:hover{background:#e0eee8;color:#123}
+button.primary{background:#155e56;border-color:#155e56;color:white}button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c76f09;outline-offset:2px}
+nav{margin-top:18px;border-top:1px solid #bccacd;padding-top:14px}nav div{display:flex;gap:8px;flex-wrap:wrap}#status{min-height:25px;font-size:14px;color:#376060;margin:8px 0}
+#remaining{background:transparent;border-color:transparent;text-decoration:underline}footer{font-size:14px;color:#425d67}
+@media(max-width:810px){article{grid-template-columns:1fr}.bar{align-items:flex-start}nav{align-items:stretch}nav div{width:100%}nav button{flex:1}#claim{font-size:20px}#passages div{padding:12px}#passages p{font-size:17px}progress{width:110px}}
+</style>
+<header><div><b>AgentContent · Nhóm 22</b><span>Phiếu @ROLE@ · Chấm độc lập</span></div></header>
+<main>
+<div class="bar"><h1>Đối chiếu từng câu với nguồn</h1><div><span id="totals"></span><progress id="progress" aria-label="Số câu đã hoàn tất"></progress></div></div>
+<details><summary>Quy tắc chấm và cách lưu phiếu</summary>
+<p>Chỉ dùng tiêu đề và đoạn trích hiển thị. Mỗi câu có thể chứa nhiều ý. Soát từng chủ thể, hành động, số, đơn vị, thời gian và mức chắc chắn. Ưu tiên C nếu có ít nhất một ý trái nguồn. Nếu không có mâu thuẫn, chọn F khi đủ căn cứ cho mọi ý, P khi chỉ có căn cứ cho một phần, U khi nguồn không chứng minh ý chính.</p>
+<p>Ví dụ, nếu nguồn viết “dự kiến mở vào tháng 5” còn câu nói “đã mở vào tháng 5”, chỉ dẫn trùng tháng chưa chứng minh sự kiện đã xảy ra. Ghi lý do cụ thể. Chấm một mình trước khi trao đổi với người còn lại. Không tra cứu thêm hoặc suy diễn từ kiến thức bên ngoài.</p>
+<p>Bản nháp lưu trong trình duyệt này nếu thiết bị cho phép. Khi đủ căn cứ và nhãn cho tất cả câu, tải tệp JSON và giữ nguyên trước khi thảo luận.</p></details>
+<article>
+<section><h2 id="count"></h2><p id="claim"></p><h2>Đoạn trích được dẫn</h2><div id="passages"></div></section>
+<section>
+<fieldset><legend>Nguồn hỗ trợ đến mức nào?</legend>
+<label><input type="radio" name="label" value="F"><span><b>F · Đầy đủ</b><small>Tất cả ý được nêu rõ hoặc suy ra trực tiếp.</small></span></label>
+<label><input type="radio" name="label" value="P"><span><b>P · Một phần</b><small>Ý chính có căn cứ, còn chi tiết chưa được chứng minh.</small></span></label>
+<label><input type="radio" name="label" value="U"><span><b>U · Không đủ bằng chứng</b><small>Đoạn được dẫn không xác lập ý chính.</small></span></label>
+<label><input type="radio" name="label" value="C"><span><b>C · Mâu thuẫn</b><small>Ít nhất một ý trái với điều nguồn nêu rõ.</small></span></label>
+</fieldset>
+<label for="note">Căn cứ cho lựa chọn</label>
+<textarea id="note" rows="3" placeholder="Ghi cụm từ đối chiếu, chi tiết thiếu hoặc điểm mâu thuẫn."></textarea>
+<p id="status" role="status"></p>
+</section>
+</article>
+<nav aria-label="Chuyển câu"><div><button id="back">Câu trước</button><select id="jump" aria-label="Chọn câu"></select><button id="next">Câu sau</button></div><div><button id="remaining">Tìm câu còn thiếu</button><button id="export" class="primary" disabled>Tải kết quả JSON</button></div></nav>
+<footer>Dữ liệu chỉ lưu trên thiết bị này. Tệp kết quả dùng để tính đồng thuận trước khi phân xử.</footer>
+</main>
+<script>
+"use strict";
+const items=@ITEMS@;
+const form="@ROLE@",batch="@BATCH@",key="ac-review-"+form+batch;
+const el=id=>document.getElementById(id);
+const all=Array.from(document.querySelectorAll('input[name=label]'));
+let state={form,batch,answers:{},position:0},stored=true;
+try{const raw=JSON.parse(localStorage.getItem(key));if(raw&&raw.batch===batch&&raw.form===form&&raw.answers&&items[raw.position])state=raw;}catch(e){stored=false;}
+const valid=row=>row&&["F","P","U","C"].includes(row.label)&&(row.note||"").trim().length>0;
+const done=it=>!!valid(state.answers[it.id]);
+items.forEach((it,i)=>{const o=document.createElement("option");o.value=i;el("jump").append(o);});
+function refresh(){
+ const n=items.filter(done).length;
+ el("progress").max=items.length;el("progress").value=n;el("totals").textContent="Đã chấm "+n+" / "+items.length;
+ el("export").disabled=n!==items.length;el("remaining").disabled=n===items.length;
+ el("back").disabled=state.position===0;el("next").disabled=state.position===items.length-1;
+ Array.from(el("jump").options).forEach((o,i)=>o.textContent="Câu "+(i+1)+(done(items[i])?" · xong":""));
+ el("jump").value=state.position;
+ el("status").textContent=!stored?"Trình duyệt không cho lưu nháp. Giữ trang này mở đến khi tải tệp.":n===items.length?"Đã hoàn tất. Hãy tải kết quả JSON.":done(items[state.position])?"Đã lưu nhãn và căn cứ.":"Cần chọn nhãn và ghi căn cứ.";
+}
+function save(){
+ const choice=all.find(r=>r.checked);
+ state.answers[items[state.position].id]={label:choice?choice.value:"",note:el("note").value};
+ try{localStorage.setItem(key,JSON.stringify(state));}catch(e){stored=false;}
+ refresh();
+}
+function show(i){
+ if(!items[i])return;
+ state.position=i;
+ const item=items[i],answer=state.answers[item.id]||{};
+ el("count").textContent="Câu "+(i+1)+" trên "+items.length;
+ el("claim").textContent=item.text;el("passages").replaceChildren();
+ for(const p of item.evidence){
+ const box=document.createElement("div"),h=document.createElement("strong"),para=document.createElement("p");
+ h.textContent=p.id+" · "+p.title;para.textContent=p.text;box.append(h,para);el("passages").append(box);
+ }
+ all.forEach(r=>r.checked=r.value===answer.label);el("note").value=answer.note||"";
+ refresh();
+}
+function go(i){show(i);window.scrollTo(0,0);}
+el("jump").onchange=e=>go(Number(e.target.value));
+el("back").onclick=()=>go(state.position-1);
+el("next").onclick=()=>go(state.position+1);
+el("remaining").onclick=()=>go(items.findIndex(it=>!done(it)));
+all.forEach(r=>r.onchange=save);el("note").oninput=save;
+el("export").onclick=()=>{
+ if(!items.every(done))return;
+ const download=document.createElement("a");
+ download.href=URL.createObjectURL(new Blob([JSON.stringify({form,batch,answers:state.answers},null,2)],{type:"application/json"}));
+ download.download="Nhan_"+form+".json";download.click();setTimeout(()=>URL.revokeObjectURL(download.href),30000);
+};
+show(state.position);
+</script>
+</html>

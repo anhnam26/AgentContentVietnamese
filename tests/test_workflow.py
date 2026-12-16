@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from agentcontent.config import AgentConfig, CreatorProfile
 from agentcontent.session import open_session
@@ -55,6 +56,25 @@ class WorkflowTests(unittest.TestCase):
         session = open_session("r1", interactive=False, verbose=False, model=model, config=self.config,
                                profile=profile(), services={"web": FakeWeb({URL: ARTICLE_HTML})})
         return session, model
+
+    def assert_local_export(self, mode):
+        session, _ = self.session([])
+        session.profile.publish.mode = mode
+        ws = session.workspace
+        ws.write_json("verified.json", {"script": SCRIPT})
+        ws.path("video.mp4").write_bytes(b"local test fixture")
+        with patch("agentcontent.tools.publish.tiktok_token") as token:
+            result = Workflow(session).publish(ws, {})
+        self.assertEqual(result["mode"], "export")
+        self.assertTrue(ws.exists("export/video.mp4"))
+        self.assertNotIn("tiktok", result)
+        token.assert_not_called()
+
+    def test_local_export_does_not_refresh_external_token(self):
+        self.assert_local_export("export")
+
+    def test_denied_draft_does_not_refresh_external_token(self):
+        self.assert_local_export("draft")
 
     def test_banned_hits(self):
         self.assertEqual(banned_hits("Kèo cá cược bóng đá", ["cá cược"]), ["cá cược"])
@@ -153,6 +173,63 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("không thêm dữ kiện mới", model.seen[0]["messages"][1]["content"])
         with self.assertRaises(Exception):
             workflow._write_agent_run(workspace, {"query": "bão", "angle": "bão"})  # a first draft must use notes
+
+    def test_static_only_fallback_discloses_unchecked_claims(self):
+        from agentcontent.harness import Workspace
+        session, model = self.session([])
+        topic = self._ready_for_write(session)
+        ws = Workspace(session.workspace.dir, "topic-1")
+        bad = json.loads(json.dumps(SCRIPT))
+        bad["hook"]["text"] = "Bão số 77 vừa đổ bộ vào Quảng Ninh."
+        ws.write_json("script.json", bad)
+        info = Workflow(session).verify(ws, {"query":"bão","angle":"bão"}, rounds=0)
+        self.assertEqual(info["selected_round"], 0)
+        self.assertEqual(info["script"]["hook"], SCRIPT["body"][0])
+        self.assertTrue(info["judge_incomplete"])
+        self.assertEqual(info["unchecked_sourced_lines"], ["hook","body[0]","body[1]","body[2]"])
+        self.assertEqual(ws.read_json("judge_trace.json"),[{"round":0,"judge_attempted":False,"verdicts":[]}])
+        self.assertEqual(model.seen, [])
+        self.assertTrue((topic / "verify_attempts.json").exists())
+
+    def test_approved_duplicate_does_not_mask_missing_verdict(self):
+        from agentcontent.harness import Workspace
+        session, _ = self.session([OK,OK,"{","{",OK,OK])
+        self._ready_for_write(session)
+        ws = Workspace(session.workspace.dir, "topic-1")
+        copy = json.loads(json.dumps(SCRIPT))
+        copy["body"][1] = copy["body"][0]
+        ws.write_json("script.json", copy)
+        info = Workflow(session).verify(ws, {"query":"bão","angle":"bão"})
+        self.assertEqual(info["unchecked_sourced_lines"], ["body[1]"])
+        self.assertTrue(info["judge_incomplete"])
+
+    def test_judge_trace_identifies_selected_round(self):
+        session, _ = self.session([json.dumps(SCRIPT)] + [OK] * 4 + [BAD] +
+                                  [json.dumps(SCRIPT)] + [OK] * 5)
+        topic = self._ready_for_write(session)
+        Workflow(session, topic="bão").run(start="write", until="verify")
+        verified = json.loads((topic / "verified.json").read_text(encoding="utf-8"))
+        trace = json.loads((topic / "judge_trace.json").read_text(encoding="utf-8"))
+        self.assertEqual(verified["selected_round"], 1)
+        self.assertFalse(verified["judge_incomplete"])
+        self.assertEqual(verified["unchecked_sourced_lines"], [])
+        self.assertEqual([len(row["verdicts"]) for row in trace], [5, 5])
+        self.assertEqual(trace[0]["verdicts"][-1]["reason"], "sai")
+
+    def test_explicit_types_only_by_request(self):
+        from agentcontent.workflow import SCRIPT_TYPES
+        session, model = self.session([json.dumps(SCRIPT)] * 2)
+        self._ready_for_write(session)
+        flow = Workflow(session, topic="bão")
+        flow.run(start="write", until="write")
+        self.assertNotIn(SCRIPT_TYPES, model.seen[0]["messages"][0]["content"])
+        self.config.harness.explicit_script_types = True
+        flow.run(start="write", until="write")
+        self.assertTrue(model.seen[1]["messages"][0]["content"].endswith(SCRIPT_TYPES))
+
+    def test_cta_with_unattested_number_is_excluded(self):
+        copy = {**SCRIPT, "cta":"Nhấn 122 để cập nhật."}
+        self.assertFalse(Workflow._drop_unsupported(copy, [{"part":"cta"}])["cta"])
 
     def test_judge_retries_truncated_json(self):
         truncated = '{"quote": "Bão số 3", "supp'

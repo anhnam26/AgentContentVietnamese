@@ -17,6 +17,9 @@ max_observation_chars = 4000  # kết quả tool dài hơn sẽ được cắt, 
 keep_recent_tool_results = 6  # kết quả tool cũ hơn sẽ được nén lại để tiết kiệm context
 time_budget_seconds = 1200
 max_retries = 2               # số lần cho model sửa tool call sai định dạng
+strip_citation_echo = false   # thử nghiệm riêng: bỏ mã đoạn lặp ở cuối lời đọc ngay trước Verify
+
+explicit_script_types = false  # thêm hướng dẫn kiểu dữ liệu JSON của hook và body khi viết
 
 [paths]
 runs = "runs/agent"

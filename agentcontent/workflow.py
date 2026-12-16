@@ -23,6 +23,13 @@ class PhaseFailed(RuntimeError):
 MIN_VERIFIED_SHARE = 0.5  # a verified video may run to half the target length; shorter is not worth posting
 
 
+SCRIPT_TYPES = """
+Kiểu dữ liệu bắt buộc: hook là một object có text và sources. body là mảng object.
+Mỗi phần tử body cũng có text và sources. text là chuỗi, sources là mảng chuỗi.
+Dùng dạng {"text":"…","sources":["S1-P2"]} với các mã đúng theo ghi chú.
+Không được trả hook hay phần tử body dưới dạng chuỗi đơn. hashtags là mảng chuỗi."""
+
+
 def banned_hits(text, banned):
     words = set(tokens(text))
     return [item for item in banned if (terms := set(tokens(item))) and terms <= words]
@@ -250,6 +257,9 @@ class Workflow:
                       "các câu khác; không thêm dữ kiện mới để bù độ dài:"] + [f"- {f}" for f in feedback]
         system = playbooks.load("write", self.profile, min_words=min_words, max_words=max_words)
 
+        if self.session.config.harness.explicit_script_types:
+            system += SCRIPT_TYPES
+
         def line_problem(error):  # Verify rewrites or drops such lines
             return error.startswith(("hook:", "body["))
         script, stats = self._structured(system, "\n".join(lines), SCRIPT_SCHEMA, validator, "write",
@@ -304,29 +314,49 @@ class Workflow:
 
     def write(self, workspace, topic):
         script, stats = self._write_agent_run(workspace, topic)
-        return {**script, "stats": stats}
+        result = {**script, "stats": stats}
+        workspace.write_json("draft.json", result)
+        return result
 
     # -- phase 4: verify --------------------------------------------------------------------------
     def verify(self, workspace, topic, rounds=2):
         from agentcontent.tools.verify import estimate_seconds, spoken_text, verify_claims
         ctx = self.session.context(workspace)
         script = {k: v for k, v in workspace.read_json("script.json").items() if k != "stats"}
-        history, best = [], None
+        history, best, chosen_round = [], None, None
+        judgments = []
         for attempt in range(rounds + 1):
+            stripped = []
+            if self.session.config.harness.strip_citation_echo:
+                from agentcontent.tools.research import source_store
+                from agentcontent.tools.verify import strip_citation_echo
+                script, stripped = strip_citation_echo(source_store(ctx), script)
             report = verify_claims(ctx, script).data
+            judgments.append({"round": attempt, "judge_attempted": report["judge_attempted"],
+                              "verdicts": report["verdicts"]})
+            workspace.write_json("judge_trace.json", judgments)
             history.append({"attempt": attempt, "problems": report["problems"]})
+            if stripped:
+                history[-1]["stripped_markers"] = stripped
+            workspace.write_json("verify_attempts.json", history)
+            workspace.write_json(f"verify_round_{attempt}.json", script)
             self.session.log("info", message=f"Kiểm chứng lần {attempt + 1}: {len(report['problems'])} câu cần sửa")
             if report["ok"]:
+                chosen_round = attempt
                 break
             if all(p["part"] == "judge" for p in report["problems"]):
+                chosen_round = attempt
                 # the static check passed but the judge itself failed: rewriting the script cannot fix that
                 self.session.log("info", message="Bước kiểm chứng bằng model lỗi; giữ kết quả kiểm tra tĩnh")
                 break
             # A rewrite can break lines that were fine, so keep the round that leaves the most verified speech.
             kept = self._drop_unsupported(script, report["problems"])
-            if best is None or len(spoken_text(kept).split()) > len(spoken_text(best).split()):
+            if kept and (best is None or len(spoken_text(kept).split()) > len(spoken_text(best).split())):
                 best = kept
+                chosen_round = attempt
             if attempt == rounds:
+                if best is None:
+                    raise PhaseFailed("Không còn câu có nguồn sau kiểm chứng")
                 script = best
                 break
             feedback = [f"{p['part']}: {p['reason']}" for p in report["problems"] if p["part"] != "judge"]
@@ -337,16 +367,34 @@ class Workflow:
             workspace.write_json("script.json", {**script, "stats": stats})
         seconds = estimate_seconds(spoken_text(script), self.profile.voice.rate)
         if seconds < self.profile.content.min_seconds * MIN_VERIFIED_SHARE:
-            raise PhaseFailed(f"Sau kiểm chứng chỉ còn khoảng {seconds:.0f}s nội dung đúng nguồn, quá ngắn")
-        return {"script": script, "checks": history, "estimated_seconds": round(seconds, 1)}
+            raise PhaseFailed(f"Sau kiểm tra tự động, kịch bản còn khoảng {seconds:.0f}s, quá ngắn")
+        # Static errors short-circuit the model. A fallback may therefore have unchecked lines.
+        from agentcontent.tools.verify import script_lines
+        verdicts = judgments[chosen_round]["verdicts"]
+        # Preserve positional identity across dropped lines and hook promotion, even for repeated text.
+        original = workspace.read_json(f"verify_round_{chosen_round}.json")
+        excluded = {p["part"] for p in history[chosen_round]["problems"]}
+        retained = [line for line in script_lines(original) if line["part"] not in excluded]
+        approved = {v["part"] for v in verdicts if v["supported"] and v["quote_found"] is not False}
+        unchecked = [line["part"] for old, line in zip(retained, script_lines(script), strict=True)
+                     if line["sources"] and old["part"] not in approved]
+        return {"script": script, "checks": history, "estimated_seconds": round(seconds, 1),
+                "selected_round": chosen_round, "unchecked_sourced_lines": unchecked,
+                "judge_incomplete": bool(unchecked) or any(p["part"] == "judge" for c in history for p in c["problems"])}
 
     @staticmethod
     def _drop_unsupported(script, problems):
         bad = {p["part"] for p in problems}
         script = dict(script)
         script["body"] = [line for i, line in enumerate(script["body"]) if f"body[{i}]" not in bad]
-        if "hook" in bad and script["body"]:
+        if "cta" in bad:
+            script["cta"] = ""
+        if "hook" in bad and not script["body"]:
+            return None
+        if "hook" in bad:
             script["hook"] = script["body"].pop(0)
+        if not script["body"] and not script["hook"].get("sources"):
+            return None
         return script
 
     # -- phase 5: produce -------------------------------------------------------------------------
@@ -378,4 +426,6 @@ class Workflow:
                 self.session.log("info", message=reason + " Chỉ xuất file local.")
                 mode = "export"
         package["seconds"] = (workspace.read_json("produce.json") or {}).get("seconds")
-        return publish_package(workspace, package, mode, tiktok_token(), self.profile.publish)
+        # Local export, including a denied upload, must not refresh a TikTok token.
+        token = tiktok_token() if mode in {"draft", "auto"} else None
+        return publish_package(workspace, package, mode, token, self.profile.publish)

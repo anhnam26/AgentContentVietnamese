@@ -6,14 +6,16 @@ Chương trình làm trọn một video TikTok tin tức theo hồ sơ kênh c�
 
 1. Lấy xu hướng Google Trends và chọn chủ đề hợp với kênh.
 2. Tự tìm báo, đọc bài, ghi chú có trích dẫn tới từng đoạn nguồn.
-3. Viết kịch bản lời đọc; mọi câu phải có mã đoạn nguồn.
-4. Kiểm chứng từng câu với nguồn, viết lại hoặc bỏ câu sai.
+3. Viết lời đọc có dẫn đoạn cho thân bài. Lời mở có thể thiếu mã đoạn và CTA được tách riêng.
+4. Chạy kiểm tra tĩnh, gọi Judge theo điều kiện và thử sửa hoặc bỏ câu bị đánh dấu. Người đọc cần đối chiếu lại với nguồn.
 5. Đọc bằng giọng tiếng Việt, làm phụ đề và dựng video dọc 1080×1920.
 6. Xuất gói đăng bài, hoặc gửi lên TikTok qua Content Posting API.
 
-Không fine-tune, không gọi API trả phí. Đổi model bằng một dòng cấu hình.
+Thí nghiệm Qwen3 dùng trọng số có sẵn và không phát sinh phí API mô hình. Chức năng lấy tin, tổng hợp giọng đọc và gửi video có thể cần mạng.
 
 **Mục lục:** [Chạy nhanh](#chạy-nhanh-trên-máy-mới) · [Trong gói có gì](#trong-gói-có-gì) · [Giao diện web](#giao-diện-web) · [Dòng lệnh](#dòng-lệnh) · [Tùy chỉnh](#tùy-chỉnh) · [Đăng TikTok](#đăng-tiktok) · [Xử lý sự cố](#xử-lý-sự-cố) · [Kiến trúc](#kiến-trúc) · [An toàn & bảo mật](#cơ-chế-an-toàn-và-bảo-mật) · [Đánh giá](#đánh-giá) · [Kho báo](#kho-báo-offline-search_archive) · [Kiểm thử](#kiểm-thử) · [Demo](#báo-cáo-và-demo)
+
+**Bản bảo vệ nhóm 22.** Đọc [DEFENSE.md](DEFENSE.md) để xem quy ước đo, kiểm tra bản phát hành ngoài Git, tái lập bảng và phân biệt số liệu cũ với đối chứng mới. Có thể xem dữ liệu đã lưu mà không chạy mô hình hoặc kết nối TikTok.
 
 ## Chạy nhanh trên máy mới
 
@@ -47,7 +49,7 @@ Không cần cài ffmpeg riêng: nó đi kèm gói `imageio-ffmpeg`.
 
 ### Cài đặt từ Git (cho lập trình viên)
 
-Nếu clone trực tiếp từ repository thay vì dùng file zip bàn giao:
+Kho công khai có thể khác phiên bản bảo vệ. Dùng ZIP kèm theo và xem `REVISION.json` để đối chiếu đúng phiên bản. Các bước sau dùng cho bản phát triển trên GitHub.
 
 ```powershell
 git clone https://github.com/anhnam26/AgentContentVietnamese.git
@@ -73,9 +75,11 @@ Sau đó cài Ollama và tải model mặc định (`ollama pull qwen3:4b-instru
 | `data/archive.sqlite` | Kho báo offline | Không |
 | `data/eval_tasks/` | Bộ task đánh giá | Không |
 | `models/agentcontent-110m/` | Model 110M nhóm tự huấn luyện, dùng làm baseline | Không |
-| `docs/` | Báo cáo cuối kỳ (PDF/Word), hình minh họa (`docs/images/`), slide và kịch bản thuyết trình (`docs/presentation/`) | Không |
-| `videos/` | Bản sao các video đã tạo, đặt tên theo ngày và chủ đề để xem nhanh; bản gốc nằm trong `runs/agent/` | Không |
-| `dist/` | File zip bàn giao | Không |
+| `research/` | Mã đối chứng, kiểm toán corpus, log loss và chấm độc lập | Có |
+| `pretraining/` | Mã và cấu hình 110M tách khỏi ứng dụng | Có |
+| `evidence/` | Kết quả, phiếu chấm và thông số kiểm thử | Kèm bản bàn giao |
+| `docs/` | Báo cáo chỉnh sửa và hướng dẫn bảo vệ | Kèm bản bàn giao |
+| `build/` | Hình, kịch bản dựng Word và xuất PDF | Kèm bản bàn giao |
 
 Phần "Không" chỉ có trong file zip bàn giao, vì quá lớn hoặc chứa trích đoạn báo. Chương trình vẫn chạy khi thiếu chúng.
 
@@ -84,7 +88,7 @@ Gói không chứa khóa hay token TikTok. Mỗi người dùng tự kết nối
 ## Giao diện web
 
 - **Bảng điều khiển**: trạng thái model, kết nối TikTok, kho báo và hồ sơ kênh; ô chạy agent (chủ đề, số chủ đề, dừng sau phase); thanh tiến độ 6 phase và nhật ký trực tiếp của agent.
-- **Kết quả**: từng lượt chạy và từng chủ đề, gồm video, caption, hashtag, kịch bản đã kiểm chứng (bấm mã nguồn để xem đoạn báo gốc), các lỗi mà bước kiểm chứng đã sửa, ghi chú, danh sách nguồn, transcript từng bước và nút đăng TikTok.
+- **Kết quả**: từng lượt chạy và từng chủ đề, gồm video, caption, hashtag, kịch bản sau bước kiểm tra (bấm mã nguồn để xem đoạn báo gốc), các cảnh báo và lần viết lại, ghi chú, danh sách nguồn, transcript từng bước và nút đăng TikTok.
 - **Trò chuyện**: hỏi đáp tự do với agent và các tool.
 - **Đánh giá**: bảng và biểu đồ của các lần `eval`.
 - **Cấu hình**: sửa `profile.toml`; nội dung được kiểm tra hợp lệ trước khi lưu.
@@ -148,11 +152,13 @@ Mọi khóa không hợp lệ trong `agent.toml` và `profile.toml` đều bị 
 | `[model]` | `think` | `false` | Bật/tắt chế độ suy luận dài ở các model hỗ trợ thinking |
 | `[model]` | `tool_mode` | `"native"` | `native` (tool calling chuẩn) hoặc `prompt` (parse `<tool_call>`) |
 | `[model]` | `timeout_seconds` | `300.0` | Thời gian chờ tối đa cho một lượt gọi model |
-| `[harness]` | `max_steps` | `24` | Số lượt model tối đa trong một phase |
+| `[harness]` | `max_steps` | `24` | Giới hạn chung. Pha Research dùng tối thiểu 32 bước làm trần |
 | `[harness]` | `max_observation_chars` | `4000` | Cắt kết quả tool vượt ngưỡng; bản đầy đủ vẫn lưu trong run |
 | `[harness]` | `keep_recent_tool_results` | `6` | Số kết quả tool gần nhất giữ nguyên trước khi nén lịch sử |
 | `[harness]` | `time_budget_seconds` | `1200.0` | Ngân sách thời gian tối đa cho một phiên chạy |
 | `[harness]` | `max_retries` | `2` | Số lần cho model tự sửa tool call sai schema |
+| `[harness]` | `explicit_script_types` | `false` | Làm rõ kiểu trường JSON trong lời nhắc Write |
+| `[harness]` | `strip_citation_echo` | `false` | Xử lý hậu tố lặp đúng mã đoạn đã khai báo, trước Verify |
 | `[paths]` | `runs`, `archive_db`, `baseline_model`, `eval_tasks`, `eval_runs` | `runs/agent`, `data/archive.sqlite`, `models/agentcontent-110m`, `data/eval_tasks`, `runs/eval` | Đường dẫn tương đối theo thư mục gốc dự án hoặc đường dẫn tuyệt đối |
 
 **`configs/profile.toml`** (một số khóa tùy chọn có giá trị mặc định trong `CreatorProfile` kể cả khi không ghi trong file mẫu):
@@ -229,9 +235,9 @@ configs/profile.toml (hồ sơ kênh)    configs/agent.toml (model + harness)
 Model nhỏ dễ lạc khi chạy tự do. Các cơ chế dưới đây đều được thêm sau khi chạy thật với Qwen và thấy nó hỏng ở đâu.
 
 - **Chuyển phase do code quyết định.** Trong một phase agent tự chọn tool, nhưng chỉ qua phase khi đầu ra đạt điều kiện, ví dụ research cần đủ ghi chú, đủ số nguồn và số trang báo khác nhau. Lỗi được gửi lại cho model sửa.
-- **Bằng chứng có mã đoạn.** Mỗi trang đọc được nhận mã S1, S2…, mỗi đoạn có mã S1-P2. Ghi chú và câu kịch bản phải trích mã đoạn. `save_note` từ chối ghi chú không bám sát đoạn nguồn hoặc có số không có trong nguồn, và chỉ ra đoạn nào chứa con số đó.
-- **Kiểm chứng hai lớp.** Lớp đầu kiểm tra tĩnh: trùng từ và số liệu. Lớp sau dùng model làm giám khảo với JSON schema, chấm từng câu một và phải chép nguyên văn cụm từ trong nguồn trước khi kết luận. Khi chấm cả kịch bản trong một lần, model 4B bác cả câu đúng dựa trên "hiểu biết" ngoài nguồn. Câu sai được viết lại tối đa 2 vòng; vòng viết lại chỉ sửa hoặc bỏ câu sai, không được thêm dữ kiện để bù độ dài. Cuối cùng giữ phiên bản còn nhiều lời đọc đã kiểm chứng nhất và bỏ các câu còn sai.
-- **Dùng ràng buộc giải mã thay cho lời dặn.** Phase write không dùng vòng tool mà yêu cầu JSON đúng schema kịch bản (`format` của Ollama). Model 4B tuân theo ràng buộc này tốt hơn nhiều so với lời dặn "hãy gọi finish".
+- **Bằng chứng có mã đoạn.** Mỗi trang đọc được nhận mã S1, S2…, mỗi đoạn có mã như S1-P2. Ghi chú và các câu thân bài cần trích mã đoạn. `save_note` từ chối ghi chú không bám sát đoạn nguồn hoặc có số không có trong nguồn, và chỉ ra đoạn nào chứa con số đó.
+- **Kiểm tra tự động.** Kiểm tra tĩnh đối chiếu mã đoạn, số liệu, từ phủ định và mức trùng từ. Nếu vòng đó không có lỗi tĩnh, Qwen chấm từng câu có dẫn nguồn. Một đoạn trích không rỗng phải khớp phần nguồn mà Qwen thấy. Sau tối đa hai vòng viết lại, có thể giữ phiên bản còn nhiều lời đọc nhất sau khi bỏ các câu bị gắn cờ. Một số câu còn lại chưa được model chấm. Kiểm tra `judge_trace.json`, `judge_incomplete` và `unchecked_sourced_lines` trong run mới. Luôn kiểm tra thủ công trước khi dùng.
+- **Kiểm cả kiểu dữ liệu sau khi sinh.** Write yêu cầu JSON theo schema kịch bản qua `format` của Ollama. Giao thức gốc gặp lỗi kiểu lồng nhau ở 45 phản hồi đầu. Đối chứng có nhắc kiểu đạt 47/47 về cấu trúc nhưng chỉ 20/47 qua đủ kiểm tra ban đầu.
 - **Chấp nhận JSON in ra thành văn bản.** Nếu model in kết quả cuối ra văn bản thay vì gọi `finish`, harness vẫn nhận khi kết quả qua schema và validator.
 - **Tránh lặp vô ích.** URL đã lỗi không được tải lại và được đánh dấu trong kết quả tìm kiếm. Trang chủ không được tính là bài báo. Kết quả tìm kiếm không chứa từ khóa nào của truy vấn bị loại. Ghi chú bị từ chối y hệt lần trước thì nhận lời nhắc chuyển hướng.
 - **Tiết kiệm context.** Kết quả tool dài bị cắt, bản đầy đủ lưu trong run. Kết quả tool cũ được nén lại.
@@ -251,6 +257,8 @@ Các lớp phòng vệ dưới đây được cài trực tiếp trong mã ngu�
 
 ## Đánh giá
 
+Để so sánh hai nhánh trên đúng một bản nháp, dùng `python -m agentcontent eval --models qwen3:4b-instruct --ablation`. Lần gọi này dùng cấu hình đang hoạt động. Bảng trong báo cáo lấy từ giao thức cố định của `research.experiment`, xem [DEFENSE.md](DEFENSE.md). Giữ nguyên bốn task gốc. Chỉ dùng `--snapshot` trên bản sao với thư mục task riêng. Chế độ chạy lại CLI có thể tải model nếu máy chưa có.
+
 ```
 python -m agentcontent eval --snapshot <run-id>         # lưu chủ đề đã nghiên cứu thành task (data/eval_tasks/)
 python -m agentcontent eval --models qwen3:4b-instruct qwen3:1.7b --baseline
@@ -258,7 +266,7 @@ python -m agentcontent eval --models qwen3:4b-instruct qwen3:1.7b --baseline
 
 Thêm `--baseline` thì cần cài thư viện phụ trước: `pip install -r requirements-optional.txt`.
 
-- Mỗi model chạy write + verify trên cùng bằng chứng đã đóng băng, không có mạng, lần lượt từng model để vừa GPU 8GB.
+- Mỗi model chạy write + verify trên cùng bằng chứng đã đóng băng, không tra cứu tin mới, lần lượt từng model để vừa GPU 8GB.
 - Sau khi tất cả chạy xong, một model giám khảo chung chấm mọi kịch bản.
 - Bảng kết quả ghi vào `runs/eval/<id>/report.md` và `report.json`, gồm:
   - tỉ lệ hoàn thành;
@@ -268,7 +276,7 @@ Thêm `--baseline` thì cần cài thư viện phụ trước: `pip install -r r
 
 Model 110M (`models/agentcontent-110m`) là model nền tảng nhóm tự huấn luyện. Nó không làm theo chỉ dẫn và không gọi tool được. Trong đánh giá, nó viết tiếp một đoạn mở đầu dạng bản tin dựng từ cùng ghi chú; mỗi câu nó viết được gắn với đoạn nguồn khớp nhất rồi chấm bằng cùng tiêu chí. Đây là cơ sở để so sánh hướng "tự huấn luyện model" với hướng "harness quanh model mở".
 
-Task chứa trích đoạn bài báo nên được để trong `data/` và không đưa lên git.
+Task gốc chứa trích đoạn bài báo nên giữ tại `data/`. Một số ca thử trong `research/slots.json` cũng chứa đoạn báo. Chỉ dùng gói nội bộ để kiểm tra. Rà soát quyền trước khi chia sẻ công khai.
 
 ## Kho báo offline (`search_archive`)
 
@@ -298,7 +306,7 @@ python -m unittest discover -s tests -t .
 ```powershell
 coverage run --source=agentcontent -m unittest discover -s tests -t .
 coverage report --fail-under=70
-ruff check --select E4,E7,E9,F agentcontent tests
+ruff check --select E4,E7,E9,F agentcontent tests research
 ```
 
 Các nhóm kiểm thử chính trong `tests/`:
@@ -310,12 +318,10 @@ Các nhóm kiểm thử chính trong `tests/`:
 
 ## Báo cáo và demo
 
-- Báo cáo cuối kỳ (tiếng Anh, bản nộp): `docs/Group22_PoseAI_Report.pdf` và bản Word `docs/Group22_PoseAI_Report.docx`, nộp kèm file zip bàn giao. Thư mục `docs/` (báo cáo, hình minh họa trong `docs/images/`, slide và kịch bản thuyết trình tiếng Anh/tiếng Việt trong `docs/presentation/`) không đưa lên git.
-- Kịch bản demo khoảng 10 phút:
-  1. Chạy `UI.cmd`.
-  2. Ở tab Bảng điều khiển, chỉ ra trạng thái model, TikTok và kho báo.
-  3. Nhập một chủ đề, ví dụ "giá vàng hôm nay", chọn dừng sau phase verify cho nhanh, rồi bấm Chạy. Trong lúc chờ, theo dõi nhật ký: agent tự gọi `web_search`, `fetch_url`, `save_note`.
-  4. Ở tab Kết quả, mở một run đã xong. Xem video, bấm mã nguồn trên từng câu để đối chiếu đoạn báo gốc, mở phần "Kiểm chứng đã phát hiện và sửa".
-  5. Bấm "Đăng lên TikTok…": hộp xin phép hiện ra. Cho phép thì video vào hộp nháp TikTok.
-  6. Ở tab Đánh giá, so sánh Qwen 4B, Qwen 1.7B và model 110M tự huấn luyện.
-  7. Ở tab Trò chuyện, hỏi agent một câu cần tra cứu.
+Mở bản chính `docs/Group22_PoseAI_Report.pdf`. Xem thêm bản tiếng Việt và hướng dẫn trong `docs/`.
+Bắt đầu với `evidence/Explorer.html` để đối chiếu câu, đoạn nguồn, thay đổi và chi phí đã đo. Dữ liệu thử có câu cố ý sai, chỉ dùng để đánh giá.
+
+1. Mở dashboard bằng `UI.cmd` sau khi cài đặt. Xem các lượt đã lưu trong tab Kết quả.
+2. Mở video, chọn mã nguồn để đọc bài gốc và xem lần đầu bị cảnh báo. Run cũ có thể thiếu bản nháp gốc. Mở trình đối chiếu cho những câu đã phục dựng.
+3. Xem tab Đánh giá cho phần lịch sử. Phân biệt tỉ lệ qua bộ chấm với mức độ được tài liệu hỗ trợ.
+4. Nếu chạy lại trực tiếp, chọn dừng sau Verify hoặc dùng `mode = "export"` trong profile riêng. Phần tái lập đối chứng không thực hiện thu thập trực tuyến, tạo giọng nói hay đăng TikTok.
